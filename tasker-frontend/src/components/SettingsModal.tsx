@@ -77,7 +77,7 @@ export function SettingsModal(props: SettingsModalProps) {
 
 function SettingsDialog({ settings, open, section, onNavigate, onClose, onSave, onAccountDeleted }: SettingsModalProps) {
   const { t, i18n } = useTranslation();
-  const { inboundMail: inboundMailEnabled, ai: instanceAi, calendarSources: calendarSourcesEnabled } = usePublicConfig();
+  const { inboundMail: inboundMailEnabled, ai: instanceAi, calendarSources: calendarSourcesEnabled, holidayCalendars: holidayCalendarsEnabled } = usePublicConfig();
   const { state: authState } = useAuth();
   // Telegram-delivered features need a chat the user has opened, not just a linked account.
   const telegramChatReady = authState.status === 'authenticated' && authState.user.telegramChatReady;
@@ -166,7 +166,7 @@ function SettingsDialog({ settings, open, section, onNavigate, onClose, onSave, 
         return (
           <>
             <CalendarDeliverySection onVerifyEmail={() => onNavigate('signin')} onDeliveryChange={handleDeliveryChange} />
-            {calendarSourcesEnabled && <CalendarSourcesSection />}
+            {(calendarSourcesEnabled || holidayCalendarsEnabled) && <CalendarSourcesSection />}
           </>
         );
       case 'ai':

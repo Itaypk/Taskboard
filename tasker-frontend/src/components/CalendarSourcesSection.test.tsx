@@ -3,17 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api';
 import { CalendarSourcesSection } from './CalendarSourcesSection';
 
-const { fetchCalendarSources, addCalendarSource, updateCalendarSource, deleteCalendarSource, refreshCalendarSource } = vi.hoisted(() => ({
+const { fetchCalendarSources, addCalendarSource, updateCalendarSource, deleteCalendarSource, refreshCalendarSource, fetchHolidayRegions } = vi.hoisted(() => ({
   fetchCalendarSources: vi.fn(),
   addCalendarSource: vi.fn(),
   updateCalendarSource: vi.fn(),
   deleteCalendarSource: vi.fn(),
   refreshCalendarSource: vi.fn(),
+  fetchHolidayRegions: vi.fn(),
 }));
 
 vi.mock('../api', async () => {
   const actual = await vi.importActual<typeof import('../api')>('../api');
-  return { ...actual, fetchCalendarSources, addCalendarSource, updateCalendarSource, deleteCalendarSource, refreshCalendarSource };
+  return { ...actual, fetchCalendarSources, addCalendarSource, updateCalendarSource, deleteCalendarSource, refreshCalendarSource, fetchHolidayRegions };
 });
 
 const work = {
@@ -32,6 +33,7 @@ const holidays = { ...work, id: 's2', label: 'Holidays', host: 'calendar.google.
 describe('CalendarSourcesSection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    fetchHolidayRegions.mockResolvedValue({ regions: [], available: ['IL'], suggested: null });
     vi.spyOn(window, 'confirm').mockReturnValue(true);
   });
 

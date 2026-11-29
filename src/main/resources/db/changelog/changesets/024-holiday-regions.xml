@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Public holiday calendars the planner reads (GitHub issue #413): up to three ISO 3166-1 region
+        codes, comma-separated (e.g. "IL,US"). Plain text: a region says little the stored time zone
+        doesn't already say. Null means none.
+    -->
+    <changeSet id="024-1-holiday-regions" author="tasker">
+        <addColumn tableName="user_settings">
+            <column name="holiday_regions" type="VARCHAR(32)"/>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

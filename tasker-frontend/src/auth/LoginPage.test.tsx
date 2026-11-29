@@ -30,6 +30,7 @@ const selfHosted: PublicConfig = {
     aiZeroDataRetention: false,
     inboundMail: false,
     calendarSources: false,
+    holidayCalendars: false,
 };
 
 /** What IndexHtmlController inlines into the served page. */

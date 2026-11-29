@@ -27,5 +27,6 @@
     <include file="db/changelog/changesets/021-plan-revision-notes.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/changesets/022-channel-link.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/changesets/023-calendar-source.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/changesets/024-holiday-regions.xml" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>

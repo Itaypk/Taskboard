@@ -4,7 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 
 /**
  * Reading other calendars over ICS (`tasker.calendar-sources`): the user's own private addresses
- * (GitHub issue #347) and, later, public holiday calendars (#413).
+ * (GitHub issue #347) and public holiday calendars (#413).
  */
 @ConfigurationProperties("tasker.calendar-sources")
 data class CalendarSourceProperties(
@@ -16,4 +16,10 @@ data class CalendarSourceProperties(
      * Only for a self-hosted instance whose users read e.g. a Nextcloud on the same LAN.
      */
     val allowPrivateAddresses: Boolean = false,
+    /**
+     * Lets users add public holiday calendars for the planner (#413). These are fetched from Google
+     * by the server (no user data is sent), so an instance that mustn't call out can turn them off.
+     * Only offered where AI is on.
+     */
+    val holidaysEnabled: Boolean = true,
 )

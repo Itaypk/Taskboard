@@ -11,7 +11,9 @@ import {
     type CalendarSourceDetail,
 } from '../api';
 import { formatRelative } from '../utils';
+import { usePublicConfig } from '../publicConfig';
 import { HelpTip } from './HelpTip';
+import { HolidayRegions } from './HolidayRegions';
 import styles from './CalendarSourcesSection.module.css';
 
 /** Mirrors `CalendarSourceService.MAX_SOURCES` / `MAX_LABEL_LENGTH`. */
@@ -31,10 +33,13 @@ const KNOWN_ERRORS = new Set([
  * a row shows only its name and host. Adding reads the calendar first, so a broken address is refused
  * on the spot with a line saying why.
  *
- * Rendered only when the instance has AI and the feature on (`calendarSources` in the public config).
+ * The card ends with the public holiday countries (#413). Rendered when the instance has AI and either
+ * feature on (`calendarSources` / `holidayCalendars` in the public config); each part shows only when its
+ * own feature is on.
  */
 export function CalendarSourcesSection() {
     const { t } = useTranslation();
+    const { calendarSources: sourcesEnabled, holidayCalendars: holidaysEnabled } = usePublicConfig();
     const [sources, setSources] = useState<CalendarSource[] | null>(null);
     const [url, setUrl] = useState('');
     const [label, setLabel] = useState('');
@@ -46,12 +51,13 @@ export function CalendarSourcesSection() {
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
+        if (!sourcesEnabled) return;
         let cancelled = false;
         fetchCalendarSources()
             .then(result => { if (!cancelled) setSources(result); })
             .catch(e => console.error('Failed to load calendar sources', e));
         return () => { cancelled = true; };
-    }, []);
+    }, [sourcesEnabled]);
 
     const replace = (updated: CalendarSource) =>
         setSources(current => current?.map(s => (s.id === updated.id ? updated : s)) ?? current);
@@ -237,6 +243,8 @@ export function CalendarSourcesSection() {
             ))}
 
             {error && <p className="settings-error">{error}</p>}
+
+            {holidaysEnabled && <HolidayRegions />}
         </section>
     );
 }

@@ -23,7 +23,7 @@ The service may collect and store:
 
 * Account information (e.g., email, identifiers)
 * Tasks, notes, and preferences
-* Calendar data (if you connect a calendar). If you let the planner see your calendar, its secret address is stored encrypted; its events are read when a planning conversation starts and are not stored
+* Calendar data (if you connect a calendar). If you let the planner see your calendar, its secret address is stored encrypted; its events are read when a planning conversation starts and are not stored. The countries you pick for public holidays are stored as plain country codes
 * Messages sent via Telegram, WhatsApp or email integrations
 * For a connected WhatsApp account: its phone number (encrypted) and WhatsApp's account identifier (encrypted)
 * Basic technical data (e.g., logs, usage, error reports)
@@ -78,6 +78,7 @@ The service relies on third-party providers that may process or have access to y
 * Email providers (sending emails)
 * Grafana Cloud (logs and metrics)
 * CDNs (static assets like libraries and fonts)
+* Google Calendar (public holiday calendars, only if you pick countries for the planner; they are fetched by the server and shared by everyone, so nothing about you is sent)
 
 These providers have their own privacy policies and practices.
 

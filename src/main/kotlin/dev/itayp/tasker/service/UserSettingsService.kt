@@ -43,6 +43,16 @@ class UserSettingsService(
 
     fun getOrCreate(userId: UUID): UserSettings = toDomain(userId, fetchOrCreate(userId))
 
+    /** The user's public holiday regions (#413), as stored. Validation is `HolidayCalendarService`'s. */
+    fun holidayRegions(userId: UUID): List<String> =
+        fetchOrCreate(userId).holidayRegions?.split(',')?.filter { it.isNotBlank() }.orEmpty()
+
+    fun saveHolidayRegions(userId: UUID, regions: List<String>) {
+        val entity = fetchOrCreate(userId)
+        entity.holidayRegions = regions.joinToString(",").ifEmpty { null }
+        settingsRepository.save(entity)
+    }
+
     /**
      * Appends a single line to the user's (user-authored) context block, separated from any existing
      * content by a blank line. Backs the assistant's end-of-session "want me to remember this?" flow —

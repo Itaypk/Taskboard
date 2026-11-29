@@ -1,6 +1,8 @@
 package dev.itayp.tasker.planning
 
 import dev.itayp.tasker.ai.prompt.ExternalContent
+import dev.itayp.tasker.calendar.holiday.HolidayCalendarService
+import dev.itayp.tasker.calendar.holiday.HolidayReading
 import dev.itayp.tasker.calendar.source.CalendarOccurrence
 import dev.itayp.tasker.calendar.source.CalendarSourceDetail
 import dev.itayp.tasker.calendar.source.CalendarSourceReading
@@ -30,7 +32,8 @@ interface CalendarWindowProvider {
 
 /**
  * What the planner knows of the user's week: one-off events captured through `/add`, plus the
- * events of the calendars the user connected by their private ICS address (GitHub issue #347).
+ * events of the calendars the user connected by their private ICS address (GitHub issue #347),
+ * plus the public holidays of the regions they picked (#413), in a section of their own.
  *
  * Without a connected calendar this is a partial view, and [PARTIAL_NOTICE] says so. With one, the
  * events come per calendar, at the detail the user chose for it, and a calendar that couldn't be
@@ -46,6 +49,7 @@ class KnownEventsCalendarWindowProvider(
     private val oneOffEventService: OneOffEventService,
     private val userSettingsService: UserSettingsService,
     private val calendarSourceService: CalendarSourceService,
+    private val holidayCalendarService: HolidayCalendarService,
     appProperties: AppProperties,
 ) : CalendarWindowProvider {
 
@@ -59,11 +63,15 @@ class KnownEventsCalendarWindowProvider(
 
         val oneOffs = oneOffEventService.listForWeek(userId, from, to)
         val readings = calendarSourceService.readWindow(userId, from, to, zone)
-        if (oneOffs.isEmpty() && readings.isEmpty()) return EMPTY_PLACEHOLDER
+        val holidays = holidayCalendarService.readWindow(userId, from, to, zone, settings.preferredLanguage)
+        if (oneOffs.isEmpty() && readings.isEmpty() && holidays.isEmpty()) return EMPTY_PLACEHOLDER
 
         val ownOneOffUids = oneOffs.map { it.icalUid }.toSet()
         val seen = mutableSetOf<Pair<String, Instant>>()
         val connected = readings.any { it.error == null }
+        // A holiday the user's own calendar also carries (Google adds them by default) is listed once,
+        // with the holidays.
+        val holidaySection = renderHolidays(holidays, seen, format)
 
         return buildString {
             append(if (connected) CONNECTED_NOTICE else PARTIAL_NOTICE)
@@ -86,8 +94,40 @@ class KnownEventsCalendarWindowProvider(
                 append("\n\n")
                 append(renderCalendar(name, reading.detail, events, format))
             }
+            if (holidaySection != null) append("\n\n").append(holidaySection)
         }
     }
+
+    /**
+     * The public holidays in the user's regions (#413), in date order. Each holiday carries its region
+     * when the user has several, and its description only when it differs from the calendar's usual
+     * one ("Public holiday in Bavaria" rather than "Public holiday"), which marks holidays that apply
+     * to part of a country.
+     */
+    private fun renderHolidays(readings: List<HolidayReading>, seen: MutableSet<Pair<String, Instant>>, format: LineFormat): String? {
+        if (readings.isEmpty()) return null
+        val names = readings.map { it.region }.associateWith(::regionName)
+        val several = readings.size > 1
+        val lines = readings.flatMap { reading ->
+            reading.holidays.filter { holiday -> holiday.uid == null || seen.add(holiday.uid to holiday.start) }.map { holiday ->
+                val notes = listOfNotNull(
+                    names.getValue(reading.region).takeIf { several },
+                    holiday.description?.takeIf { it != reading.commonDescription },
+                )
+                holiday.start to format.holiday(holiday, notes)
+            }
+        }.sortedBy { it.first }.map { it.second }.distinct()
+        val failed = readings.filter { it.error != null }.map { names.getValue(it.region) }
+
+        return buildString {
+            append("Public holidays in ${names.values.joinToString(", ")} during this window: $HOLIDAY_NOTICE")
+            append("\n")
+            append(if (lines.isEmpty()) "None in this window." else ExternalContent.wrap("public holidays", lines.joinToString("\n")))
+            if (failed.isNotEmpty()) append("\n(The holiday calendar for ${failed.joinToString(", ")} couldn't be read this time.)")
+        }
+    }
+
+    private fun regionName(code: String): String = Locale.of("", code).getDisplayCountry(Locale.ENGLISH).ifBlank { code }
 
     private fun renderCalendar(name: String, detail: CalendarSourceDetail, events: List<CalendarOccurrence>, format: LineFormat): String {
         val titles = detail == CalendarSourceDetail.TITLES
@@ -138,6 +178,11 @@ class KnownEventsCalendarWindowProvider(
             }
             val freeNote = if (event.free) " [marked free]" else ""
             return "- ${span(event)} — $what$freeNote"
+        }
+
+        fun holiday(event: CalendarOccurrence, notes: List<String>): String {
+            val suffix = if (notes.isEmpty()) "" else " (${notes.joinToString("; ")})"
+            return "- ${span(event)} — ${event.summary ?: "(no name)"}$suffix"
         }
 
         private fun span(event: CalendarOccurrence): String {
@@ -195,6 +240,11 @@ class KnownEventsCalendarWindowProvider(
                 "don't propose blocks that overlap them. Events marked free, and all-day events such as " +
                 "holidays, are context rather than blocked time: mention them where they matter (a short " +
                 "week, a day off) and ask instead of assuming the user is unavailable."
+
+        const val HOLIDAY_NOTICE =
+            "context, not blocked time. The user may or may not be off on a holiday: mention one where " +
+                "it matters (a short week, a long weekend) and ask whether they're off rather than assuming " +
+                "either way. A holiday marked with part of a country applies only there."
 
         /** Above this many events in a calendar's window, busy times are merged instead of listed. */
         const val MAX_LISTED_EVENTS = 150

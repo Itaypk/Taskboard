@@ -1077,5 +1077,14 @@
       "RATE_LIMITED": "Too many tries. Please wait a while and try again.",
       "failed": "Something went wrong. Please try again."
     }
+  },
+  "holidayRegions": {
+    "title": "Public holidays",
+    "help": "The planner sees official public holidays in these countries and asks whether you're off rather than assuming. The holiday calendars come from Google; nothing about you is sent.",
+    "add": "Add a country…",
+    "remove": "Remove {{name}}",
+    "suggest": "Add {{name}}?",
+    "limit": "Up to {{max}} countries.",
+    "failed": "Something went wrong. Please try again."
   }
 }
