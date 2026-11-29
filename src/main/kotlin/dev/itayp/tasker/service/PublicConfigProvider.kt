@@ -42,5 +42,6 @@ class PublicConfigProvider(
         inboundMail = inboundMailProperties.active,
         // Only the planner reads these calendars, so they're offered only where it exists.
         calendarSources = calendarSourceProperties.enabled && aiProperties.enabled,
+        holidayCalendars = calendarSourceProperties.holidaysEnabled && aiProperties.enabled,
     )
 }

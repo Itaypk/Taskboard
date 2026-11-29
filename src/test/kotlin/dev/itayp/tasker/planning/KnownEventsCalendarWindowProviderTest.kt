@@ -1,6 +1,8 @@
 package dev.itayp.tasker.planning
 
 import dev.itayp.tasker.calendar.CalendarDelivery
+import dev.itayp.tasker.calendar.holiday.HolidayCalendarService
+import dev.itayp.tasker.calendar.holiday.HolidayReading
 import dev.itayp.tasker.calendar.source.CalendarOccurrence
 import dev.itayp.tasker.calendar.source.CalendarSourceDetail
 import dev.itayp.tasker.calendar.source.CalendarSourceReading
@@ -32,9 +34,10 @@ class KnownEventsCalendarWindowProviderTest {
     @Mock private lateinit var oneOffEventService: OneOffEventService
     @Mock private lateinit var userSettingsService: UserSettingsService
     @Mock private lateinit var calendarSourceService: CalendarSourceService
+    @Mock private lateinit var holidayCalendarService: HolidayCalendarService
 
     private val provider by lazy {
-        KnownEventsCalendarWindowProvider(oneOffEventService, userSettingsService, calendarSourceService, AppProperties())
+        KnownEventsCalendarWindowProvider(oneOffEventService, userSettingsService, calendarSourceService, holidayCalendarService, AppProperties())
     }
 
     private val userId: UUID = UUID.fromString("00000000-0000-0000-0000-000000000001")
@@ -50,6 +53,10 @@ class KnownEventsCalendarWindowProviderTest {
 
     private fun readings(vararg readings: CalendarSourceReading) {
         whenever(calendarSourceService.readWindow(eq(userId), eq(from), eq(to), eq(zone))).thenReturn(readings.toList())
+    }
+
+    private fun holidays(vararg readings: HolidayReading) {
+        whenever(holidayCalendarService.readWindow(eq(userId), eq(from), eq(to), eq(zone), eq("en"))).thenReturn(readings.toList())
     }
 
     private fun oneOffs(vararg events: OneOffEvent) {
@@ -169,6 +176,68 @@ class KnownEventsCalendarWindowProviderTest {
         assertTrue(result.contains("- Mon Jul 13: busy 09:00–10:00 Asia/Jerusalem"), result)
         assertTrue(result.contains("152 events; shown as merged busy times"), result)
         assertFalse(result.contains("Meeting 1"), result)
+    }
+
+    @Test
+    fun `holidays alone get their own section, asking rather than assuming the user is off`() {
+        oneOffs()
+        readings()
+        holidays(
+            HolidayReading(
+                "IL",
+                listOf(holiday("h1@google.com", "2026-07-16", "Tisha B'Av", "Public holiday")),
+                commonDescription = "Public holiday",
+                error = null,
+            ),
+        )
+
+        val result = provider.describeWindow(userId, from, to)
+
+        assertTrue(result.startsWith(KnownEventsCalendarWindowProvider.PARTIAL_NOTICE), result)
+        assertTrue(result.contains("Public holidays in Israel during this window: " + KnownEventsCalendarWindowProvider.HOLIDAY_NOTICE), result)
+        assertTrue(result.contains("- Thu Jul 16, all day — Tisha B'Av\n"), result)
+        assertFalse(result.contains("(Public holiday)"), "the calendar's usual description is left out: $result")
+    }
+
+    @Test
+    fun `several regions name theirs, unusual descriptions show, and a holiday the user's calendar repeats is listed once`() {
+        oneOffs()
+        readings(
+            reading(
+                "Work", CalendarSourceDetail.TITLES,
+                occurrence("h2@google.com", "2026-07-13T21:00:00Z", "2026-07-14T21:00:00Z", "Bastille Day", allDay = true),
+                occurrence("m1", "2026-07-13T07:00:00Z", "2026-07-13T08:00:00Z", "Standup"),
+            ),
+        )
+        holidays(
+            HolidayReading("FR", listOf(holiday("h2@google.com", "2026-07-14", "Bastille Day", "Public holiday")), "Public holiday", null),
+            HolidayReading("DE", listOf(holiday("h3@google.com", "2026-07-15", "Local Day", "Public holiday in Bavaria")), "Public holiday", null),
+        )
+
+        val result = provider.describeWindow(userId, from, to)
+
+        assertTrue(result.contains("Public holidays in France, Germany during this window"), result)
+        assertTrue(result.contains("— Bastille Day (France)"), result)
+        assertTrue(result.contains("— Local Day (Germany; Public holiday in Bavaria)"), result)
+        assertEquals(1, Regex("Bastille Day").findAll(result).count(), result)
+        assertTrue(result.contains("Standup"), result)
+    }
+
+    @Test
+    fun `a holiday calendar that couldn't be read says so without asking`() {
+        oneOffs()
+        readings()
+        holidays(HolidayReading("US", emptyList(), null, IcsFetchError.TIMEOUT))
+
+        val result = provider.describeWindow(userId, from, to)
+
+        assertTrue(result.contains("None in this window."), result)
+        assertTrue(result.contains("(The holiday calendar for United States couldn't be read this time.)"), result)
+    }
+
+    private fun holiday(uid: String, date: String, name: String, description: String?): CalendarOccurrence {
+        val start = java.time.LocalDate.parse(date).atStartOfDay(zone).toInstant()
+        return CalendarOccurrence(uid, start, start.plus(java.time.Duration.ofDays(1)), true, name, null, true, description)
     }
 
     private fun reading(label: String, detail: CalendarSourceDetail, vararg occurrences: CalendarOccurrence) =

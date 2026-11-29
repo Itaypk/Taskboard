@@ -304,6 +304,14 @@ to wherever those calendars live.
 
 Adding a calendar is rate-limited per user by `tasker.rate-limit.calendar-source` (20 an hour).
 
+Users can also pick up to three countries whose official public holidays the planner sees (GitHub
+issue #413). The server fetches those calendars from Google (`calendar.google.com`, one public
+calendar per country and language, shared by all users, refreshed daily with stale copies kept for
+up to a week if Google can't be reached). No user data goes with the request.
+
+- `TASKER_HOLIDAY_CALENDARS_ENABLED` — toggle holidays (default: `true`). Like calendars, it only
+  shows when AI is configured. Turn it off on an instance that mustn't call out to Google.
+
 ## Frontend
 
 The SPA reads no `VITE_*` variables: everything instance-specific (login methods, name, contact

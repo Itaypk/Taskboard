@@ -7,6 +7,7 @@ import net.fortuna.ical4j.model.Component
 import net.fortuna.ical4j.model.Period
 import net.fortuna.ical4j.model.Property
 import net.fortuna.ical4j.model.component.VEvent
+import net.fortuna.ical4j.model.property.Description
 import net.fortuna.ical4j.model.property.Location
 import net.fortuna.ical4j.model.property.RecurrenceId
 import net.fortuna.ical4j.model.property.Status
@@ -86,6 +87,11 @@ data class CalendarOccurrence(
     val location: String?,
     /** `TRANSP:TRANSPARENT`: on the calendar, but not blocking time (holidays, reminders). */
     val free: Boolean,
+    /**
+     * The first line of `DESCRIPTION`. Holiday calendars put "Public holiday in Bavaria, …" there
+     * (#413); a user's own events can carry meeting notes, so the planner doesn't show it for those.
+     */
+    val description: String? = null,
 )
 
 /**
@@ -136,6 +142,10 @@ class ParsedCalendar internal constructor(
                         location = text(event.propertyList.getProperty<Location>(Property.LOCATION).map { it.value }.orElse(null)),
                         free = event.propertyList.getProperty<Transp>(Property.TRANSP)
                             .map { it.value.equals(Transp.VALUE_TRANSPARENT, ignoreCase = true) }.orElse(false),
+                        description = text(
+                            event.propertyList.getProperty<Description>(Property.DESCRIPTION)
+                                .map { it.value.lineSequence().firstOrNull() }.orElse(null),
+                        ),
                     )
                     if (result.size >= limit) return result.sortedBy { it.start }
                 }

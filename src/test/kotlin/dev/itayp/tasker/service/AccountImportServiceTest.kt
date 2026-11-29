@@ -7,6 +7,7 @@ import dev.itayp.tasker.jpa.BacklogTaskCategoryEntity
 import dev.itayp.tasker.jpa.BacklogTaskEntity
 import dev.itayp.tasker.jpa.BacklogTaskTagEntity
 import dev.itayp.tasker.jpa.UserEntity
+import dev.itayp.tasker.jpa.UserSettingsEntity
 import dev.itayp.tasker.model.BoardRole
 import dev.itayp.tasker.model.BoardSummary
 import dev.itayp.tasker.model.response.AccountExportResponse
@@ -296,6 +297,23 @@ class AccountImportServiceTest {
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
+
+    @Test
+    fun `imports holiday regions, keeping only code-shaped entries and at most three`() {
+        stubFreshAccount()
+        whenever(userSettingsRepository.findById(userId)).thenReturn(Optional.empty())
+        whenever(userRepository.findById(userId)).thenReturn(Optional.of(UserEntity().apply { id = userId }))
+        val settings = SettingsExport(
+            displayName = null, contextBlock = null, timeZone = "Asia/Jerusalem", preferredLanguage = "en-US",
+            gender = null, agentDescription = null, planningCron = null, weekStartDay = null, autoArchiveDays = null,
+            holidayRegions = listOf(" il", "IL", "not-a-code", "de", "fr", "us"),
+        )
+
+        service.import(userId, exportPayload(settings = settings))
+
+        val saved = argumentCaptor<UserSettingsEntity>().also { verify(userSettingsRepository).save(it.capture()) }.firstValue
+        assertEquals("IL,DE,FR", saved.holidayRegions)
+    }
 
     private fun stubFreshAccount() {
         whenever(accountService.isEmptyForImport(userId)).thenReturn(true)

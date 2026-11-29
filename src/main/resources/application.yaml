@@ -224,6 +224,8 @@ tasker:
     # Let those addresses resolve to private/LAN hosts (e.g. a Nextcloud next to a self-hosted
     # instance). Off: anyone who can sign up could make the server probe its own network.
     allow-private-addresses: ${TASKER_CALENDAR_SOURCES_ALLOW_PRIVATE_ADDRESSES:false}
+    # Public holiday calendars (by region), fetched from Google by the server. Offered only where AI is on.
+    holidays-enabled: ${TASKER_HOLIDAY_CALENDARS_ENABLED:true}
   whatsapp:
     # WhatsApp Cloud API quick-add (/webhooks/whatsapp). The webhook needs both secrets; without the
     # access token and phone number id it only logs deliveries.

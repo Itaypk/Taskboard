@@ -23,6 +23,21 @@ exists: a poisoned or truncated upstream would lock every real user out of magic
 occasionally — the list is not on the build path, so a stale snapshot only means newer throwaway
 domains slip through, never an outage.
 
+## Checking the holiday calendar catalog
+
+`verify-holiday-calendars.sh` fetches the English `.official` Google holiday calendar for every
+entry in `src/main/resources/calendar/holiday-regions.properties` and prints each one's status,
+event count and calendar name. It fails on a calendar that doesn't answer, is empty, or shares its
+name with another entry (Google's names aren't ISO codes: `sa` is South Africa, and Israel is
+`jewish`, so a wrong guess can silently point at another country). It needs only `curl`:
+
+```
+tools/verify-holiday-calendars.sh
+```
+
+Run it after editing the catalog, and now and then to catch calendars Google drops; remove those
+entries (users' stored codes that the catalog no longer knows are ignored).
+
 ## Refreshing the vendored web fonts
 
 `refresh-google-fonts.sh` re-fetches the `@font-face` declarations *and* the `woff2` files for the

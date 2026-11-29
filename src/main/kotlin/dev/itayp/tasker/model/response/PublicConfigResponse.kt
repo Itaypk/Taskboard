@@ -17,6 +17,8 @@ data class PublicConfigResponse(
     val inboundMail: Boolean,
     /** True when users can connect their own calendars for the planner (`tasker.calendar-sources`, needs AI). */
     val calendarSources: Boolean,
+    /** True when users can pick public holiday calendars for the planner (`tasker.calendar-sources.holidays-enabled`, needs AI). */
+    val holidayCalendars: Boolean,
 )
 
 /** What the instance calls itself, and where users can reach whoever runs it. */

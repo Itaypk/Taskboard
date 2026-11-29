@@ -32,6 +32,8 @@ export interface PublicConfig {
     inboundMail: boolean;
     /** Users can connect their own calendars (secret iCal addresses) for the planner to read; needs AI. */
     calendarSources: boolean;
+    /** Users can add public holiday calendars for the planner (`TASKER_HOLIDAY_CALENDARS_ENABLED`); needs AI. */
+    holidayCalendars: boolean;
 }
 
 export const DEFAULT_PUBLIC_CONFIG: PublicConfig = {
@@ -46,6 +48,7 @@ export const DEFAULT_PUBLIC_CONFIG: PublicConfig = {
     aiZeroDataRetention: true,
     inboundMail: false,
     calendarSources: true,
+    holidayCalendars: true,
 };
 
 let cached: PublicConfig | null = null;

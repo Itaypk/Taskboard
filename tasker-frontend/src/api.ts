@@ -703,6 +703,22 @@ export const deleteCalendarSource = (id: string): Promise<void> =>
 export const refreshCalendarSource = (id: string): Promise<CalendarSource> =>
     apiRequest(`/calendar-sources/${id}/refresh`, { method: 'POST' });
 
+/** Public holiday calendars the planner reads (GitHub issue #413): ISO 3166 region codes. */
+export interface HolidayRegions {
+    regions: string[];
+    /** Every region the instance has a holiday calendar for. */
+    available: string[];
+    /** A region guessed from the user's time zone, or null. Never turned on by itself. */
+    suggested: string | null;
+}
+
+export const fetchHolidayRegions = (): Promise<HolidayRegions> =>
+    apiRequest('/holiday-regions');
+
+/** Replaces the user's regions (at most three). */
+export const updateHolidayRegions = (regions: string[]): Promise<HolidayRegions> =>
+    apiRequest('/holiday-regions', { method: 'PUT', ...jsonBody({ regions }) });
+
 export const fetchInboundMailAddress = (): Promise<InboundMailAddress> =>
     apiRequest('/inbound-mail-address');
 

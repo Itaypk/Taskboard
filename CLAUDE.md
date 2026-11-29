@@ -208,6 +208,13 @@ Users can give the planner up to five secret iCal addresses (`calendar_source`, 
   in "Calendar delivery" recognizable.
 - ical4j registers each file's VTIMEZONEs in a JVM-wide pool that never shrinks, so `IcsParser` caps
   them per file; keep that cap if you touch the parser.
+- **Public holidays** (#413, `calendar.holiday`): users pick up to three countries
+  (`user_settings.holiday_regions`, plain ISO codes). `HolidayCatalog` maps each to a Google calendar
+  name (`holiday-regions.properties`; names aren't ISO codes, check edits with
+  `tools/verify-holiday-calendars.sh`) and only ever reads the `.official` variant, which leaves out
+  observances. Those URLs come from the catalog, never a user, so they're fetched as `TRUSTED`, cached
+  per (region, language) and shared across users. In the prompt they're context, not blocked time:
+  the planner asks whether the user is off rather than assuming.
 
 ## Security response headers and caching
 

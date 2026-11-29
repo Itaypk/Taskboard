@@ -32,6 +32,10 @@ class UserSettingsEntity {
     @Column(name = "calendar_delivery", nullable = false)
     var calendarDelivery: String = "NONE"
 
+    /** Public holiday regions the planner reads (#413): comma-separated ISO codes, or null. Change through `HolidayCalendarService`. */
+    @Column(name = "holiday_regions")
+    var holidayRegions: String? = null
+
     /**
      * Legacy: true exactly when [calendarDelivery] is EMAIL. Superseded by it (changeset 020) but
      * still written, so rolling back to an earlier release keeps each user's invite setting.

@@ -2,6 +2,7 @@ package dev.itayp.tasker.service
 
 import dev.itayp.tasker.ai.access.AiTier
 import dev.itayp.tasker.calendar.CalendarDelivery
+import dev.itayp.tasker.calendar.holiday.HolidayCalendarService
 import dev.itayp.tasker.crypto.BoardCryptoService
 import dev.itayp.tasker.crypto.UserCryptoService
 import dev.itayp.tasker.jpa.BacklogTaskCategoryEntity
@@ -125,6 +126,10 @@ class AccountImportService(
             settings.dailyDigestEnabled = s.dailyDigestEnabled
             settings.dailyDigestDueTasks = s.dailyDigestDueTasks
             settings.dailyDigestCron = s.dailyDigestCron
+            // Untrusted: keep only code-shaped entries, at most three. Codes the catalog doesn't know are skipped when read.
+            settings.holidayRegions = s.holidayRegions.map { it.trim().uppercase() }
+                .filter { it.matches(REGION_CODE) }.distinct().take(HolidayCalendarService.MAX_REGIONS)
+                .joinToString(",").ifEmpty { null }
             userSettingsRepository.save(settings)
         }
 
@@ -268,6 +273,7 @@ class AccountImportService(
 
     companion object {
         const val SUPPORTED_FORMAT_VERSION = 3
+        private val REGION_CODE = Regex("[A-Z]{2}")
     }
 }
 
