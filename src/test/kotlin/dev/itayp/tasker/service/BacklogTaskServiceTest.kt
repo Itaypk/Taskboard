@@ -5,6 +5,9 @@ import dev.itayp.tasker.crypto.noopBoardCryptoService
 import dev.itayp.tasker.jpa.BacklogTaskCategoryEntity
 import dev.itayp.tasker.jpa.BacklogTaskEntity
 import dev.itayp.tasker.jpa.BacklogTaskTagEntity
+import dev.itayp.tasker.limits.UsageLimit
+import dev.itayp.tasker.limits.UsageLimitException
+import dev.itayp.tasker.limits.UsageLimitService
 import dev.itayp.tasker.model.CategoryColor
 import dev.itayp.tasker.model.RecurrenceKind
 import dev.itayp.tasker.model.TagColor
@@ -29,6 +32,7 @@ import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -47,6 +51,7 @@ import kotlin.test.assertTrue
 class BacklogTaskServiceTest {
 
     @Mock private lateinit var backlogTaskRepository: BacklogTaskRepository
+    @Mock private lateinit var usageLimitService: UsageLimitService
     @Mock private lateinit var categoryRepository: BacklogTaskCategoryRepository
     @Mock private lateinit var tagRepository: BacklogTaskTagRepository
     @Mock private lateinit var taskChangeService: BacklogTaskChangeService
@@ -76,6 +81,7 @@ class BacklogTaskServiceTest {
             taskCompletionCancellationService,
             plannedTaskService,
             aiAccessService,
+            usageLimitService,
         )
     }
 
@@ -319,6 +325,42 @@ class BacklogTaskServiceTest {
         assertEquals(TagColor.CORAL, captor.firstValue.colorId)
         // A newly-born tag bumps the tags watermark so open tabs refetch the tag list.
         verify(taskChangeService).bumpTags(boardId)
+    }
+
+    @Test
+    fun `createTask creates one tag for a new label named twice`() {
+        val catId = UUID.randomUUID()
+        whenever(categoryRepository.findByIdAndBoardId(catId, boardId)).thenReturn(categoryEntity(id = catId))
+        whenever(tagRepository.findAllByBoardId(boardId)).thenReturn(emptyList())
+        whenever(backlogTaskRepository.findMaxSortKeyByBoardId(boardId)).thenReturn(null)
+        whenever(tagRepository.save(any<BacklogTaskTagEntity>())).thenAnswer { inv ->
+            (inv.arguments[0] as BacklogTaskTagEntity).also { it.id = UUID.randomUUID() }
+        }
+        stubSaveTask()
+
+        service.createTask(userId, boardId, CreateBacklogTaskRequest(
+            title = "Task",
+            categoryId = catId.toString(),
+            tags = listOf(TagInput(label = "urgent", colorId = "coral"), TagInput(label = "Urgent ", colorId = "sky")),
+        ))
+
+        verify(tagRepository).save(any<BacklogTaskTagEntity>())
+        verify(usageLimitService).requireRoomForTags(boardId, 1)
+    }
+
+    @Test
+    fun `createTask over a limit saves nothing`() {
+        val catId = UUID.randomUUID()
+        whenever(categoryRepository.findByIdAndBoardId(catId, boardId)).thenReturn(categoryEntity(id = catId))
+        doThrow(UsageLimitException(UsageLimit.OPEN_TASKS_PER_BOARD, 5_000))
+            .whenever(usageLimitService).requireRoomForTasks(userId, boardId, 1)
+
+        assertFailsWith<UsageLimitException> {
+            service.createTask(userId, boardId, CreateBacklogTaskRequest(title = "Task", categoryId = catId.toString()))
+        }
+
+        verify(backlogTaskRepository, never()).save(any())
+        verify(taskChangeService, never()).recordCreated(any(), any(), any(), any(), any())
     }
 
     @Test

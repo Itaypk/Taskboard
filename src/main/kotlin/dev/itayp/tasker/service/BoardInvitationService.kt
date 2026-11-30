@@ -7,6 +7,7 @@ import dev.itayp.tasker.config.AppProperties
 import dev.itayp.tasker.crypto.BoardCryptoService
 import dev.itayp.tasker.jpa.BoardInvitationEntity
 import dev.itayp.tasker.jpa.BoardMembershipEntity
+import dev.itayp.tasker.limits.UsageLimitService
 import dev.itayp.tasker.model.AcceptedInvitation
 import dev.itayp.tasker.model.BoardRole
 import dev.itayp.tasker.model.InvitationPreview
@@ -55,6 +56,7 @@ class BoardInvitationService(
     private val messageSource: MessageSource,
     private val appProperties: AppProperties,
     private val emailDomainBlocklistService: EmailDomainBlocklistService,
+    private val usageLimitService: UsageLimitService,
     private val clock: Clock,
 ) {
 
@@ -178,6 +180,8 @@ class BoardInvitationService(
         }
 
         if (boardMembershipRepository.findAllByBoardId(boardId).size >= MEMBER_CAP) throw MemberLimitException()
+        // Throwing rolls the consumption above back, so the invitation stays usable once there's room.
+        usageLimitService.requireRoomForBoards(acceptorUserId)
 
         boardMembershipRepository.save(BoardMembershipEntity().apply {
             this.id = UUID.randomUUID()

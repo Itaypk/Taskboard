@@ -5,6 +5,7 @@ import dev.itayp.tasker.model.TaskStatus
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.time.LocalDate
@@ -21,6 +22,15 @@ interface BacklogTaskRepository : JpaRepository<BacklogTaskEntity, UUID> {
     fun countByStatus(status: TaskStatus): Long
 
     fun countByBoardIdAndStatus(boardId: UUID, status: TaskStatus): Long
+
+    fun countByBoardId(boardId: UUID): Long
+
+    /** Tasks in [status] across every board [userId] is a member of; backs the account-wide task limit. */
+    @Query(
+        "SELECT COUNT(t) FROM BacklogTaskEntity t WHERE t.status = :status AND t.boardId IN " +
+            "(SELECT m.boardId FROM BoardMembershipEntity m WHERE m.userId = :userId)",
+    )
+    fun countOnMemberBoards(@Param("userId") userId: UUID, @Param("status") status: TaskStatus): Long
 
     fun findAllByBoardIdAndStatusOrderBySortKeyAsc(boardId: UUID, status: TaskStatus): List<BacklogTaskEntity>
 

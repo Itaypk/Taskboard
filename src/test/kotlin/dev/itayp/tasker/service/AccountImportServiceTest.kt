@@ -8,6 +8,7 @@ import dev.itayp.tasker.jpa.BacklogTaskEntity
 import dev.itayp.tasker.jpa.BacklogTaskTagEntity
 import dev.itayp.tasker.jpa.UserEntity
 import dev.itayp.tasker.jpa.UserSettingsEntity
+import dev.itayp.tasker.limits.UsageLimitService
 import dev.itayp.tasker.model.BoardRole
 import dev.itayp.tasker.model.BoardSummary
 import dev.itayp.tasker.model.response.AccountExportResponse
@@ -47,6 +48,7 @@ import kotlin.test.assertTrue
 class AccountImportServiceTest {
 
     @Mock lateinit var userRepository: UserRepository
+    @Mock lateinit var usageLimitService: UsageLimitService
     @Mock lateinit var userSettingsRepository: UserSettingsRepository
     @Mock lateinit var categoryRepository: BacklogTaskCategoryRepository
     @Mock lateinit var tagRepository: BacklogTaskTagRepository
@@ -81,6 +83,7 @@ class AccountImportServiceTest {
             boardCrypto = boardCrypto,
             boardMembershipService = boardMembershipService,
             boardService = boardService,
+            usageLimitService = usageLimitService,
         )
     }
 

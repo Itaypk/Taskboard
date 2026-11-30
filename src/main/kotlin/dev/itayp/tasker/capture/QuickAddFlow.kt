@@ -8,6 +8,8 @@ import dev.itayp.tasker.channel.ChannelMessage
 import dev.itayp.tasker.channel.ChoiceOption
 import dev.itayp.tasker.channel.ConversationChannel
 import dev.itayp.tasker.channel.VoiceInput
+import dev.itayp.tasker.limits.UsageLimitException
+import dev.itayp.tasker.limits.UsageLimitService
 import dev.itayp.tasker.model.BacklogTaskCategory
 import dev.itayp.tasker.model.TaskPriority
 import dev.itayp.tasker.oneoff.OneOffEventDraft
@@ -75,6 +77,7 @@ class QuickAddFlow(
     @Qualifier("quickAddRateLimiter") private val rateLimiter: RateLimiter,
     private val clock: Clock,
     private val voiceInput: VoiceInput,
+    private val usageLimitService: UsageLimitService,
 ) {
     private val log = LoggerFactory.getLogger(QuickAddFlow::class.java)
 
@@ -465,8 +468,13 @@ class QuickAddFlow(
                 channel.send(ChannelMessage.Text(msg(userId, "quickadd.event.invite_skipped")))
             }
         }.onFailure { e ->
-            log.warn("quick-add save failed: {}", e.message)
-            channel.send(ChannelMessage.Text(msg(userId, "quickadd.failed")))
+            if (e is UsageLimitException) {
+                // Not a failure to retry: say what's full instead of "please try again".
+                channel.send(ChannelMessage.Text(msg(userId, "quickadd.limit_reached")))
+            } else {
+                log.warn("quick-add save failed: {}", e.message)
+                channel.send(ChannelMessage.Text(msg(userId, "quickadd.failed")))
+            }
         }
         if (events.isNotEmpty()) return null
         return result.getOrNull()?.taskIds?.singleOrNull()
@@ -495,6 +503,8 @@ class QuickAddFlow(
         val taskIds = mutableListOf<UUID>()
         var invitesSkipped = false
         val boardId = boardId ?: boardMembershipService.resolveDefaultBoard(userId)
+        // All or nothing: check room for the whole capture before saving its first task.
+        usageLimitService.requireRoomForTasks(userId, boardId, tasks.size)
         for (task in tasks) {
             val created = backlogTaskService.createTask(userId, boardId, task.toCreateBacklogTaskRequest())
             titles += created.title

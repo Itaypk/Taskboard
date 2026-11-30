@@ -12,5 +12,7 @@ interface BacklogTaskCategoryRepository : JpaRepository<BacklogTaskCategoryEntit
 
     fun findByIdAndBoardId(id: UUID, boardId: UUID): BacklogTaskCategoryEntity?
 
+    fun countByBoardId(boardId: UUID): Long
+
     fun deleteAllByBoardId(boardId: UUID)
 }

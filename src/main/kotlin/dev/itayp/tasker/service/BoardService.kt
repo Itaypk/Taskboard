@@ -6,6 +6,8 @@ import dev.itayp.tasker.jpa.BacklogTaskEntity
 import dev.itayp.tasker.jpa.BacklogTaskTagEntity
 import dev.itayp.tasker.jpa.BoardEntity
 import dev.itayp.tasker.jpa.BoardMembershipEntity
+import dev.itayp.tasker.limits.UsageLimit
+import dev.itayp.tasker.limits.UsageLimitService
 import dev.itayp.tasker.model.BoardMascot
 import dev.itayp.tasker.model.BoardRole
 import dev.itayp.tasker.model.BoardSummary
@@ -35,6 +37,7 @@ class BoardService(
     private val boardCrypto: BoardCryptoService,
     private val boardMembershipService: BoardMembershipService,
     private val taskChangeService: BacklogTaskChangeService,
+    private val usageLimitService: UsageLimitService,
     private val jdbcTemplate: JdbcTemplate,
     private val clock: Clock,
 ) {
@@ -97,6 +100,7 @@ class BoardService(
     @Transactional
     fun createBoard(userId: UUID, name: String): BoardSummary {
         val normalized = normalizeName(name)
+        usageLimitService.requireRoomForBoards(userId)
         val boardId = createBoardForOwner(userId, normalized)
         val board = boardRepository.findById(boardId).orElseThrow()
         return BoardSummary(
@@ -119,6 +123,13 @@ class BoardService(
         val sourceBoard = boardRepository.findById(sourceBoardId)
             .orElseThrow { NoSuchElementException("Board $sourceBoardId not found") }
         val normalized = normalizeName(name)
+        usageLimitService.requireRoomForBoards(userId)
+        // The copy's categories, tags and total tasks are bounded by the source board's, which met the
+        // same limits. Its open tasks may not be: resetting every status reopens done ones.
+        val sourceTasks = backlogTaskRepository.findAllByBoardIdOrderBySortKeyAsc(sourceBoardId).filterNot { it.tutorial }
+        val openCopies = if (resetTaskStatus) sourceTasks.size else sourceTasks.count { it.status == TaskStatus.TODO }
+        usageLimitService.requireWithin(UsageLimit.OPEN_TASKS_PER_BOARD, openCopies)
+        usageLimitService.requireRoomOnAccount(userId, openCopies)
 
         val newBoardId = createBareBoard(userId, normalized, BoardMascot.normalize(sourceBoard.mascot))
 
@@ -141,11 +152,11 @@ class BoardService(
         val now = Instant.now(clock)
         // Seeded tutorial tasks teach the product; they aren't the user's own data, so exclude them
         // (mirrors AccountService/AccountImportService's treatment of tutorial tasks).
-        backlogTaskRepository.findAllByBoardIdOrderBySortKeyAsc(sourceBoardId).filterNot { it.tutorial }.forEach { source ->
+        sourceTasks.forEach { source ->
             val title = boardCrypto.decrypt(sourceBoardId, source.title) ?: ""
             val description = boardCrypto.decrypt(sourceBoardId, source.description)
             val status = if (resetTaskStatus) TaskStatus.TODO else source.status ?: TaskStatus.TODO
-            val copy = backlogTaskRepository.save(BacklogTaskEntity().apply {
+            backlogTaskRepository.save(BacklogTaskEntity().apply {
                 this.boardId = newBoardId
                 this.title = boardCrypto.encrypt(newBoardId, title)
                 this.description = boardCrypto.encrypt(newBoardId, description)
@@ -163,8 +174,10 @@ class BoardService(
                 this.recurrence = source.recurrence
                 this.lastCompletedOn = source.lastCompletedOn
             })
-            taskChangeService.recordCreated(newBoardId, userId, copy.id!!, title, status)
         }
+        // No per-task CREATED events: they're serialized into the next planning session's prompt (and
+        // counted as "tasks created" in stats), and a big board would flood both. The planner already
+        // lists every open task, copies included. The watermark row was seeded by createBareBoard.
 
         val board = boardRepository.findById(newBoardId).orElseThrow()
         return BoardSummary(

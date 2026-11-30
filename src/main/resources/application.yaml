@@ -67,6 +67,15 @@ tasker:
     # Hard cap on simultaneously unclaimed accounts — a surge safety valve, separate from the
     # inactivity-based cleanup sweep. Deliberately generous.
     unclaimed-account-cap: ${TASKER_UNCLAIMED_ACCOUNT_CAP:1000}
+  # Count caps that stop runaway growth (a looping script, repeated imports or board copies); far above
+  # real use. Open = to-do. "Account" counts every board the user is a member of. See UsageLimitProperties.
+  limits:
+    open-tasks-per-board: ${TASKER_LIMIT_OPEN_TASKS_PER_BOARD:5000}
+    open-tasks-per-account: ${TASKER_LIMIT_OPEN_TASKS_PER_ACCOUNT:20000}
+    total-tasks-per-board: ${TASKER_LIMIT_TOTAL_TASKS_PER_BOARD:50000}
+    boards-per-account: ${TASKER_LIMIT_BOARDS_PER_ACCOUNT:50}
+    categories-per-board: ${TASKER_LIMIT_CATEGORIES_PER_BOARD:200}
+    tags-per-board: ${TASKER_LIMIT_TAGS_PER_BOARD:500}
   ai:
     # openrouter (default) or openai-compatible: any server speaking the OpenAI chat-completions API
     # (a provider's own endpoint, vLLM, Ollama, …), at TASKER_AI_BASE_URL.

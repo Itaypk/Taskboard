@@ -12,6 +12,7 @@ import dev.itayp.tasker.channel.InboundAttachment
 import dev.itayp.tasker.crypto.UserCryptoService
 import dev.itayp.tasker.jpa.InboundMailEntity
 import dev.itayp.tasker.jpa.InboundMailStatus
+import dev.itayp.tasker.limits.UsageLimitException
 import dev.itayp.tasker.planning.CapturedItem
 import dev.itayp.tasker.planning.SuggestionOutcome
 import dev.itayp.tasker.planning.TaskDraft
@@ -99,6 +100,13 @@ class InboundMailProcessor(
         val lastAttempt = mail.attempts + 1 >= MAX_ATTEMPTS
         val captured = try {
             capture(mail, payload, attachments, lastAttempt)
+        } catch (e: UsageLimitException) {
+            // Retrying won't make room, so fail now rather than after the backoff schedule.
+            finish(mail, InboundMailStatus.FAILED)
+            count("limit_reached")
+            log.info("Inbound mail {} for user {} not saved: {}", mail.id, userId, e.limit)
+            confirmation.sendFailure(userId, payload)
+            return
         } catch (e: Exception) {
             mail.attempts += 1
             if (!lastAttempt) {
