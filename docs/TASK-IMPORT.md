@@ -37,7 +37,7 @@ upload ─► TaskImportParser (one per format) ─► ImportedProject ─► Ta
   markdown checklist, and comments go under "Comments:".
 - **Duplicates** on an existing board (normalized title + deadline, or + "recurring") are skipped
   unless `includeDuplicates`. This is best effort by design.
-- **Limits.** 2 MB per file, 2,000 tasks per import, and the task API's field limits. Over-long
+- **Limits.** 2 MB per file, 2,000 tasks per import, the task API's field limits, and the usage limits (#431, `UsageLimitService`: tasks, boards, categories and tags). `plan` checks the usage limits for everything the import would create, so the summary already answers 409 with the limit's code and nothing is half-written. Over-long
   values are cut, never rejected, and reported. The hosted Nginx allows 4 MB bodies on this vhost
   (itayp-dev `max_body_size`), above Spring's 3 MB multipart limit, so the app answers an oversized
   file itself.

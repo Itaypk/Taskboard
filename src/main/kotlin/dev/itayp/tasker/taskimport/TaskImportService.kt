@@ -63,7 +63,7 @@ class TaskImportService(
 
         val locale = userSettingsService.getLocale(userId)
         val target = existing ?: ImportTarget.NewBoard(newBoardName(request.boardName, project.name, format, locale))
-        val plan = writer.plan(project, target, format, request.includeDuplicates, locale)
+        val plan = writer.plan(userId, project, target, format, request.includeDuplicates, locale)
 
         val boardId = if (request.confirm) {
             writer.write(userId, plan, todayFor(userId)).also {

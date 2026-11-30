@@ -4,6 +4,9 @@ import dev.itayp.tasker.crypto.BoardCryptoService
 import dev.itayp.tasker.jpa.BacklogTaskCategoryEntity
 import dev.itayp.tasker.jpa.BacklogTaskEntity
 import dev.itayp.tasker.jpa.BacklogTaskTagEntity
+import dev.itayp.tasker.limits.UsageLimit
+import dev.itayp.tasker.limits.UsageLimitException
+import dev.itayp.tasker.limits.UsageLimitService
 import dev.itayp.tasker.model.CategoryColor
 import dev.itayp.tasker.model.TagColor
 import dev.itayp.tasker.model.TaskRecurrence
@@ -44,6 +47,7 @@ class TaskImportWriter(
     private val taskChangeService: BacklogTaskChangeService,
     private val userRepository: UserRepository,
     private val messageSource: MessageSource,
+    private val usageLimitService: UsageLimitService,
     private val clock: Clock,
 ) {
 
@@ -51,9 +55,13 @@ class TaskImportWriter(
      * Fits [project] to [target]: groups become categories, labels become tags, leftovers and
      * sub-tasks are written into descriptions, over-long values are cut, and (unless
      * [includeDuplicates]) tasks matching one already on the board are set aside.
+     *
+     * Checks the usage limits (#431) for everything the plan would create, so the summary step
+     * already answers with the limit and nothing is half-written. Throws [UsageLimitException].
      */
     @Transactional(readOnly = true)
     fun plan(
+        userId: UUID,
         project: ImportedProject,
         target: ImportTarget,
         format: ImportFormat,
@@ -71,13 +79,35 @@ class TaskImportWriter(
         val prepared = project.tasks.filter { it.title.isNotBlank() }.map { prepare(it, fallbackCategory, format, locale) }
         val (duplicates, toImport) = prepared.partition { it.duplicateKey in existingKeys }
 
-        return ImportPlan(
+        val plan = ImportPlan(
             target = target,
             tasks = toImport,
             duplicates = duplicates,
             newCategories = newLabels(toImport.map { it.category }, existingCategories),
             newTags = newLabels(toImport.flatMap { it.tags }, existingTags),
         )
+        requireWithinLimits(userId, plan)
+        return plan
+    }
+
+    private fun requireWithinLimits(userId: UUID, plan: ImportPlan) {
+        val open = plan.tasks.count { it.source.recurrence != null || it.source.status == TaskStatus.TODO }
+        val total = plan.tasks.size
+        when (val target = plan.target) {
+            is ImportTarget.NewBoard -> {
+                usageLimitService.requireRoomForBoards(userId)
+                usageLimitService.requireWithin(UsageLimit.OPEN_TASKS_PER_BOARD, open)
+                usageLimitService.requireWithin(UsageLimit.TOTAL_TASKS_PER_BOARD, total)
+                usageLimitService.requireWithin(UsageLimit.CATEGORIES_PER_BOARD, plan.newCategories.size)
+                usageLimitService.requireWithin(UsageLimit.TAGS_PER_BOARD, plan.newTags.size)
+            }
+            is ImportTarget.ExistingBoard -> {
+                usageLimitService.requireRoomOnBoard(target.boardId, open = open, total = total)
+                usageLimitService.requireRoomForCategories(target.boardId, plan.newCategories.size)
+                usageLimitService.requireRoomForTags(target.boardId, plan.newTags.size)
+            }
+        }
+        usageLimitService.requireRoomOnAccount(userId, open)
     }
 
     /**

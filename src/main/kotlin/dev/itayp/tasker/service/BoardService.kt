@@ -115,8 +115,10 @@ class BoardService(
      * transaction that adds them. Returns the board id.
      */
     @Transactional
-    fun createBoardWithoutCategories(userId: UUID, name: String): UUID =
-        createBareBoard(userId, normalizeName(name), BoardMascot.DEFAULT.id)
+    fun createBoardWithoutCategories(userId: UUID, name: String): UUID {
+        usageLimitService.requireRoomForBoards(userId)
+        return createBareBoard(userId, normalizeName(name), BoardMascot.DEFAULT.id)
+    }
 
     /**
      * Copies [sourceBoardId]'s categories, tags, and tasks into a brand-new board owned solely by
