@@ -1,6 +1,7 @@
 package dev.itayp.tasker.service
 
 import dev.itayp.tasker.jpa.BacklogTaskCategoryEntity
+import dev.itayp.tasker.limits.UsageLimitService
 import dev.itayp.tasker.model.CategoryColor
 import dev.itayp.tasker.model.request.CreateCategoryRequest
 import dev.itayp.tasker.model.request.UpdateCategoryRequest
@@ -28,6 +29,7 @@ class BacklogTaskCategoryServiceTest {
     @Mock private lateinit var taskRepository: BacklogTaskRepository
     @Mock private lateinit var boardMembershipService: BoardMembershipService
     @Mock private lateinit var taskChangeService: BacklogTaskChangeService
+    @Mock private lateinit var usageLimitService: UsageLimitService
 
     @InjectMocks private lateinit var service: BacklogTaskCategoryService
 

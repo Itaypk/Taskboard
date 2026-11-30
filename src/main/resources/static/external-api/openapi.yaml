@@ -150,6 +150,11 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: |
+            A usage limit is reached (`code` is `TASK_LIMIT_REACHED` or `TAG_LIMIT_REACHED`, `limit` the
+            maximum). Retrying won't help until the user deletes or archives something.
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
         "422": { $ref: "#/components/responses/Unprocessable" }
 
   /api/external/v1/tasks/{id}:

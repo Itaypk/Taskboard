@@ -6,6 +6,9 @@ import dev.itayp.tasker.jpa.BacklogTaskEntity
 import dev.itayp.tasker.jpa.BacklogTaskTagEntity
 import dev.itayp.tasker.jpa.BoardEntity
 import dev.itayp.tasker.jpa.BoardMembershipEntity
+import dev.itayp.tasker.limits.UsageLimit
+import dev.itayp.tasker.limits.UsageLimitException
+import dev.itayp.tasker.limits.UsageLimitService
 import dev.itayp.tasker.model.BoardRole
 import dev.itayp.tasker.model.CategoryColor
 import dev.itayp.tasker.model.TagColor
@@ -21,6 +24,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -39,6 +43,7 @@ import kotlin.test.assertNull
 class BoardServiceTest {
 
     @Mock private lateinit var boardRepository: BoardRepository
+    @Mock private lateinit var usageLimitService: UsageLimitService
     @Mock private lateinit var boardMembershipRepository: BoardMembershipRepository
     @Mock private lateinit var categoryRepository: BacklogTaskCategoryRepository
     @Mock private lateinit var tagRepository: BacklogTaskTagRepository
@@ -53,7 +58,7 @@ class BoardServiceTest {
     private val service: BoardService by lazy {
         BoardService(
             boardRepository, boardMembershipRepository, categoryRepository, tagRepository, backlogTaskRepository,
-            boardCrypto, boardMembershipService, taskChangeService, jdbcTemplate, clock,
+            boardCrypto, boardMembershipService, taskChangeService, usageLimitService, jdbcTemplate, clock,
         )
     }
 
@@ -162,6 +167,36 @@ class BoardServiceTest {
         assertNull(savedTask.firstValue.assigneeUserId)
         assertEquals("Home", savedTask.firstValue.category?.label)
         assertEquals(setOf("urgent"), savedTask.firstValue.tags.map { it.label }.toSet())
+        // Copies don't flood the next planning prompt (or the "tasks created" stat) with CREATED events.
+        verify(taskChangeService, never()).recordCreated(any(), any(), any(), any(), any())
+        // Reset to TODO, the done task is one more open task for the account.
+        verify(usageLimitService).requireRoomForBoards(userId)
+        verify(usageLimitService).requireWithin(UsageLimit.OPEN_TASKS_PER_BOARD, 1)
+        verify(usageLimitService).requireRoomOnAccount(userId, 1)
+    }
+
+    @Test
+    fun `duplicateBoard over a limit creates nothing`() {
+        val sourceBoardId = UUID.fromString("00000000-0000-0000-0000-0000000000c2")
+        whenever(boardMembershipService.requireMember(userId, sourceBoardId)).thenReturn(BoardRole.OWNER)
+        whenever(boardRepository.findById(sourceBoardId)).thenReturn(Optional.of(boardEntity(name = "Original").apply { id = sourceBoardId }))
+        whenever(backlogTaskRepository.findAllByBoardIdOrderBySortKeyAsc(sourceBoardId)).thenReturn(emptyList())
+        doThrow(UsageLimitException(UsageLimit.OPEN_TASKS_PER_ACCOUNT, 20_000))
+            .whenever(usageLimitService).requireRoomOnAccount(userId, 0)
+
+        assertFailsWith<UsageLimitException> { service.duplicateBoard(userId, sourceBoardId, "Copy", resetTaskStatus = false) }
+
+        verify(boardRepository, never()).save(any<BoardEntity>())
+    }
+
+    @Test
+    fun `createBoard over the board limit creates nothing`() {
+        doThrow(UsageLimitException(UsageLimit.BOARDS_PER_ACCOUNT, 50))
+            .whenever(usageLimitService).requireRoomForBoards(userId)
+
+        assertFailsWith<UsageLimitException> { service.createBoard(userId, "One too many") }
+
+        verify(boardRepository, never()).save(any<BoardEntity>())
     }
 
     @Test

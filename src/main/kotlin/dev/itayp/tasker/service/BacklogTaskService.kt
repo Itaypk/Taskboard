@@ -5,6 +5,7 @@ import dev.itayp.tasker.crypto.BoardCryptoService
 import dev.itayp.tasker.jpa.BacklogTaskEntity
 import dev.itayp.tasker.jpa.BacklogTaskTagEntity
 import dev.itayp.tasker.jpa.toDomain
+import dev.itayp.tasker.limits.UsageLimitService
 import dev.itayp.tasker.model.BacklogTask
 import dev.itayp.tasker.model.TagColor
 import dev.itayp.tasker.model.TaskPriority
@@ -59,6 +60,7 @@ class BacklogTaskService(
     private val taskCompletionCancellationService: TaskCompletionCancellationService,
     private val plannedTaskService: PlannedTaskService,
     private val aiAccessService: AiAccessService,
+    private val usageLimitService: UsageLimitService,
 ) {
     private val log = LoggerFactory.getLogger(BacklogTaskService::class.java)
 
@@ -280,6 +282,7 @@ class BacklogTaskService(
         val categoryId = UUID.fromString(request.categoryId)
         val category = categoryRepository.findByIdAndBoardId(categoryId, boardId)
             ?: throw NoSuchElementException("Category $categoryId not found")
+        usageLimitService.requireRoomForTasks(userId, boardId)
 
         val sortKey = computeAppendKey(boardId)
         val rule = parseRecurrence(request.recurrence)
@@ -517,6 +520,7 @@ class BacklogTaskService(
         boardMembershipService.requireMember(userId, boardId)
         val source = backlogTaskRepository.findByIdAndBoardId(taskId, boardId)
             ?: throw NoSuchElementException("Task $taskId not found")
+        usageLimitService.requireRoomForTasks(userId, boardId)
 
         val copyTitle = (boardCrypto.decrypt(boardId, source.title) ?: "") + " (copy)"
 
@@ -566,6 +570,8 @@ class BacklogTaskService(
             ?: throw NoSuchElementException("Task $taskId not found")
         val targetCategory = categoryRepository.findByIdAndBoardId(targetCategoryId, targetBoardId)
             ?: throw NoSuchElementException("Category $targetCategoryId not found on board $targetBoardId")
+        // Both boards are the user's, so the account-wide count doesn't change; only the target's does.
+        usageLimitService.requireRoomOnBoard(targetBoardId, open = if (entity.status == TaskStatus.TODO) 1 else 0, total = 1)
 
         val title = boardCrypto.decrypt(boardId, entity.title) ?: ""
         val description = boardCrypto.decrypt(boardId, entity.description)
@@ -683,34 +689,28 @@ class BacklogTaskService(
 
     private fun resolveOrCreateTags(boardId: UUID, inputs: List<TagInput>): MutableSet<BacklogTaskTagEntity> {
         val existing = tagRepository.findAllByBoardId(boardId)
-        var createdAny = false
 
-        val resolved = inputs.map { input ->
+        fun match(input: TagInput): BacklogTaskTagEntity? {
+            // Exact id first, then a case-insensitive label match.
             val inputId = input.id?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+            return inputId?.let { id -> existing.find { it.id == id } }
+                ?: existing.find { it.label?.equals(input.label.trim(), ignoreCase = true) == true }
+        }
 
-            // Try to find by exact ID first
-            val matchById = inputId?.let { id -> existing.find { it.id == id } }
-            if (matchById != null) {
-                return@map matchById
-            }
-
-            // Fallback to case-insensitive label match
-            val matchByLabel = existing.find { it.label?.equals(input.label.trim(), ignoreCase = true) == true }
-            if (matchByLabel != null) {
-                return@map matchByLabel
-            }
-
-            // Create new
-            createdAny = true
-            BacklogTaskTagEntity().apply {
+        // One new tag per distinct label, even when the request names it twice.
+        val toCreate = inputs.filter { match(it) == null }.distinctBy { it.label.trim().lowercase() }
+        usageLimitService.requireRoomForTags(boardId, toCreate.size)
+        val created = toCreate.associate { input ->
+            input.label.trim().lowercase() to tagRepository.save(BacklogTaskTagEntity().apply {
                 this.boardId = boardId
                 this.label = input.label.trim()
                 this.colorId = TagColor.valueOf(input.colorId.uppercase())
-            }.let { tagRepository.save(it) }
-        }.toMutableSet()
+            })
+        }
+        val resolved = inputs.map { match(it) ?: created.getValue(it.label.trim().lowercase()) }.toMutableSet()
 
         // Tags are only ever born here (as a side-effect of a task save); bump so open tabs refetch them.
-        if (createdAny) taskChangeService.bumpTags(boardId)
+        if (created.isNotEmpty()) taskChangeService.bumpTags(boardId)
         return resolved
     }
 }

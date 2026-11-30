@@ -10,6 +10,8 @@ import dev.itayp.tasker.jpa.BacklogTaskEntity
 import dev.itayp.tasker.jpa.BacklogTaskTagEntity
 import dev.itayp.tasker.jpa.UserEntity
 import dev.itayp.tasker.jpa.UserSettingsEntity
+import dev.itayp.tasker.limits.UsageLimit
+import dev.itayp.tasker.limits.UsageLimitService
 import dev.itayp.tasker.model.CategoryColor
 import dev.itayp.tasker.model.TagColor
 import dev.itayp.tasker.model.TaskPriority
@@ -49,6 +51,7 @@ class AccountImportService(
     private val boardCrypto: BoardCryptoService,
     private val boardMembershipService: BoardMembershipService,
     private val boardService: BoardService,
+    private val usageLimitService: UsageLimitService,
 ) {
     private val log = LoggerFactory.getLogger(AccountImportService::class.java)
 
@@ -70,6 +73,8 @@ class AccountImportService(
                 "Account already has user data; import is only valid on a fresh account",
             )
         }
+
+        requireWithinLimits(payload.boards)
 
         // The first exported board reuses the account's existing default board (isEmptyForImport
         // guaranteed it's the lone, freshly-seeded one); any further boards are created fresh. Task
@@ -175,6 +180,24 @@ class AccountImportService(
      * by position in the exported arrays (v3). Returns the per-board counts so the caller can
      * aggregate across all imported boards.
      */
+    /**
+     * Refuses an export that's over a usage limit before anything is written (#431). The account is
+     * empty (checked above), so the file's own counts are what's checked.
+     */
+    private fun requireWithinLimits(boards: List<BoardExport>) {
+        usageLimitService.requireWithin(UsageLimit.BOARDS_PER_ACCOUNT, boards.size)
+        var openOnAccount = 0
+        for (board in boards) {
+            val open = board.tasks.count { it.status.equals(TaskStatus.TODO.name, ignoreCase = true) }
+            usageLimitService.requireWithin(UsageLimit.OPEN_TASKS_PER_BOARD, open)
+            usageLimitService.requireWithin(UsageLimit.TOTAL_TASKS_PER_BOARD, board.tasks.size)
+            usageLimitService.requireWithin(UsageLimit.CATEGORIES_PER_BOARD, board.categories.size)
+            usageLimitService.requireWithin(UsageLimit.TAGS_PER_BOARD, board.tags.size)
+            openOnAccount += open
+        }
+        usageLimitService.requireWithin(UsageLimit.OPEN_TASKS_PER_ACCOUNT, openOnAccount)
+    }
+
     private fun importBoardContent(boardId: UUID, board: BoardExport): ImportSummary {
         // Clear the seeded tutorial tasks first: they reference the default categories, so they must go
         // before the category wipe below (flush so the row deletes hit the DB ahead of the bulk delete).

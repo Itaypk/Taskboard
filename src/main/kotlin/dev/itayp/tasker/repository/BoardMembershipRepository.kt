@@ -21,5 +21,8 @@ interface BoardMembershipRepository : JpaRepository<BoardMembershipEntity, UUID>
     /** Total member count for a board — backs the "shared" badge in the switcher. */
     fun countByBoardId(boardId: UUID): Long
 
+    /** Boards [userId] belongs to; backs the per-account board limit. */
+    fun countByUserId(userId: UUID): Long
+
     fun deleteAllByBoardId(boardId: UUID)
 }

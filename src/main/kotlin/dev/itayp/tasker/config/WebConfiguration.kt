@@ -26,6 +26,7 @@ import java.time.Clock
     SessionProperties::class,
     InboundMailProperties::class,
     WhatsAppProperties::class,
+    UsageLimitProperties::class,
 )
 class WebConfiguration(
     private val rateLimitProperties: RateLimitProperties,

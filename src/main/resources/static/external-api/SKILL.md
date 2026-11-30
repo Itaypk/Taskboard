@@ -188,5 +188,8 @@ curl -sX PUT "$BACKLOG_URL/api/external/v1/plans/week/next" \
 - **Respect `hiddenFromAssistant`.** Tasks carrying it are excluded by default; that flag is the
   user's explicit "not for the AI" marker. Do not set `includeHidden=true` unless they ask.
 - **Rate limit** is 120 requests/minute. A 429 means slow down, not retry immediately.
+- **Usage limits** cap how much a board and an account can hold (by default 5,000 open tasks per
+  board, 20,000 across the user's boards, 500 tags per board). Over one, a create answers 409 with
+  `code` `TASK_LIMIT_REACHED` or `TAG_LIMIT_REACHED`. Stop and tell the user; don't retry.
 - Task titles and descriptions are encrypted at rest and are the user's private content. Don't
   copy them anywhere the user hasn't asked for.

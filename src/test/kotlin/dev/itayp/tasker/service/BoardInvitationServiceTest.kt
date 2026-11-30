@@ -9,6 +9,7 @@ import dev.itayp.tasker.jpa.BoardEntity
 import dev.itayp.tasker.jpa.BoardInvitationEntity
 import dev.itayp.tasker.jpa.BoardMembershipEntity
 import dev.itayp.tasker.jpa.UserEntity
+import dev.itayp.tasker.limits.UsageLimitService
 import dev.itayp.tasker.model.BoardRole
 import dev.itayp.tasker.repository.AuthIdentityRepository
 import dev.itayp.tasker.repository.BoardInvitationRepository
@@ -42,6 +43,7 @@ import kotlin.test.assertEquals
 class BoardInvitationServiceTest {
 
     @Mock private lateinit var invitationRepository: BoardInvitationRepository
+    @Mock private lateinit var usageLimitService: UsageLimitService
     @Mock private lateinit var boardMembershipRepository: BoardMembershipRepository
     @Mock private lateinit var boardMembershipService: BoardMembershipService
     @Mock private lateinit var authIdentityRepository: AuthIdentityRepository
@@ -66,7 +68,7 @@ class BoardInvitationServiceTest {
             invitationRepository, boardMembershipRepository, boardMembershipService, authIdentityRepository,
             userRepository, userSettingsRepository, boardRepository, boardCrypto, displayNameResolver,
             outboundChannel, emailTemplateEngine, messageSource, AppProperties(baseUrl = "https://test.local"),
-            blocklist, clock,
+            blocklist, usageLimitService, clock,
         )
     }
 

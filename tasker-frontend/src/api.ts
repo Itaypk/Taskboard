@@ -93,6 +93,27 @@ async function extractCode(res: Response): Promise<string | undefined> {
     }
 }
 
+// Usage-limit refusals (409) get a localized line naming the limit instead of the server's English `detail`.
+const LIMIT_MESSAGE_KEYS: Record<string, string> = {
+    TASK_LIMIT_REACHED: 'api.errors.taskLimit',
+    BOARD_LIMIT_REACHED: 'api.errors.boardLimit',
+    CATEGORY_LIMIT_REACHED: 'api.errors.categoryLimit',
+    TAG_LIMIT_REACHED: 'api.errors.tagLimit',
+};
+
+async function limitMessage(res: Response, code: string | undefined): Promise<string | undefined> {
+    const key = code ? LIMIT_MESSAGE_KEYS[code] : undefined;
+    if (!key) return undefined;
+    let limit: unknown;
+    try {
+        limit = (await res.clone().json() as Record<string, unknown>).limit;
+    } catch {
+        /* the code alone is enough */
+    }
+    const formatted = typeof limit === 'number' ? new Intl.NumberFormat(i18n.language).format(limit) : '…';
+    return i18n.t(key, { limit: formatted });
+}
+
 // RFC 7807 ProblemDetail carries our per-field validation reasons in the `errors` extension property.
 async function extractFieldErrors(res: Response): Promise<ApiFieldError[] | undefined> {
     const ct = res.headers.get('Content-Type') ?? '';
@@ -160,9 +181,9 @@ async function handle<T>(res: Response, path: string, opts: { jsonOnEmpty?: T; e
     }
     if (!res.ok) {
         const fallback = defaultMessageFor(res.status, res.statusText);
-        const message = await extractMessage(res, fallback);
-        const fieldErrors = await extractFieldErrors(res);
         const code = await extractCode(res);
+        const message = await limitMessage(res, code) ?? await extractMessage(res, fallback);
+        const fieldErrors = await extractFieldErrors(res);
         if (emitErrors) emitError({ message, status: res.status, path });
         throw new ApiError({ status: res.status, statusText: res.statusText, path, userMessage: message, fieldErrors, code });
     }

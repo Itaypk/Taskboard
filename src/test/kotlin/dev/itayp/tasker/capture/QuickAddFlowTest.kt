@@ -10,6 +10,9 @@ import dev.itayp.tasker.channel.ChannelMessage
 import dev.itayp.tasker.channel.InboundAttachment
 import dev.itayp.tasker.channel.VoiceInput
 import dev.itayp.tasker.channel.MarkdownMessageFormatter
+import dev.itayp.tasker.limits.UsageLimit
+import dev.itayp.tasker.limits.UsageLimitException
+import dev.itayp.tasker.limits.UsageLimitService
 import dev.itayp.tasker.model.BacklogTask
 import dev.itayp.tasker.model.BacklogTaskCategory
 import dev.itayp.tasker.model.CategoryColor
@@ -45,6 +48,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.check
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -92,10 +96,11 @@ class QuickAddFlowTest {
     }
     private val voiceInput = VoiceInput(transcriber, modalitySupport, userSettingsService, messageSource, meterRegistry)
 
+    private val usageLimitService: UsageLimitService = mock()
     private val flow = QuickAddFlow(
         suggestionAgent, backlogTaskService, oneOffEventService, boardMembershipService, categoryService,
         userSettingsService, planningSessionService, planFinalizationService, messageSource, meterRegistry,
-        { key -> rateLimiter.tryConsume(key) }, clock, voiceInput,
+        { key -> rateLimiter.tryConsume(key) }, clock, voiceInput, usageLimitService,
     )
 
     /** Most tests only care about the state a round produced; the routing cases unwrap it themselves. */
@@ -237,6 +242,25 @@ class QuickAddFlowTest {
         val saved = assertIs<ChannelMessage.Text>(sent.single())
         assertTrue(saved.text.contains("Parent-teacher conference"))
         assertTrue(saved.text.contains("Prep questions"))
+    }
+
+    @Test
+    fun `save over a usage limit saves nothing and says what's full`() {
+        doThrow(UsageLimitException(UsageLimit.OPEN_TASKS_PER_BOARD, 5_000))
+            .whenever(usageLimitService).requireRoomForTasks(userId, boardId, 2)
+        val state = QuickAddState.AwaitingConfirmation(
+            items = listOf(taskItem("One"), taskItem("Two")),
+            originalRequest = "one and two",
+            clarifications = emptyList(),
+            createdAt = clock.instant(),
+        )
+        val channel = channel()
+
+        advance(state, ChannelInbound.Selection(QuickAddFlow.OPTION_SAVE), channel)
+
+        verify(backlogTaskService, never()).createTask(any(), any(), any())
+        val sent = assertIs<ChannelMessage.Text>(channel.drain().single())
+        assertTrue(sent.text.startsWith("Nothing was saved"))
     }
 
     @Test
