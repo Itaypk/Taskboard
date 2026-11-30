@@ -166,14 +166,6 @@ export function PostItNote({
         )}
       </div>
 
-      {tags.length > 0 && (
-        <div className="note__tapes">
-          {tags.map((tag, i) => (
-            <WashiTape key={i} tag={tag} index={i} idSeed={task.id} />
-          ))}
-        </div>
-      )}
-
       {link && (
         <button
           type="button"
@@ -186,6 +178,14 @@ export function PostItNote({
           <LinkIcon />
           <span className={styles.linkLabel}>{linkLabel(link)}</span>
         </button>
+      )}
+
+      {tags.length > 0 && (
+        <div className="note__tapes">
+          {tags.map((tag, i) => (
+            <WashiTape key={i} tag={tag} index={i} idSeed={task.id} />
+          ))}
+        </div>
       )}
 
       <span className="note__curl" aria-hidden />

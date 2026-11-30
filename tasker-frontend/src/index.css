@@ -324,11 +324,19 @@ input[type="number"] { -moz-appearance: textfield; }
   --note-tx: 0px;
   --note-i: 0;
 
+  /* Side and bottom padding are variables because the tape row (`.note__tapes`) cancels them out to
+     hang past the paper's edge. */
+  --note-pad-x: 20px;
+  --note-pad-b: 34px;
+
   position: relative;
-  display: block;
+  /* A column so the tape row can sit at the bottom (`margin-top: auto`) even when `min-height` leaves
+     room above it. */
+  display: flex;
+  flex-direction: column;
   break-inside: avoid;
   margin-bottom: 48px;
-  padding: 20px 20px 34px;
+  padding: 20px var(--note-pad-x) var(--note-pad-b);
   background: var(--paper);
   color: var(--paper-ink);
   border-radius: 1px;
@@ -405,6 +413,12 @@ input[type="number"] { -moz-appearance: textfield; }
   opacity: 0.55;
   margin-bottom: 10px;
 }
+/* Directly in the note's flex column the label would stretch to full width, and it no longer sits on a
+   14px/1.5 line box as an inline-block, which used to push it 6px down; restore both. */
+.note > .note__category {
+  align-self: flex-start;
+  margin-top: 6px;
+}
 
 .note__title {
   font-family: var(--font-serif);
@@ -478,17 +492,25 @@ input[type="number"] { -moz-appearance: textfield; }
   pointer-events: none;
 }
 
-/* Tape stack at the bottom edge of the note */
+/* Tape row at the bottom of the note, in flow so the note grows to fit it and nothing above is covered
+   (#329). Its negative margins cancel the note's padding so the tapes overhang the start and bottom
+   edges. The tapes overlap a little, like layered strips, so three usually fit on one row; long labels
+   wrap upward. The end padding keeps them off the curled corner and the touch-only ⋮ button. */
 .note__tapes {
-  position: absolute;
-  inset-inline: -8px;
-  bottom: -12px;
+  position: relative;
   display: flex;
-  flex-direction: column-reverse;
-  gap: 3px;
-  align-items: flex-start;
+  flex-wrap: wrap-reverse;
+  align-items: flex-end;
+  row-gap: 4px;
+  margin-top: auto;
+  margin-inline: calc(-1 * var(--note-pad-x) - 8px) calc(-1 * var(--note-pad-x));
+  margin-bottom: calc(-1 * var(--note-pad-b) - 12px);
+  padding-top: 14px;
+  padding-inline-end: 36px;
   pointer-events: none;
 }
+.note__tapes .washi { min-width: 0; max-width: 100%; }
+.note__tapes .washi + .washi { margin-inline-start: -10px; }
 .note__tapes .washi { pointer-events: auto; }
 
 /* ─── Drag handle ───────────────────────────────────────── */
@@ -1311,7 +1333,7 @@ input[type="number"] { -moz-appearance: textfield; }
   .new-note-btn { width: 46px; height: 46px; font-size: 18px; }
   .board { padding: 20px 18px 96px; column-width: 220px; column-gap: 20px; }
   .pineapple-pet { height: 220px; right: 6px; bottom: -26px; }
-  .note { padding: 16px 16px 30px; margin-bottom: 40px; }
+  .note { --note-pad-x: 16px; --note-pad-b: 30px; padding-top: 16px; margin-bottom: 40px; }
   .note__title { font-size: 15px; }
 
   .drawer {

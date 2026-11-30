@@ -53,6 +53,7 @@
    Present only when the task has a resolvable link. */
 .linkRow {
   display: flex;
+  align-self: flex-start; /* only the label is the click target, not the row's full width */
   align-items: center;
   gap: 5px;
   max-width: 100%;
