@@ -2,6 +2,7 @@ package dev.itayp.tasker.service
 
 import dev.itayp.tasker.jpa.BacklogTaskCategoryEntity
 import dev.itayp.tasker.jpa.toDomain
+import dev.itayp.tasker.limits.UsageLimitService
 import dev.itayp.tasker.model.BacklogTaskCategory
 import dev.itayp.tasker.model.CategoryColor
 import dev.itayp.tasker.model.request.CreateCategoryRequest
@@ -18,6 +19,7 @@ class BacklogTaskCategoryService(
     private val taskRepository: BacklogTaskRepository,
     private val boardMembershipService: BoardMembershipService,
     private val taskChangeService: BacklogTaskChangeService,
+    private val usageLimitService: UsageLimitService,
 ) {
 
     /**
@@ -34,6 +36,7 @@ class BacklogTaskCategoryService(
 
     fun createCategory(userId: UUID, boardId: UUID, request: CreateCategoryRequest): BacklogTaskCategory {
         boardMembershipService.requireMember(userId, boardId)
+        usageLimitService.requireRoomForCategories(boardId)
         val entity = BacklogTaskCategoryEntity().apply {
             this.boardId = boardId
             this.label = request.label

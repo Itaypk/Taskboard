@@ -1,6 +1,8 @@
 package dev.itayp.tasker.controller
 
 import dev.itayp.tasker.config.SecurityConfiguration
+import dev.itayp.tasker.limits.UsageLimit
+import dev.itayp.tasker.limits.UsageLimitException
 import dev.itayp.tasker.model.BacklogTask
 import dev.itayp.tasker.model.BacklogTaskCategory
 import dev.itayp.tasker.model.CategoryColor
@@ -153,6 +155,24 @@ class BacklogTaskControllerTest(@Autowired val mockMvc: MockMvc) {
             .andExpect(status().isCreated)
             .andExpect(jsonPath("$.title").value("New Task"))
             .andExpect(jsonPath("$.id").exists())
+    }
+
+    @Test
+    fun `POST tasks over a usage limit returns 409 with a stable code and the limit`() {
+        whenever(backlogTaskService.createTask(eq(userId), eq(boardId), any()))
+            .thenThrow(UsageLimitException(UsageLimit.OPEN_TASKS_PER_BOARD, 5_000))
+
+        mockMvc.perform(
+            post(basePath)
+                .with(authentication(auth))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"title":"New Task","status":"todo","categoryId":"$categoryId","tags":[]}""")
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value("TASK_LIMIT_REACHED"))
+            .andExpect(jsonPath("$.limit").value(5_000))
+            .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("Limit reached: at most 5000 open tasks on one board")))
     }
 
     @Test

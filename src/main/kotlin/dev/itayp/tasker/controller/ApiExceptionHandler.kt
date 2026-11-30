@@ -2,6 +2,7 @@ package dev.itayp.tasker.controller
 
 import dev.itayp.tasker.calendar.CalendarInvitesUnavailableException
 import dev.itayp.tasker.calendar.source.CalendarSourceException
+import dev.itayp.tasker.limits.UsageLimitException
 import dev.itayp.tasker.planning.NoPlannableTasksException
 import dev.itayp.tasker.service.BlockedEmailDomainException
 import dev.itayp.tasker.service.InvalidRecurrenceException
@@ -84,6 +85,21 @@ class ApiExceptionHandler {
         ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.message!!).apply {
             title = "Registration closed"
             setProperty("code", "REGISTRATION_CLOSED")
+        }
+
+    /**
+     * A create that would pass a count limit (#431). Shared with the external API, so `detail` names
+     * the limit for a model to read; the SPA keys off `code` for a localized line.
+     */
+    @ExceptionHandler(UsageLimitException::class)
+    fun handleUsageLimit(ex: UsageLimitException): ProblemDetail =
+        ProblemDetail.forStatusAndDetail(
+            HttpStatus.CONFLICT,
+            "${ex.message}. Delete or archive some first; retrying won't help.",
+        ).apply {
+            title = "Limit reached"
+            setProperty("code", ex.limit.code)
+            setProperty("limit", ex.max)
         }
 
     @ExceptionHandler(NoPlannableTasksException::class)

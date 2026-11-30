@@ -251,6 +251,25 @@ the verify token to `TASKER_WHATSAPP_VERIFY_TOKEN`, then subscribe to the `messa
 Deliveries are capped at 3 MB (Meta's maximum). A reverse proxy with a lower body limit (Nginx's
 default is 1 MB) is fine for text messages, since media arrives as ids, not bytes.
 
+## Usage limits (`UsageLimitProperties`, GitHub issue #431)
+
+Count caps that stop runaway growth (a script looping on the external API, repeated imports or
+board copies). The defaults sit far above anything a person builds by hand; they aren't quotas.
+
+- `TASKER_LIMIT_OPEN_TASKS_PER_BOARD` — open (to-do) tasks on one board (default `5000`).
+- `TASKER_LIMIT_OPEN_TASKS_PER_ACCOUNT` — open tasks across every board the user is a member of,
+  shared boards included (default `20000`).
+- `TASKER_LIMIT_TOTAL_TASKS_PER_BOARD` — all tasks on one board, done and archived included
+  (default `50000`): the ceiling on history, checked only when a task is created.
+- `TASKER_LIMIT_BOARDS_PER_ACCOUNT` — board memberships, owned and joined alike (default `50`), so an
+  invitation can be refused too.
+- `TASKER_LIMIT_CATEGORIES_PER_BOARD` — default `200`.
+- `TASKER_LIMIT_TAGS_PER_BOARD` — default `500`.
+
+Over a limit, the request answers 409 with `code` `TASK_LIMIT_REACHED`, `BOARD_LIMIT_REACHED`,
+`CATEGORY_LIMIT_REACHED` or `TAG_LIMIT_REACHED` and the maximum as `limit`; quick-add replies in the
+chat instead. Reopening or unarchiving a task and completing a recurring one are never refused.
+
 ## Feedback form (`FeedbackController` → `FeedbackService`, `POST /api/v1/feedback`)
 
 - `TASKER_FEEDBACK_RECIPIENT` — mailbox that feedback submissions are forwarded to, over the **auth**
