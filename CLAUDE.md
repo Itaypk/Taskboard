@@ -186,6 +186,14 @@ a rollback keeps working.
 - A link survives a switch away from the feed (it serves an empty calendar), so switching back
   needs no re-subscribing; "New link" replaces it.
 
+## Task import from other apps
+
+Uploading another app's export file (#404; `dev.itayp.tasker.taskimport`, `docs/TASK-IMPORT.md`).
+A format is a `TaskImportParser` bean that produces the common `ImportedProject`; only
+`TaskImportWriter` writes, and the summary (`confirm=false`) and the import run the same `plan`.
+Not the account restore (`AccountImportService`), which stays separate. The uploaded file is never
+stored or logged, and the writer records no per-task change events (they'd flood the planner prompt).
+
 ## Reading users' calendars
 
 Users can give the planner up to five secret iCal addresses (`calendar_source`, GitHub issue #347;
