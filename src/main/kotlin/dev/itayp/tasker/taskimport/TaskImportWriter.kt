@@ -279,9 +279,7 @@ class TaskImportWriter(
         fun cut(value: String, max: Int): String {
             if (value.length <= max) return value
             truncated = true
-            // Don't split a surrogate pair at the cut.
-            val end = if (Character.isHighSurrogate(value[max - 1])) max - 1 else max
-            return value.substring(0, end)
+            return value.cutTo(max)
         }
     }
 
@@ -294,6 +292,13 @@ class TaskImportWriter(
         private val WHITESPACE = Regex("\\s+")
         private val NEWLINES = Regex("\\r?\\n")
     }
+}
+
+/** The first [max] chars of this string, without splitting a surrogate pair at the cut. */
+internal fun String.cutTo(max: Int): String {
+    if (length <= max) return this
+    val end = if (Character.isHighSurrogate(this[max - 1])) max - 1 else max
+    return substring(0, end)
 }
 
 /** Where an import lands. */

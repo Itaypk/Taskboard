@@ -11,6 +11,7 @@ import dev.itayp.tasker.repository.BacklogTaskTagRepository
 import dev.itayp.tasker.service.BacklogTaskService
 import dev.itayp.tasker.service.BoardAccessDeniedException
 import dev.itayp.tasker.service.BoardMembershipService
+import dev.itayp.tasker.service.BoardService
 import dev.itayp.tasker.service.EmailLoginOutcome
 import dev.itayp.tasker.service.UserAuthService
 import org.assertj.core.api.Assertions.assertThat
@@ -30,6 +31,7 @@ class TaskImportServiceIntegrationTest(
     @Autowired val importService: TaskImportService,
     @Autowired val userAuthService: UserAuthService,
     @Autowired val membershipService: BoardMembershipService,
+    @Autowired val boardService: BoardService,
     @Autowired val taskService: BacklogTaskService,
     @Autowired val taskRepository: BacklogTaskRepository,
     @Autowired val categoryRepository: BacklogTaskCategoryRepository,
@@ -44,6 +46,20 @@ class TaskImportServiceIntegrationTest(
 
     private fun request(boardId: UUID? = null, confirm: Boolean, includeDuplicates: Boolean = false, content: ByteArray = fixture) =
         TaskImportRequest(content, "Household.csv", "todoist-csv", boardId, null, includeDuplicates, confirm)
+
+    @Test
+    fun `cuts a long file name to the board-name limit instead of refusing it`() {
+        val userId = register()
+        // The emoji straddles the limit, so the cut must drop it whole rather than leave half a surrogate pair.
+        val longName = "Q".repeat(BoardService.MAX_BOARD_NAME_LENGTH - 1) + "🗂 and more"
+
+        val report = importService.import(
+            userId, TaskImportRequest(fixture, "$longName.csv", "todoist-csv", null, null, false, confirm = true),
+        )
+
+        assertThat(report.boardName).isEqualTo("Q".repeat(BoardService.MAX_BOARD_NAME_LENGTH - 1))
+        assertThat(boardService.listBoardsForUser(userId).single { it.id == report.boardId }.name).isEqualTo(report.boardName)
+    }
 
     private fun titlesOn(boardId: UUID): List<String> =
         taskRepository.findAllByBoardIdOrderBySortKeyAsc(boardId).filterNot { it.tutorial }

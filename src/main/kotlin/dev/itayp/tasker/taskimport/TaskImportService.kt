@@ -79,11 +79,14 @@ class TaskImportService(
         return TaskImportReport.of(plan, format, imported = request.confirm, boardId = boardId)
     }
 
-    /** The name the user typed, else the source's own (a Todoist project), else "Imported from <app>". */
+    /**
+     * The name the user typed, else the source's own (a Todoist project), else "Imported from <app>",
+     * cut to the board-name limit rather than refused: a long file name shouldn't fail the import.
+     */
     private fun newBoardName(requested: String?, projectName: String?, format: ImportFormat, locale: java.util.Locale): String {
         val name = requested?.trim()?.ifEmpty { null } ?: projectName?.trim()?.ifEmpty { null }
             ?: messageSource.getMessage("taskimport.board.default", arrayOf(format.displayName), locale)
-        return name.take(BoardService.MAX_BOARD_NAME_LENGTH).trim()
+        return name.cutTo(BoardService.MAX_BOARD_NAME_LENGTH).trim()
     }
 
     private fun todayFor(userId: UUID): LocalDate {
