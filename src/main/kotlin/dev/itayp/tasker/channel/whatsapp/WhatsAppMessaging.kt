@@ -4,6 +4,7 @@ import dev.itayp.tasker.channel.ChannelType
 import dev.itayp.tasker.channel.messaging.ChannelLinkService
 import dev.itayp.tasker.channel.messaging.InboundEvent
 import dev.itayp.tasker.channel.messaging.LinkInstructions
+import dev.itayp.tasker.channel.messaging.MessageLogId
 import dev.itayp.tasker.channel.messaging.MessagingCaptureService
 import dev.itayp.tasker.channel.messaging.MessagingProvider
 import dev.itayp.tasker.service.UserSettingsService
@@ -45,7 +46,7 @@ class WhatsAppMessaging(
             InboundEvent.Content.Media { mediaFetcher.fetch(ref) }
         }
         messages.forEach { message ->
-            log.debug("WhatsApp message {} ({}) accepted", message.messageId, message.content::class.simpleName)
+            log.debug("WhatsApp message {} ({}) accepted", MessageLogId.of(message.messageId), message.content::class.simpleName)
             captureService.accept(
                 InboundEvent(
                     channel = ChannelType.WHATSAPP,

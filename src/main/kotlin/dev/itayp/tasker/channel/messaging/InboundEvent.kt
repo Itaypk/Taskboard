@@ -9,7 +9,8 @@ import dev.itayp.tasker.channel.ConversationChannel
  * One inbound message from a messaging channel, as a provider's webhook controller hands it to
  * [MessagingCaptureService.accept] (`docs/MESSAGING-CHANNELS.md`, section 1).
  *
- * @param eventId the provider's message id, the de-duplication key: providers redeliver.
+ * @param eventId the provider's message id, the de-duplication key: providers redeliver. Never
+ *   logged as it is (a WhatsApp id embeds a phone number): log [logId].
  * @param senderId the chat account's stable id (a WhatsApp business-scoped user id). Never logged.
  * @param senderDisplay what Settings shows for the account once linked (a phone number), when the
  *   provider sent one. Never logged.
@@ -39,8 +40,11 @@ data class InboundEvent(
         data class Unsupported(val type: String) : Content
     }
 
-    /** Never print the sender (data classes include every field in toString). */
-    override fun toString(): String = "InboundEvent(channel=$channel, eventId=$eventId, content=${content::class.simpleName})"
+    /** [eventId] as a log line may show it: [MessageLogId]. */
+    val logId: String get() = MessageLogId.of(eventId)
+
+    /** Never print the sender or the raw id (data classes include every field in toString). */
+    override fun toString(): String = "InboundEvent(channel=$channel, id=$logId, content=${content::class.simpleName})"
 }
 
 /** What [InboundEvent.Content.Media.fetch] came back with. */

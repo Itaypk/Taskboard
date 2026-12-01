@@ -57,7 +57,7 @@ class MessagingCaptureService(
     fun accept(event: InboundEvent) {
         if (!deduplicator.firstSeen(event.channel, event.eventId)) {
             count(event, "duplicate")
-            log.debug("Dropped redelivered {} event {}", event.channel.metricTag, event.eventId)
+            log.debug("Dropped redelivered {} event {}", event.channel.metricTag, event.logId)
             return
         }
         lanes.execute(ConversationKey(event.channel, event.senderId)) { process(event) }
@@ -68,7 +68,7 @@ class MessagingCaptureService(
         val key = ConversationKey(event.channel, event.senderId)
         var userId: UUID? = null
         try {
-            log.debug("Processing {} event {}", event.channel.metricTag, event.eventId)
+            log.debug("Processing {} event {}", event.channel.metricTag, event.logId)
             val code = (event.content as? InboundEvent.Content.Text)?.text?.let(ChannelLinkService::extractCode)
             if (code != null) {
                 handleLinkCode(event, code)
@@ -87,10 +87,10 @@ class MessagingCaptureService(
             capture(userId, key, event)
         } catch (e: Exception) {
             count(event, "failed")
-            log.error("Failed to process {} event {} for user {}", event.channel.metricTag, event.eventId, userId, e)
+            log.error("Failed to process {} event {} for user {}", event.channel.metricTag, event.logId, userId, e)
             registry.remove(key)
             runCatching { reply(event, "command.handleUpdateFailed", userId?.let(::locale) ?: Locale.ENGLISH) }
-                .onFailure { log.warn("Could not send the failure reply for {} event {}", event.channel.metricTag, event.eventId) }
+                .onFailure { log.warn("Could not send the failure reply for {} event {}", event.channel.metricTag, event.logId) }
         }
     }
 

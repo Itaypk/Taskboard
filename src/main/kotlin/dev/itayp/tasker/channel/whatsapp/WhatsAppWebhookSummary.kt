@@ -1,11 +1,12 @@
 package dev.itayp.tasker.channel.whatsapp
 
+import dev.itayp.tasker.channel.messaging.MessageLogId
 import tools.jackson.databind.JsonNode
 
 /**
  * A one-line, log-safe description of a webhook delivery: which fields changed, for which of
- * our numbers, and the ids and types of the messages and statuses it carries. Never phone
- * numbers, names, user ids or message text (`docs/MESSAGING-CHANNELS.md`, section 2).
+ * our numbers, and the hashed ids ([MessageLogId]) and types of the messages and statuses it
+ * carries. Never phone numbers, raw message ids (they embed one), names, user ids or message text (`docs/MESSAGING-CHANNELS.md`, section 2).
  *
  * Shape (`entry[].changes[].value`): `metadata.phone_number_id`, `messages[]` with `id` and
  * `type`, `statuses[]` with `id` and `status`. One delivery can batch several entries and changes.
@@ -27,14 +28,17 @@ object WhatsAppWebhookSummary {
             add("field=${change.path("field").asString("?")}")
             if (phoneNumberId.isNotEmpty()) add("phoneNumberId=$phoneNumberId${if (foreign) " (foreign)" else ""}")
             value.path("messages").takeIf { it.size() > 0 }?.let { messages ->
-                add("messages=" + messages.joinToString(",", "[", "]") { "${it.path("id").asString("?")}:${it.path("type").asString("?")}" })
+                add("messages=" + messages.joinToString(",", "[", "]") { "${logId(it)}:${it.path("type").asString("?")}" })
             }
             value.path("statuses").takeIf { it.size() > 0 }?.let { statuses ->
-                add("statuses=" + statuses.joinToString(",", "[", "]") { "${it.path("id").asString("?")}:${it.path("status").asString("?")}" })
+                add("statuses=" + statuses.joinToString(",", "[", "]") { "${logId(it)}:${it.path("status").asString("?")}" })
             }
             value.path("errors").takeIf { it.size() > 0 }?.let { errors ->
                 add("errors=" + errors.joinToString(",", "[", "]") { it.path("code").asString("?") })
             }
         }.joinToString(" ")
     }
+
+    /** A message id embeds the chat partner's phone number (#434): only its hash is logged. */
+    private fun logId(item: JsonNode): String = item.path("id").asString("").let { if (it.isEmpty()) "?" else MessageLogId.of(it) }
 }

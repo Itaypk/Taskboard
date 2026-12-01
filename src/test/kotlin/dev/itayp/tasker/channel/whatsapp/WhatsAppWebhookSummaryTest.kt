@@ -1,5 +1,6 @@
 package dev.itayp.tasker.channel.whatsapp
 
+import dev.itayp.tasker.channel.messaging.MessageLogId
 import dev.itayp.tasker.channel.whatsapp.WhatsAppWebhookFixtures.MESSAGE_ID
 import dev.itayp.tasker.channel.whatsapp.WhatsAppWebhookFixtures.PHONE_NUMBER_ID
 import dev.itayp.tasker.channel.whatsapp.WhatsAppWebhookFixtures.STATUS_ID
@@ -18,9 +19,9 @@ class WhatsAppWebhookSummaryTest {
         val summary = describe(WhatsAppWebhookFixtures.RECEIVED_TEXT)
 
         assertThat(summary).isEqualTo(
-            "object=whatsapp_business_account, changes=1 [field=messages phoneNumberId=$PHONE_NUMBER_ID messages=[$MESSAGE_ID:text]]",
+            "object=whatsapp_business_account, changes=1 [field=messages phoneNumberId=$PHONE_NUMBER_ID messages=[${MessageLogId.of(MESSAGE_ID)}:text]]",
         )
-        assertThat(summary).doesNotContain("16505551234", "Sheena", "milk", "US.1349")
+        assertThat(summary).doesNotContain("16505551234", "Sheena", "milk", "US.1349", "wamid", "HBg")
     }
 
     @Test
@@ -28,9 +29,9 @@ class WhatsAppWebhookSummaryTest {
         val summary = describe(WhatsAppWebhookFixtures.READ_STATUS)
 
         assertThat(summary).isEqualTo(
-            "object=whatsapp_business_account, changes=1 [field=messages phoneNumberId=$PHONE_NUMBER_ID statuses=[$STATUS_ID:read]]",
+            "object=whatsapp_business_account, changes=1 [field=messages phoneNumberId=$PHONE_NUMBER_ID statuses=[${MessageLogId.of(STATUS_ID)}:read]]",
         )
-        assertThat(summary).doesNotContain("16505551234", "US.1349")
+        assertThat(summary).doesNotContain("16505551234", "US.1349", "wamid", "HBg")
     }
 
     @Test

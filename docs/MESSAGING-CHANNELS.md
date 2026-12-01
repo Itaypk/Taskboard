@@ -241,8 +241,9 @@ crash mid-capture loses that one message.
 - The WhatsApp handshake compares `hub.verify_token` in constant time too. That token appears in
   the query string, so it reaches access logs: treat it as low-value and unrelated to any other
   secret.
-- Never log a webhook body, a phone number, a Webex email, or message text. Provider message
-  ids, our user ids and link ids are fine.
+- Never log a webhook body, a phone number, a Webex email, or message text. Our user ids and
+  link ids are fine. Provider message ids are not: a WhatsApp `wamid.…` is base64 with the chat
+  partner's phone number inside (#434), so logs show `MessageLogId.of(id)`, a short hash, instead.
 - `SecurityIntegrationTest`-style coverage: a `SESSION` cookie neither helps nor is created on
   `/webhooks/**`; an unsigned POST is 401.
 - Hosted Nginx needs no change (the catch-all location proxies these). Note in the ops repo that
