@@ -777,7 +777,8 @@
       "exportImportHint": "Export downloads your data as a file; import brings such a file back in.",
       "importFromApp": "Import from another app",
       "importFromAppHint": "Bring in tasks exported from another app. You'll see a summary before anything is added.",
-      "importFrom": "Import from {{app}}…"
+      "importFrom": "Import from {{app}}…",
+      "exportHelp": "How to export from {{app}}"
     }
   },
   "taskDrawer": {

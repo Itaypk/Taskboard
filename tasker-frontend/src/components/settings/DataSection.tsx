@@ -13,10 +13,21 @@ import styles from './SettingsSections.module.css';
 const ACTIVE_BOARD_KEY = 'backlog.activeBoardId';
 
 /** Apps we import from; the order is the button order. */
-interface TaskImportSource { format: TaskImportFormat; app: string; accept: string }
+interface TaskImportSource {
+  format: TaskImportFormat;
+  app: string;
+  accept: string;
+  /** The app's own help page on exporting: their menus change, so we link rather than describe them. */
+  exportHelpUrl: string;
+}
 
 const TASK_IMPORT_SOURCES: TaskImportSource[] = [
-  { format: 'todoist-csv', app: 'Todoist', accept: '.csv,text/csv' },
+  {
+    format: 'todoist-csv',
+    app: 'Todoist',
+    accept: '.csv,text/csv',
+    exportHelpUrl: 'https://www.todoist.com/help/account-and-billing/security/import-or-export-a-project-as-a-csv-file-in-todoist-YC8YvN',
+  },
 ];
 
 interface Props {
@@ -184,6 +195,13 @@ export function DataSection({ onAccountDeleted, deleteConfirm, onDeleteConfirmCh
             onChange={handleTaskImportFile}
           />
         </div>
+        {TASK_IMPORT_SOURCES.map(source => (
+          <p key={source.format} className="settings-hint">
+            <a className="link-btn" href={source.exportHelpUrl} target="_blank" rel="noopener noreferrer">
+              {t('settingsModal.data.exportHelp', { app: source.app })}
+            </a>
+          </p>
+        ))}
       </div>
 
       <div className="danger-zone">
