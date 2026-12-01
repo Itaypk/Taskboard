@@ -134,8 +134,10 @@ message id, serializes per conversation, resolves the link, gates on AI access a
   linked to one user is refused for another (no merge).
 - **Chat account ids and link codes are low-entropy**, so their lookup keys are `ChannelLinkHasher`
   HMACs, and the ids and phone numbers are kept only encrypted under the user's DEK. Never log
-  either, or message text: event ids and user ids only (`InboundEvent`/`ConversationKey` mask
+  either, or message text: hashed event ids and user ids only (`InboundEvent`/`ConversationKey` mask
   their `toString` for that reason).
+- **Provider message ids embed phone numbers** (a WhatsApp `wamid.…` is base64 of the chat
+  partner's number), so log `MessageLogId.of(id)` / `InboundEvent.logId`, never the raw id.
 - **An unlinked sender gets one "how to connect" reply per day** (`channel-unlinked-reply`): on
   WhatsApp each is a billable message to a stranger.
 - These channels never plan or run commands: a `CaptureEntry.Routed` gets `messaging.capabilities`.

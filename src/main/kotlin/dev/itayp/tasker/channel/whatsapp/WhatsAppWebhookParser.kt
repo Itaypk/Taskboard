@@ -1,6 +1,7 @@
 package dev.itayp.tasker.channel.whatsapp
 
 import dev.itayp.tasker.channel.messaging.InboundEvent
+import dev.itayp.tasker.channel.messaging.MessageLogId
 import tools.jackson.databind.JsonNode
 
 /** One user message from a webhook delivery, before it is addressed to a reply channel. */
@@ -12,8 +13,8 @@ data class WhatsAppInbound(
     val phone: String?,
     val content: InboundEvent.Content,
 ) {
-    /** Never print the sender. */
-    override fun toString(): String = "WhatsAppInbound(messageId=$messageId, content=${content::class.simpleName})"
+    /** Never print the sender or the raw id, which embeds the sender's number. */
+    override fun toString(): String = "WhatsAppInbound(id=${MessageLogId.of(messageId)}, content=${content::class.simpleName})"
 }
 
 /**

@@ -5,6 +5,7 @@ import dev.itayp.tasker.channel.ChannelMessage
 import dev.itayp.tasker.channel.ChannelType
 import dev.itayp.tasker.channel.ConversationChannel
 import dev.itayp.tasker.channel.MessageFormatter
+import dev.itayp.tasker.channel.messaging.MessageLogId
 import io.micrometer.core.instrument.MeterRegistry
 import org.slf4j.LoggerFactory
 import java.time.Duration
@@ -83,7 +84,7 @@ class WhatsAppConversationChannel(
             }
             // The 24-hour window closed or the user blocked us: nothing to retry, and we never push.
             count("undeliverable")
-            log.warn("WhatsApp reply to message {} not delivered: the chat is closed (code {})", inboundMessageId, e.code)
+            log.warn("WhatsApp reply to message {} not delivered: the chat is closed (code {})", MessageLogId.of(inboundMessageId), e.code)
         }
     }
 
