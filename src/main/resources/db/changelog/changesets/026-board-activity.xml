@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Shared-board changes in the daily digest (GitHub issue #427).
+
+        board_activity records what backlog_task_change_event deliberately doesn't: assignment
+        changes and plain edits. The planner never reads it (claim churn would drown its weekly
+        diff). Identifiers, a type and a timestamp only, no titles, so nothing needs encryption.
+        Rows are pruned after 30 days; the digest only ever looks a week back.
+    -->
+    <changeSet id="026-1-board-activity" author="tasker">
+        <createTable tableName="board_activity">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="board_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_board_activity_board" references="board(id)"/>
+            </column>
+            <column name="task_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Nullable: the actor's account may be deleted while the board survives. -->
+            <column name="actor_user_id" type="UUID"/>
+            <column name="activity_type" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- ASSIGNEE_CHANGED only: the assignee before and after (either may be null). -->
+            <column name="previous_assignee_user_id" type="UUID"/>
+            <column name="new_assignee_user_id" type="UUID"/>
+            <column name="occurred_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="board_activity" indexName="idx_board_activity_board_occurred">
+            <column name="board_id"/>
+            <column name="occurred_at"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="026-2-daily-digest-board-changes" author="tasker">
+        <addColumn tableName="user_settings">
+            <column name="daily_digest_board_changes" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="daily_digest_board_edits" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

@@ -87,6 +87,14 @@ class UserSettingsEntity {
     @Column(name = "daily_digest_due_tasks", nullable = false)
     var dailyDigestDueTasks: Boolean = true
 
+    /** The digest's "On your shared boards" section (#427). */
+    @Column(name = "daily_digest_board_changes", nullable = false)
+    var dailyDigestBoardChanges: Boolean = true
+
+    /** Whether that section lists plain edits too. */
+    @Column(name = "daily_digest_board_edits", nullable = false)
+    var dailyDigestBoardEdits: Boolean = false
+
     /** Spring 6-field cron in the user's zone, restricted to at most once a day (see docs/DAILY-DIGEST.md). */
     @Column(name = "daily_digest_cron", nullable = false)
     var dailyDigestCron: String = UserSettings.DEFAULT_DAILY_DIGEST_CRON

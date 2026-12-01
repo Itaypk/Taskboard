@@ -133,6 +133,8 @@ class AccountImportService(
             settings.dailyDigestDueTasks = s.dailyDigestDueTasks
             settings.dailyDigestCron = s.dailyDigestCron
             settings.dailyDigestChannelMode = DailyDigestChannel.fromName(s.dailyDigestChannel)
+            settings.dailyDigestBoardChanges = s.dailyDigestBoardChanges
+            settings.dailyDigestBoardEdits = s.dailyDigestBoardEdits
             // Untrusted: keep only code-shaped entries, at most three. Codes the catalog doesn't know are skipped when read.
             settings.holidayRegions = s.holidayRegions.map { it.trim().uppercase() }
                 .filter { it.matches(REGION_CODE) }.distinct().take(HolidayCalendarService.MAX_REGIONS)

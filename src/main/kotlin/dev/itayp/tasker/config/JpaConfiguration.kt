@@ -11,5 +11,6 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories
     "dev.itayp.tasker.planning",
     "dev.itayp.tasker.crypto",
     "dev.itayp.tasker.notification",
+    "dev.itayp.tasker.boardactivity",
 ])
 class JpaConfiguration

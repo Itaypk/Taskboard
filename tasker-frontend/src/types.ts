@@ -183,6 +183,10 @@ export interface UserSettings {
   dailyDigestCron: string;
   /** Where the digest goes. Strictly this one: an unreachable choice skips the day, no fallback. */
   dailyDigestChannel: DailyDigestChannel;
+  /** The digest's "On your shared boards" section: what other members changed. */
+  dailyDigestBoardChanges: boolean;
+  /** Whether that section lists plain edits too. */
+  dailyDigestBoardEdits: boolean;
   email: string;
   emailVerified: boolean;
   categories: Category[];

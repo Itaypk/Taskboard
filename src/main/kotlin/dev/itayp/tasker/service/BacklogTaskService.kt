@@ -1,6 +1,7 @@
 package dev.itayp.tasker.service
 
 import dev.itayp.tasker.ai.access.AiAccessService
+import dev.itayp.tasker.boardactivity.BoardActivityService
 import dev.itayp.tasker.crypto.BoardCryptoService
 import dev.itayp.tasker.jpa.BacklogTaskEntity
 import dev.itayp.tasker.jpa.BacklogTaskTagEntity
@@ -61,6 +62,7 @@ class BacklogTaskService(
     private val plannedTaskService: PlannedTaskService,
     private val aiAccessService: AiAccessService,
     private val usageLimitService: UsageLimitService,
+    private val boardActivityService: BoardActivityService,
 ) {
     private val log = LoggerFactory.getLogger(BacklogTaskService::class.java)
 
@@ -254,8 +256,12 @@ class BacklogTaskService(
         if (assigneeUserId != null && !boardMembershipService.isMember(assigneeUserId, boardId)) {
             throw AssigneeNotMemberException(assigneeUserId, boardId)
         }
+        val previousAssignee = entity.assigneeUserId
         entity.assigneeUserId = assigneeUserId
         val saved = backlogTaskRepository.save(entity)
+        // Not a change event (the planner's diff would drown in claim churn), but shared-board
+        // members hear about it in their digest (#427).
+        boardActivityService.recordAssigneeChange(boardId, userId, taskId, previousAssignee, assigneeUserId)
         taskChangeService.bumpWatermark(boardId)
         return saved.toDomain(boardCrypto)
     }
@@ -339,6 +345,13 @@ class BacklogTaskService(
         val rollsForward = completesRecurring && !alreadyCompletedToday
         if (alreadyCompletedToday) log.debug("Recurring task {} was already completed today; ignoring the repeat", id)
 
+        // Snapshot what the digest calls an edit (#427), before the request overwrites it.
+        val before = EditedFields.of(
+            boardCrypto.decrypt(boardId, entity.title),
+            boardCrypto.decrypt(boardId, entity.description),
+            entity.deadline,
+            entity.priority,
+        )
         entity.title = boardCrypto.encrypt(boardId, request.title)
         entity.description = boardCrypto.encrypt(boardId, request.description)
         entity.url = request.url
@@ -359,6 +372,9 @@ class BacklogTaskService(
             if (alreadyCompletedToday) entity.relevantFrom?.toString() else request.relevantFrom,
             if (alreadyCompletedToday) entity.deadline?.toString() else request.deadline,
         )
+
+        // Compared before a recurring roll moves the deadline: that's a completion, not an edit.
+        val edited = before != EditedFields.of(request.title, request.description, entity.deadline, entity.priority)
 
         val completedCopy = if (rollsForward) {
             val today = todayFor(userId)
@@ -388,6 +404,7 @@ class BacklogTaskService(
         // recordStatusChange is a no-op when the status is unchanged; the watermark must still
         // bump so field edits (title/description/tags/…) surface to a polling board tab.
         taskChangeService.recordStatusChange(boardId, userId, saved.id!!, request.title, previousStatus, saved.status!!)
+        if (edited) boardActivityService.recordEdit(boardId, userId, saved.id!!)
         // A completion is recorded once, on the copy, so the weekly diff and stats see one DONE per
         // occurrence. No CREATED event for the copy: it isn't new work.
         completedCopy?.let {
@@ -733,3 +750,11 @@ class InvalidTaskUrlException : RuntimeException(TaskUrl.REQUIREMENT_MESSAGE)
 /** Raised when a move targets the board the task already lives on. Maps to HTTP 400. */
 @ResponseStatus(HttpStatus.BAD_REQUEST)
 class SameBoardMoveException : RuntimeException("Task is already on that board")
+
+/** The task fields whose change the daily digest reports as an edit (#427). Blank text counts as none. */
+private data class EditedFields(val title: String?, val description: String?, val deadline: LocalDate?, val priority: TaskPriority?) {
+    companion object {
+        fun of(title: String?, description: String?, deadline: LocalDate?, priority: TaskPriority?) =
+            EditedFields(title?.trim(), description?.trim()?.ifEmpty { null }, deadline, priority)
+    }
+}

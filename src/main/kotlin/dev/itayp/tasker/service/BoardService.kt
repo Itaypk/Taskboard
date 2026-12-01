@@ -243,6 +243,7 @@ class BoardService(
         jdbcTemplate.update("DELETE FROM backlog_task_category WHERE board_id = ?", boardId)
         // Change feed + watermark are board-keyed (Phase 2); they FK the board, so clear before it.
         jdbcTemplate.update("DELETE FROM backlog_task_change_event WHERE board_id = ?", boardId)
+        jdbcTemplate.update("DELETE FROM board_activity WHERE board_id = ?", boardId)
         jdbcTemplate.update("DELETE FROM backlog_task_watermark WHERE board_id = ?", boardId)
         jdbcTemplate.update("DELETE FROM board_invitation WHERE board_id = ?", boardId)
         jdbcTemplate.update("DELETE FROM board_membership WHERE board_id = ?", boardId)

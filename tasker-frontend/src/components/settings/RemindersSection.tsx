@@ -126,6 +126,23 @@ export function RemindersSection({ autosave, instanceAi, telegramChatReady }: Pr
               onChange={next => update({ dailyDigestDueTasks: next })}
               label={t('settingsModal.general.dailyDigestDueTasks')}
             />
+            <div className={styles.toggleWithHelp}>
+              <Toggle
+                checked={form.dailyDigestBoardChanges}
+                onChange={next => update({ dailyDigestBoardChanges: next })}
+                label={t('settingsModal.general.dailyDigestBoardChanges')}
+              />
+              <HelpTip text={t('settingsModal.general.dailyDigestBoardChangesHelp')} />
+            </div>
+            {form.dailyDigestBoardChanges && (
+              <div className={styles.indented}>
+                <Toggle
+                  checked={form.dailyDigestBoardEdits}
+                  onChange={next => update({ dailyDigestBoardEdits: next })}
+                  label={t('settingsModal.general.dailyDigestBoardEdits')}
+                />
+              </div>
+            )}
             {form.dailyDigestChannel === 'TELEGRAM' && !telegramChatReady && (
               <p className="settings-hint">{t('settingsModal.general.dailyDigestUnreachable')}</p>
             )}

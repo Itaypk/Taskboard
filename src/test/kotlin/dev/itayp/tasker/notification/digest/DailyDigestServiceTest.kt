@@ -14,6 +14,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
@@ -65,6 +66,7 @@ class DailyDigestServiceTest {
         language: String = "en-US",
         channelAvailable: Boolean = true,
         digestChannel: DailyDigestChannel = DailyDigestChannel.TELEGRAM,
+        boardChanges: Boolean = false,
     ) {
         whenever(userSettingsService.getOrCreate(userId)).thenReturn(
             UserSettings(
@@ -72,6 +74,7 @@ class DailyDigestServiceTest {
                 preferredLanguage = language, calendarDelivery = CalendarDelivery.NONE, gender = null,
                 agentDescription = null, planningCron = null, weekStartDay = null, autoArchiveDays = null,
                 dailyDigestDueTasks = dueTasks, dailyDigestChannel = digestChannel,
+                dailyDigestBoardChanges = boardChanges, dailyDigestBoardEdits = boardChanges,
             ),
         )
         whenever(userSettingsService.toLocale(any())).thenAnswer { Locale.forLanguageTag(it.arguments[0] as String) }
@@ -169,7 +172,7 @@ class DailyDigestServiceTest {
         givenUser(channelAvailable = false)
 
         assertEquals(DailyDigestService.Outcome.NO_CHANNEL, service.send(userId, now))
-        verify(composer, never()).compose(any(), any(), any(), any())
+        verify(composer, never()).compose(any(), any(), any(), any(), anyOrNull(), any())
         assertEquals(1.0, counter("skipped", content = "none", channel = "none"))
     }
 
@@ -195,7 +198,7 @@ class DailyDigestServiceTest {
     @Test
     fun `renders in the user's language`() {
         givenUser(language = "he")
-        whenever(composer.compose(eq(userId), eq(today), eq(zone), any()))
+        whenever(composer.compose(eq(userId), eq(today), eq(zone), any(), anyOrNull(), any()))
             .thenReturn(fullContent.copy(today = emptyList()))
 
         service.send(userId, now)
@@ -229,7 +232,7 @@ class DailyDigestServiceTest {
         whenever(digestEmail.verifiedAddress(userId)).thenReturn(null)
 
         assertEquals(DailyDigestService.Outcome.NO_CHANNEL, service.send(userId, now))
-        verify(composer, never()).compose(any(), any(), any(), any())
+        verify(composer, never()).compose(any(), any(), any(), any(), anyOrNull(), any())
         verify(channel, never()).send(any())
         assertEquals(1.0, counter("skipped", content = "none", channel = "none"))
     }
@@ -245,6 +248,47 @@ class DailyDigestServiceTest {
         verify(repository).save(saved.capture())
         assertEquals(null, saved.firstValue.unsubscribeTokenHash)
         verify(digestEmail, never()).send(any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun `shared-board changes cover the time since the last sent digest, capped at a week`() {
+        givenUser(boardChanges = true)
+        whenever(repository.findFirstByUserIdOrderBySentAtDesc(userId))
+            .thenReturn(DailyDigestEntity().apply { sentAt = now.minusSeconds(2 * 86_400) })
+        val boards = listOf(BoardChanges(UUID.randomUUID(), "Home <3", listOf(
+            BoardChange(BoardChange.Kind.ASSIGNED_YOU, "Call <plumber>", "Dana"),
+            BoardChange(BoardChange.Kind.REASSIGNED, "Pay bills", null, assigneeName = "Sam"),
+        )))
+        whenever(composer.compose(userId, today, zone, true, now.minusSeconds(2 * 86_400), true))
+            .thenReturn(DailyDigestContent(emptyList(), emptyList(), 0, boards, boardOverflow = 1))
+
+        assertEquals(DailyDigestService.Outcome.SENT, service.send(userId, now))
+
+        assertEquals(
+            """
+            <b>☀️ Your day: Mon, Oct 5</b>
+
+            <b>On your shared boards</b>
+            <i>Home &lt;3</i>
+            • Dana assigned “Call &lt;plumber&gt;” to you
+            • A former member reassigned “Pay bills” to Sam
+            …and 1 more
+            """.trimIndent(),
+            sentChoice().prompt,
+        )
+    }
+
+    @Test
+    fun `an old last digest doesn't widen the window past a week`() {
+        givenUser(boardChanges = true)
+        whenever(repository.findFirstByUserIdOrderBySentAtDesc(userId))
+            .thenReturn(DailyDigestEntity().apply { sentAt = now.minusSeconds(30 * 86_400) })
+        whenever(composer.compose(any(), any(), any(), any(), anyOrNull(), any()))
+            .thenReturn(DailyDigestContent(emptyList(), emptyList(), 0))
+
+        service.send(userId, now)
+
+        verify(composer).compose(userId, today, zone, true, now.minusSeconds(7 * 86_400), true)
     }
 
     private fun counter(outcome: String, content: String = "static", channel: String = "telegram") = meterRegistry.counter(

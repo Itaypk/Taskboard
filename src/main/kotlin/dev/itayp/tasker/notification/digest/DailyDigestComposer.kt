@@ -7,10 +7,13 @@ import dev.itayp.tasker.planning.PlanningSessionService
 import dev.itayp.tasker.planning.dto.AgreedPlanTask
 import dev.itayp.tasker.service.BacklogTaskService
 import org.springframework.stereotype.Component
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
+import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.UUID
 
 /** What a daily digest says, before rendering. Titles are decrypted and must never be logged. */
@@ -21,8 +24,13 @@ data class DailyDigestContent(
     val due: List<DueTask>,
     /** How many more due tasks there were beyond [due]. */
     val dueOverflow: Int,
+    /** What others changed on shared boards (#427), already capped; boards without lines are left out. */
+    val boards: List<BoardChanges> = emptyList(),
+    /** How many more board changes there were beyond [boards]. */
+    val boardOverflow: Int = 0,
 ) {
-    val isEmpty: Boolean get() = today.isEmpty() && due.isEmpty()
+    /** Edits alone don't make a digest worth sending; they only ride along with something else. */
+    val isEmpty: Boolean get() = today.isEmpty() && due.isEmpty() && boards.none { board -> board.changes.any { it.isNews } }
 
     /** [boardId] backs the email digest's link to the task's board. */
     data class PlannedBlock(val title: String, val start: LocalTime, val boardId: UUID)
@@ -42,19 +50,45 @@ class DailyDigestComposer(
     private val plannedTaskService: PlannedTaskService,
     private val backlogTaskService: BacklogTaskService,
     private val muteService: DeadlineReminderMuteService,
+    private val boardChangesComposer: BoardChangesComposer,
 ) {
 
-    fun compose(userId: UUID, today: LocalDate, zone: ZoneId, includeDue: Boolean): DailyDigestContent {
+    /** [boardChangesSince] null leaves the shared-boards section out. */
+    fun compose(
+        userId: UUID,
+        today: LocalDate,
+        zone: ZoneId,
+        includeDue: Boolean,
+        boardChangesSince: Instant? = null,
+        includeBoardEdits: Boolean = false,
+    ): DailyDigestContent {
         val planned = planningSessionService.findCurrentPlan(userId)
             ?.let { plannedTaskService.findForSession(userId, it.id) }
             .orEmpty()
 
         val due = if (includeDue) dueTasks(userId, planned, today) else emptyList()
+        val boards = boardChangesSince?.let { boardChangesComposer.compose(userId, it, includeBoardEdits) }.orEmpty()
+        val boardChangeCount = boards.sumOf { it.changes.size }
         return DailyDigestContent(
             today = todayBlocks(userId, planned, today, zone),
             due = due.take(MAX_DUE_TASKS),
             dueOverflow = (due.size - MAX_DUE_TASKS).coerceAtLeast(0),
+            boards = capBoardChanges(boards),
+            boardOverflow = (boardChangeCount - MAX_BOARD_CHANGES).coerceAtLeast(0),
         )
+    }
+
+    /**
+     * Keeps [MAX_BOARD_CHANGES] lines across all boards, news before edits, so a busy board's edits
+     * can't push another board's news out. Boards and lines keep their order.
+     */
+    private fun capBoardChanges(boards: List<BoardChanges>): List<BoardChanges> {
+        // By identity: two lines can be equal (same title, kind and actor on two boards).
+        val kept = Collections.newSetFromMap(IdentityHashMap<BoardChange, Boolean>())
+        boards.flatMap { it.changes }.sortedBy { !it.isNews }.take(MAX_BOARD_CHANGES).forEach { kept += it }
+        return boards.mapNotNull { board ->
+            board.changes.filter { it in kept }.takeIf { it.isNotEmpty() }?.let { board.copy(changes = it) }
+        }
     }
 
     private fun todayBlocks(
@@ -101,6 +135,7 @@ class DailyDigestComposer(
 
     companion object {
         const val MAX_DUE_TASKS = 10
+        const val MAX_BOARD_CHANGES = 10
 
         /** Oldest deadline first, then highest priority (unset priority last). */
         private val DUE_ORDER: Comparator<BacklogTask> =

@@ -16,6 +16,16 @@
   </ul>
   {{#if due_more}}<p style="margin: 8px 0 0; color: #444;">{{due_more}}</p>{{/if}}
   {{/if}}
+  {{#if boards}}
+  <h2 style="font-size: 1em; margin: 24px 0 8px;">{{boards_header}}</h2>
+  {{#each boards}}
+  <p style="margin: 12px 0 4px;"><a href="{{url}}" style="color: #1a1a1a; font-style: italic;">{{name}}</a></p>
+  <ul style="padding-inline-start: 20px; margin: 0;">
+    {{#each lines}}<li style="margin: 4px 0;">{{this}}</li>{{/each}}
+  </ul>
+  {{/each}}
+  {{#if boards_more}}<p style="margin: 8px 0 0; color: #444;">{{boards_more}}</p>{{/if}}
+  {{/if}}
   <p style="margin: 32px 0;">
     <a href="{{app_url}}"
        style="background: #1a1a1a; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 0.95em; display: inline-block;">

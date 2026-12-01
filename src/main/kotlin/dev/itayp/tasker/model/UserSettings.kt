@@ -28,6 +28,8 @@ data class UserSettings(
     val dailyDigestDueTasks: Boolean = true,
     val dailyDigestCron: String = DEFAULT_DAILY_DIGEST_CRON,
     val dailyDigestChannel: DailyDigestChannel = DailyDigestChannel.TELEGRAM,
+    val dailyDigestBoardChanges: Boolean = true,
+    val dailyDigestBoardEdits: Boolean = false,
 ) {
     companion object {
         /** 08:00 every day, in the user's time zone. */

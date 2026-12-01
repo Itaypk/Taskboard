@@ -179,6 +179,35 @@ Added in [#426](https://github.com/Itaypk/Taskboard/issues/426), for users who n
   unsubscribe anyone. Both turn `daily_digest_enabled` off; a token can do nothing else. The hosted
   Nginx redacts `?token=` from the access log.
 
+## Shared boards
+
+Added in [#427](https://github.com/Itaypk/Taskboard/issues/427): a third section, "On your shared
+boards", with what *other* members changed on boards the user shares (more than one member at send
+time). One toggle, `daily_digest_board_changes` (default on), plus `daily_digest_board_edits`
+(default off) for plain edits. No per-type settings and no "only tasks involving me" scope until
+someone asks.
+
+- **Window:** since the user's last *sent* digest, capped at a week (a first digest looks a day
+  back). Days the digest is off, or had nothing to say, roll into the next one.
+- **Sources, read side by side, never copied:** created / status / deleted come from the planner's
+  `backlog_task_change_event`. Assignment changes and edits (title, description, deadline,
+  priority) aren't there on purpose, since claim churn would drown the planner's weekly diff, so
+  they go to `board_activity` (`BoardActivityService`, ids only, pruned after 30 days).
+- **One line per task, its net change, by priority:** removed (deleted, or archived while open,
+  which is what the external API's DELETE does) > completed > assigned to you / unassigned from
+  you / reassigned > added > reopened > edited. The last lifecycle event decides (done → archived is
+  housekeeping and skipped). Assignment compares whether the task was the user's before and after
+  what others did, starting from the user's own last change if they made one, so an unassign undone
+  by a reassign says nothing.
+- **Never the user's own changes.** A planner claim (`stampPlanningSession`) records nothing.
+- **Edits alone never send a digest;** they only ride along with something else. Lines are capped
+  at 10 across boards (news first), with "…and N more".
+- Titles come from the live task at send time, or the change event's encrypted snapshot for a
+  removed task. Tasks moved to a board the user isn't on, and tutorial tasks, are left out. Actor
+  names come from `MemberDisplayNameResolver`, as on the board; a deleted account shows as "a former
+  member". Leaving a board or deleting the account nulls the user's ids in `board_activity`, like
+  `backlog_task_change_event`.
+
 ## What's in the digest, precisely
 
 Computed in `DailyDigestComposer` at send time, in the user's time zone:
