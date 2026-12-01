@@ -14,6 +14,8 @@ import java.net.URLEncoder
  * Unsubscribe from the emailed daily digest (#426). Unauthenticated and CSRF-exempt: the token in
  * the query is the credential (`SecurityConfiguration`), and it can only turn the digest off.
  *
+ * 204 when the digest is now off (or already was), 404 for an unknown or expired token.
+ *
  * The URL is the one in the email's `List-Unsubscribe` header. Mail providers act on it with an
  * RFC 8058 one-click POST; a GET (a client that only opens the link, or a scanner prefetching it)
  * changes nothing and lands on the SPA's confirm page, which POSTs back here.
@@ -25,8 +27,8 @@ class DailyDigestUnsubscribeController(
 ) {
 
     @PostMapping
-    fun unsubscribe(@RequestParam(defaultValue = "") token: String): ResponseEntity<Map<String, Boolean>> =
-        ResponseEntity.ok(mapOf("success" to unsubscribeService.unsubscribe(token)))
+    fun unsubscribe(@RequestParam(defaultValue = "") token: String): ResponseEntity<Unit> =
+        if (unsubscribeService.unsubscribe(token)) ResponseEntity.noContent().build() else ResponseEntity.notFound().build()
 
     @GetMapping
     fun confirmPage(@RequestParam(defaultValue = "") token: String): ResponseEntity<Unit> =

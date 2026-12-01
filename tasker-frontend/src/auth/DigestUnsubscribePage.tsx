@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { ApiError } from '../api';
 import { unsubscribeDailyDigest } from './authApi';
 import layout from './LoginPage.module.css';
 import styles from './EmailLoginConfirmPage.module.css';
@@ -30,10 +31,11 @@ export function DigestUnsubscribePage() {
         if (!token) return;
         setState({ phase: 'working' });
         try {
-            const { success } = await unsubscribeDailyDigest(token);
-            setState(success ? { phase: 'success' } : { phase: 'error', message: t('digestUnsubscribe.errors.expired') });
-        } catch {
-            setState({ phase: 'error', message: t('digestUnsubscribe.errors.generic') });
+            await unsubscribeDailyDigest(token);
+            setState({ phase: 'success' });
+        } catch (err) {
+            const expired = err instanceof ApiError && err.status === 404;
+            setState({ phase: 'error', message: t(expired ? 'digestUnsubscribe.errors.expired' : 'digestUnsubscribe.errors.generic') });
         }
     };
 

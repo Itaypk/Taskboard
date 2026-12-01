@@ -16,7 +16,6 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 @WebMvcTest(DailyDigestUnsubscribeController::class)
@@ -36,17 +35,15 @@ class DailyDigestUnsubscribeControllerTest {
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .content("List-Unsubscribe=One-Click"),
         )
-            .andExpect(status().isOk)
-            .andExpect(jsonPath("$.success").value(true))
+            .andExpect(status().isNoContent)
     }
 
     @Test
-    fun `an unknown token reports failure`() {
+    fun `an unknown or expired token is a 404`() {
         whenever(unsubscribeService.unsubscribe(any())).thenReturn(false)
 
         mockMvc.perform(post("/api/digest/unsubscribe").param("token", "nope"))
-            .andExpect(status().isOk)
-            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(status().isNotFound)
     }
 
     @Test
