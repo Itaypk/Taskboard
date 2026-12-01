@@ -1,0 +1,15 @@
+﻿TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE,DURATION,DURATION_UNIT,DEADLINE,DEADLINE_LANG
+meta,view_style=list,,,,,,,,,,,,
+task,Renew passport @errands,Bring the old one,1,1,Dana (111),,2026-12-15,en,Europe/London,30,minute,,
+note,Office opens at 9,,,,,,,,,,,,
+,,,,,,,,,,,,,
+section,Home,,,,,,,,,,,,
+,,,,,,,,,,,,,
+task,Household chores @home,,4,1,Dana (111),,,,,,,2026-12-20,en
+task,Clean the kitchen,,4,2,Dana (111),Sam (222),every friday,en,,,,,
+task,Wipe the oven,,4,3,Dana (111),,,,,,,,
+task,Take out the trash,,3,2,Dana (111),,,,,,,,
+task,Water plants @home @garden,"Line one
+""quoted"", line two",2,1,Dana (111),,every 3 days at 8:00,en,,,,,
+task,Call the bank,,4,1,Dana (111),,every 2nd monday,en,,,,,
+task,Book dentist,,4,1,Dana (111),,Dec 3 2026 at 10:00,en,,,,2026-12-31,en

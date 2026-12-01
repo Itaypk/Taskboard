@@ -110,6 +110,17 @@ class BoardService(
     }
 
     /**
+     * Creates a board owned by [userId] with no categories, for a caller that writes its own right
+     * away (a task import). The board is unusable until it has one, so call this only inside the
+     * transaction that adds them. Returns the board id.
+     */
+    @Transactional
+    fun createBoardWithoutCategories(userId: UUID, name: String): UUID {
+        usageLimitService.requireRoomForBoards(userId)
+        return createBareBoard(userId, normalizeName(name), BoardMascot.DEFAULT.id)
+    }
+
+    /**
      * Copies [sourceBoardId]'s categories, tags, and tasks into a brand-new board owned solely by
      * [userId] — any member may duplicate (it doesn't touch the source), not just the owner. The
      * source board's other members, task assignees, and change-event history are deliberately not

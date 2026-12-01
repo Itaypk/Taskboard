@@ -1,6 +1,13 @@
 spring:
   application:
     name: taskboard
+  servlet:
+    multipart:
+      # Task import uploads (/api/v1/imports) are capped at 2 MB by the service, which answers with a
+      # clear FILE_TOO_LARGE; the container limit sits just above so it never preempts that answer.
+      # The hosted Nginx needs a client_max_body_size above this too (itayp-dev `max_body_size`).
+      max-file-size: 3MB
+      max-request-size: 3MB
   jpa:
     hibernate:
       ddl-auto: validate
