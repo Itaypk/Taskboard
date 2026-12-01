@@ -5,6 +5,7 @@ import { composeDigestCron, parseDigestCron, type DigestDay } from '../digestCro
 import { HelpTip } from '../HelpTip';
 import { Toggle } from '../Toggle';
 import { digestDaysInWeekOrder, shortDayName } from './schedule';
+import type { DailyDigestChannel } from '../../types';
 import type { SettingsAutosave } from './useSettingsAutosave';
 import styles from './SettingsSections.module.css';
 
@@ -78,6 +79,23 @@ export function RemindersSection({ autosave, instanceAi, telegramChatReady }: Pr
         {form.dailyDigestEnabled && (
           <div className={styles.indented}>
             <div className={styles.inlineRow}>
+              <label htmlFor="settings-digest-channel">{t('settingsModal.general.dailyDigestChannel')}</label>
+              <select
+                id="settings-digest-channel"
+                className="field__input"
+                value={form.dailyDigestChannel}
+                onChange={e => update({ dailyDigestChannel: e.target.value as DailyDigestChannel })}
+              >
+                {/* A channel that can't reach the user can't be picked, but stays shown while it's the current choice. */}
+                <option value="TELEGRAM" disabled={!telegramChatReady && form.dailyDigestChannel !== 'TELEGRAM'}>
+                  {t('settingsModal.general.dailyDigestChannelTelegram')}
+                </option>
+                <option value="EMAIL" disabled={!form.emailVerified && form.dailyDigestChannel !== 'EMAIL'}>
+                  {t('settingsModal.general.dailyDigestChannelEmail')}
+                </option>
+              </select>
+            </div>
+            <div className={styles.inlineRow}>
               <div className={styles.dayChips} role="group" aria-label={t('settingsModal.general.dailyDigestDays')}>
                 {digestDaysInWeekOrder(form.weekStartDay).map(day => {
                   const selected = digest.days.includes(day);
@@ -108,8 +126,11 @@ export function RemindersSection({ autosave, instanceAi, telegramChatReady }: Pr
               onChange={next => update({ dailyDigestDueTasks: next })}
               label={t('settingsModal.general.dailyDigestDueTasks')}
             />
-            {!telegramChatReady && (
+            {form.dailyDigestChannel === 'TELEGRAM' && !telegramChatReady && (
               <p className="settings-hint">{t('settingsModal.general.dailyDigestUnreachable')}</p>
+            )}
+            {form.dailyDigestChannel === 'EMAIL' && !form.emailVerified && (
+              <p className="settings-hint">{t('settingsModal.general.dailyDigestEmailUnverified')}</p>
             )}
           </div>
         )}

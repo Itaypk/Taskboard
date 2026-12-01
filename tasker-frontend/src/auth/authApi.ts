@@ -134,6 +134,10 @@ export const confirmEmailVerification = (token: string): Promise<{ success: bool
         body: JSON.stringify({ token }),
     });
 
+// Turn the daily digest off from an emailed digest's link (unauthenticated — the token is the credential).
+export const unsubscribeDailyDigest = (token: string): Promise<{ success: boolean }> =>
+    request<{ success: boolean }>(`/api/digest/unsubscribe?token=${encodeURIComponent(token)}`, { method: 'POST' });
+
 export const logout = (): Promise<void> =>
     request<void>('/api/auth/logout', { method: 'POST' });
 

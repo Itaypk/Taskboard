@@ -29,6 +29,13 @@ class SpaForwardControllerTest(@Autowired val mockMvc: MockMvc) {
     }
 
     @Test
+    fun `digest unsubscribe confirm route is forwarded to index html`() {
+        mockMvc.perform(get("/digest/unsubscribe").param("token", "abc"))
+            .andExpect(status().isOk)
+            .andExpect(forwardedUrl("/index.html"))
+    }
+
+    @Test
     fun `settings route is forwarded to index html`() {
         mockMvc.perform(get("/settings"))
             .andExpect(status().isOk)

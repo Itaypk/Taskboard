@@ -59,6 +59,7 @@ const SORT_MODE_KEY = 'backlog.sortMode:';
 // Board vs. compact view is likewise a per-board, per-device preference.
 const VIEW_MODE_KEY = 'backlog.viewMode:';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { takeLinkedBoardId } from './boardLink';
 import { resolveTaskLink, settingsSectionFromLocation, type BoardSettingsTab, type SettingsSection } from './taskLink';
 import { useAuth } from './auth/AuthContext';
 import { mascotFor } from './mascots';
@@ -219,7 +220,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
   );
 
   // User-scoped bootstrap: the board list plus settings and the (per-user) current plan. Picks the
-  // active board from the last-used one in localStorage, falling back to the default board.
+  // active board from a `?board=` link, else the last-used one in localStorage, else the default board.
   useEffect(() => {
     (async () => {
       try {
@@ -235,8 +236,11 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
           contextBlock: loadedSettings.contextBlock ?? prev.contextBlock,
           categories: prev.categories,
         }));
+        // A `?board=` link (from a digest email) wins over the last-used board, and becomes it.
+        const linked = loadedBoards.find(b => b.id === takeLinkedBoardId());
+        if (linked) localStorage.setItem(ACTIVE_BOARD_KEY, linked.id);
         const stored = localStorage.getItem(ACTIVE_BOARD_KEY);
-        setActiveBoardId(loadedBoards.find(b => b.id === stored)?.id ?? loadedBoards[0].id);
+        setActiveBoardId(linked?.id ?? loadedBoards.find(b => b.id === stored)?.id ?? loadedBoards[0].id);
       } catch {
         setError(true);
         setLoading(false);

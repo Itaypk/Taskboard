@@ -78,9 +78,9 @@ class DailyDigestComposerTest {
 
         assertEquals(
             listOf(
-                DailyDigestContent.PlannedBlock("Late night", LocalTime.of(1, 30)),
-                DailyDigestContent.PlannedBlock("Write report", LocalTime.of(9, 30)),
-                DailyDigestContent.PlannedBlock("Gym", LocalTime.of(17, 0)),
+                DailyDigestContent.PlannedBlock("Late night", LocalTime.of(1, 30), lateNight.boardId),
+                DailyDigestContent.PlannedBlock("Write report", LocalTime.of(9, 30), report.boardId),
+                DailyDigestContent.PlannedBlock("Gym", LocalTime.of(17, 0), gym.boardId),
             ),
             content.today,
         )

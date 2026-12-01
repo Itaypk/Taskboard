@@ -22,6 +22,7 @@ export function settingsPayload(s: UserSettings) {
     dailyDigestEnabled: s.dailyDigestEnabled,
     dailyDigestDueTasks: s.dailyDigestDueTasks,
     dailyDigestCron: s.dailyDigestCron,
+    dailyDigestChannel: s.dailyDigestChannel,
   };
 }
 

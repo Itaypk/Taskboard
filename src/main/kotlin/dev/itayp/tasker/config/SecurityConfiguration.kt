@@ -265,6 +265,9 @@ class SecurityConfiguration(
                 authorize(HttpMethod.GET, "/api/version", permitAll)
                 // Login options for the anonymous login page (see PublicConfigController).
                 authorize(HttpMethod.GET, "/api/public/config", permitAll)
+                // Emailed digest unsubscribe (#426): the token in the query is the credential, and
+                // mail providers' one-click POST carries no session or CSRF token.
+                authorize("/api/digest/unsubscribe", permitAll)
                 authorize("/api/**", authenticated)
                 authorize("/actuator/health", permitAll)
                 authorize("/actuator/health/**", permitAll)
@@ -329,6 +332,7 @@ class SecurityConfiguration(
                     "/api/auth/dev-login", "/api/auth/demo-login",
                     "/api/auth/email", "/api/auth/email/callback", "/api/auth/password",
                     "/api/v1/settings/email/verify",
+                    "/api/digest/unsubscribe",
                     "/api/dev/**",
                 )
             }

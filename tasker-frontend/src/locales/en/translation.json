@@ -306,6 +306,20 @@
       "generic": "Something went wrong. Please try again."
     }
   },
+  "digestUnsubscribe": {
+    "tag": "Daily digest",
+    "title": "Stop the daily digest?",
+    "body": "You’ll stop getting the daily digest by email. You can turn it back on any time in Settings.",
+    "button": "Unsubscribe",
+    "working": "Unsubscribing…",
+    "successTitle": "You’re unsubscribed",
+    "successBody": "The daily digest is off. You can turn it back on any time in Settings → Reminders.",
+    "backToApp": "Back to app",
+    "errors": {
+      "expired": "This link is invalid or has expired. You can turn the digest off in Settings → Reminders.",
+      "generic": "Something went wrong. Please try again."
+    }
+  },
   "feedbackModal": {
     "title": "Send feedback",
     "close": "Close feedback",
@@ -684,12 +698,16 @@
       "autoArchiveHelp": "Done tasks are archived after this many days. Leave blank to disable.",
       "autoArchivePlaceholder": "7",
       "dailyDigest": "Daily digest",
-      "dailyDigestHelp": "A daily Telegram message with what’s planned for today, plus tasks that are due but not in your plan. Nothing is sent on days with nothing to report.",
+      "dailyDigestHelp": "A daily message on Telegram or by email with what’s planned for today, plus tasks that are due but not in your plan. Nothing is sent on days with nothing to report.",
       "dailyDigestToggle": "Send a daily digest",
       "dailyDigestDays": "Digest days",
       "dailyDigestTime": "Digest time",
       "dailyDigestDueTasks": "Include due tasks that aren’t in the plan",
       "dailyDigestUnreachable": "Telegram can’t reach you yet, so the digest won’t be sent. Connect Telegram and open the chat with the bot.",
+      "dailyDigestChannel": "Send by",
+      "dailyDigestChannelTelegram": "Telegram",
+      "dailyDigestChannelEmail": "Email",
+      "dailyDigestEmailUnverified": "The digest by email needs a verified address. Add and verify one under Sign-in & devices.",
       "clearDeadlineMutes": "Turn due-task reminders back on",
       "clearDeadlineMutesHelp": "Undoes every “remind me next week” and “don’t remind me again” you chose from a digest.",
       "deadlineMutesCleared": "Due-task reminders are back on for all tasks.",

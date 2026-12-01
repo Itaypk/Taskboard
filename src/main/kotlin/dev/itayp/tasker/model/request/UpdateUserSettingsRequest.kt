@@ -1,6 +1,7 @@
 package dev.itayp.tasker.model.request
 
 import dev.itayp.tasker.model.UserSettings
+import dev.itayp.tasker.notification.digest.DailyDigestChannel
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
@@ -21,4 +22,6 @@ data class UpdateUserSettingsRequest(
     val dailyDigestEnabled: Boolean = true,
     val dailyDigestDueTasks: Boolean = true,
     @field:Size(max = 64) val dailyDigestCron: String = UserSettings.DEFAULT_DAILY_DIGEST_CRON,
+    /** Not checked against what's reachable: an unreachable channel only skips the digest (#426). */
+    val dailyDigestChannel: DailyDigestChannel = DailyDigestChannel.TELEGRAM,
 )

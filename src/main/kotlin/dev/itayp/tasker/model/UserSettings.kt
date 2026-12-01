@@ -1,6 +1,7 @@
 package dev.itayp.tasker.model
 
 import dev.itayp.tasker.calendar.CalendarDelivery
+import dev.itayp.tasker.notification.digest.DailyDigestChannel
 import java.util.UUID
 
 /**
@@ -26,6 +27,7 @@ data class UserSettings(
     val dailyDigestEnabled: Boolean = true,
     val dailyDigestDueTasks: Boolean = true,
     val dailyDigestCron: String = DEFAULT_DAILY_DIGEST_CRON,
+    val dailyDigestChannel: DailyDigestChannel = DailyDigestChannel.TELEGRAM,
 ) {
     companion object {
         /** 08:00 every day, in the user's time zone. */

@@ -6,6 +6,7 @@ import jakarta.persistence.Entity
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import dev.itayp.tasker.model.UserSettings
+import dev.itayp.tasker.notification.digest.DailyDigestChannel
 import java.time.Instant
 import java.util.UUID
 
@@ -89,6 +90,16 @@ class UserSettingsEntity {
     /** Spring 6-field cron in the user's zone, restricted to at most once a day (see docs/DAILY-DIGEST.md). */
     @Column(name = "daily_digest_cron", nullable = false)
     var dailyDigestCron: String = UserSettings.DEFAULT_DAILY_DIGEST_CRON
+
+    /** A [dev.itayp.tasker.notification.digest.DailyDigestChannel] name; read through [dailyDigestChannelMode]. */
+    @Column(name = "daily_digest_channel", nullable = false)
+    var dailyDigestChannel: String = DailyDigestChannel.TELEGRAM.name
+
+    var dailyDigestChannelMode: DailyDigestChannel
+        get() = DailyDigestChannel.fromName(dailyDigestChannel)
+        set(value) {
+            dailyDigestChannel = value.name
+        }
 
     /** The digest scheduler's watermark: when the digest was last evaluated (sent, empty or skipped). */
     @Column(name = "daily_digest_last_run_at")

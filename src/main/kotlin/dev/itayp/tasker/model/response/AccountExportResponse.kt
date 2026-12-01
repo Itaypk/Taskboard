@@ -94,6 +94,9 @@ data class SettingsExport(
     val dailyDigestDueTasks: Boolean = true,
     @field:Size(max = 64)
     val dailyDigestCron: String = UserSettings.DEFAULT_DAILY_DIGEST_CRON,
+    /** TELEGRAM or EMAIL (#426); defaulted so older exports still import. */
+    @field:Size(max = 16)
+    val dailyDigestChannel: String = "TELEGRAM",
     /** Public holiday countries (ISO codes, #413); defaulted so older exports still import. */
     @field:Size(max = 10)
     val holidayRegions: List<String> = emptyList(),

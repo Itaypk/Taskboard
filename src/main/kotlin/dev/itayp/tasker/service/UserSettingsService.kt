@@ -102,6 +102,7 @@ class UserSettingsService(
         entity.dailyDigestEnabled = request.dailyDigestEnabled
         entity.dailyDigestDueTasks = request.dailyDigestDueTasks
         entity.dailyDigestCron = request.dailyDigestCron
+        entity.dailyDigestChannelMode = request.dailyDigestChannel
         val saved = settingsRepository.save(entity)
         if (scheduleChanged) {
             eventPublisher.publishEvent(UserPlanningScheduleChangedEvent(userId))
@@ -147,6 +148,14 @@ class UserSettingsService(
     fun markDailyDigestRun(userId: UUID, at: Instant) {
         val entity = fetchOrCreate(userId)
         entity.dailyDigestLastRunAt = at
+        settingsRepository.save(entity)
+    }
+
+    /** Turns the daily digest off, e.g. from an email's unsubscribe link. No-op for an unknown user. */
+    fun disableDailyDigest(userId: UUID) {
+        val entity = settingsRepository.findById(userId).orElse(null) ?: return
+        if (!entity.dailyDigestEnabled) return
+        entity.dailyDigestEnabled = false
         settingsRepository.save(entity)
     }
 
@@ -278,6 +287,7 @@ class UserSettingsService(
             dailyDigestEnabled = entity.dailyDigestEnabled,
             dailyDigestDueTasks = entity.dailyDigestDueTasks,
             dailyDigestCron = entity.dailyDigestCron,
+            dailyDigestChannel = entity.dailyDigestChannelMode,
         )
 
     companion object {

@@ -65,6 +65,12 @@ class SmtpEmailChannel(
         }
 
         message.inReplyTo?.let { setThreadHeaders(mime, it) }
+        for ((name, value) in message.headers) {
+            require(name.none { it == '\r' || it == '\n' || it == ':' } && value.none { it == '\r' || it == '\n' }) {
+                "Header $name must be a single line"
+            }
+            mime.setHeader(name, value)
+        }
         mailSender.send(mime)
         log.info("Email sent to {} subject='{}'", message.to.map { MemberDisplayNameResolver.maskEmail(it) }, message.subject.mask())
     }
