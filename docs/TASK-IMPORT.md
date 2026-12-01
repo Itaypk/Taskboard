@@ -46,6 +46,17 @@ upload ─► TaskImportParser (one per format) ─► ImportedProject ─► Ta
 - **Privacy.** The file is never stored. Logs carry counts and ids, never content. Error `detail`s
   name columns and counts, not values.
 
+## Web UI
+
+Settings → Your data → "Import from another app" has one button per format
+(`TASK_IMPORT_SOURCES` in `DataSection.tsx`). Picking a file opens `TaskImportDialog`, which runs
+the summary against a new board named after the file, and again whenever the user picks another
+target. Duplicates are always left out of the summary request: the "Import them anyway" toggle only
+changes the count shown and the `includeDuplicates` sent on confirm. A file that can't be imported
+at all, and a finished import, go to the shared `ImportResultDialog`. "Open the board" reloads the
+app onto the board the tasks went to. Usage-limit refusals stay inline in the summary dialog, so the
+user can pick another target.
+
 ## Formats
 
 ### Todoist CSV (`todoist-csv`, #429)

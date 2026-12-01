@@ -436,7 +436,58 @@
     "stillStuck": "Still stuck?",
     "contactSupport": "Contact support",
     "reload": "Reload",
-    "close": "Close"
+    "close": "Close",
+    "tasksImported": "Imported {{tasks}} into {{board}}.",
+    "leftoversNote_one": "{{count}} task kept some details in its description.",
+    "leftoversNote_other": "{{count}} tasks kept some details in their descriptions.",
+    "openBoard": "Open the board",
+    "taskErrors": {
+      "fileTooLarge": {
+        "title": "This file is too big",
+        "body": "Files can be up to 2 MB. Export a smaller project and try again."
+      },
+      "unreadableFile": {
+        "title": "This file couldn’t be read",
+        "body": "It doesn’t look like an export from the app you picked. Export it again and import the file unchanged."
+      },
+      "noTasks": {
+        "title": "No tasks found",
+        "body": "The file has no tasks to import. Some apps leave completed tasks out of their exports."
+      },
+      "tooManyTasks": {
+        "title": "Too many tasks",
+        "body": "One import can hold up to {{max}} tasks. Split the export into smaller ones and try again."
+      },
+      "limitReached": {
+        "title": "Over a limit"
+      }
+    }
+  },
+  "taskImportDialog": {
+    "title": "Import tasks",
+    "reading": "Reading {{file}}…",
+    "target": "Import into",
+    "newBoard": "A new board",
+    "boardName": "Board name",
+    "found_one": "{{file}} has {{count}} task.",
+    "found_other": "{{file}} has {{count}} tasks.",
+    "duplicates_one": "{{count}} is already on this board (same title and date).",
+    "duplicates_other": "{{count}} are already on this board (same title and date).",
+    "includeDuplicates": "Import them anyway",
+    "newCategories": "New categories: {{names}}",
+    "newTags": "New tags: {{names}}",
+    "leftovers_one": "{{count}} task has details with no matching field (like dates, repeats or assignees). They'll be kept in its description.",
+    "leftovers_other": "{{count}} tasks have details with no matching field (like dates, repeats or assignees). They'll be kept in their descriptions.",
+    "truncated_one": "{{count}} task is too long and will be shortened.",
+    "truncated_other": "{{count}} tasks are too long and will be shortened.",
+    "more_one": "and {{count}} more",
+    "more_other": "and {{count}} more",
+    "cancel": "Cancel",
+    "confirm_one": "Import {{count}} task",
+    "confirm_other": "Import {{count}} tasks",
+    "importing": "Importing…",
+    "summaryFailed": "Couldn't check this board. Try again or pick another one.",
+    "importFailed": "The import didn't go through. Please try again."
   },
   "userMenu": {
     "account": "Account",
@@ -723,7 +774,10 @@
     },
     "data": {
       "exportImport": "Export and import",
-      "exportImportHint": "Export downloads your data as a file; import brings such a file back in."
+      "exportImportHint": "Export downloads your data as a file; import brings such a file back in.",
+      "importFromApp": "Import from another app",
+      "importFromAppHint": "Bring in tasks exported from another app. You'll see a summary before anything is added.",
+      "importFrom": "Import from {{app}}…"
     }
   },
   "taskDrawer": {
