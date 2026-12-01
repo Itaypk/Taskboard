@@ -598,6 +598,67 @@ export const importAccount = (payload: unknown): Promise<ImportSummary> =>
     // so a toast would just duplicate (and out-shout) the dialog's detailed message.
     apiRequest('/account/import', { method: 'POST', ...jsonBody(payload) }, { emitErrors: false });
 
+// --- Task import from other apps ---
+
+/** Formats the backend can import (`ImportFormat` in `taskimport/TaskImportParser.kt`). */
+export type TaskImportFormat = 'todoist-csv';
+
+/** Mirrors `TaskImportService.MAX_FILE_BYTES`, so an oversized file is refused before uploading it. */
+export const TASK_IMPORT_MAX_FILE_BYTES = 2 * 1024 * 1024;
+
+/** Mirrors `TaskImportService.MAX_TASKS`, for the "too many tasks" message. */
+export const TASK_IMPORT_MAX_TASKS = 2000;
+
+/** The summary (`imported: false`) or the outcome of an import; both come from the same plan. */
+export interface TaskImportReport {
+    imported: boolean;
+    format: TaskImportFormat;
+    target: 'NEW_BOARD' | 'EXISTING_BOARD';
+    /** The existing board, or after an import the new one; null on a new-board summary. */
+    boardId: string | null;
+    boardName: string;
+    /** Tasks that will be (or were) imported, duplicates excluded unless included. */
+    tasks: number;
+    /** Tasks already on an existing board (same title and deadline). Always 0 for a new board. */
+    duplicates: number;
+    /** Tasks with details kept as text in the description rather than as fields. */
+    tasksWithLeftovers: number;
+    /** Tasks whose title, description or labels were cut to our limits. */
+    truncatedTasks: number;
+    newCategories: string[];
+    newTags: string[];
+    /** The first 50 titles of each kind. */
+    duplicateTitles: string[];
+    leftoverTitles: string[];
+    truncatedTitles: string[];
+}
+
+export interface TaskImportOptions {
+    format: TaskImportFormat;
+    /** Import into this existing board; omitted means a new board. */
+    boardId?: string;
+    /** The new board's name; omitted means the name the file suggests. */
+    boardName?: string;
+    includeDuplicates?: boolean;
+    /** False asks for the summary only; nothing is written. */
+    confirm: boolean;
+}
+
+/**
+ * Uploads another app's export. Stateless: the summary and the import are two uploads of the same
+ * file. Errors are left to the import dialogs, like the account import.
+ */
+export const importTasks = (file: File, options: TaskImportOptions): Promise<TaskImportReport> => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('format', options.format);
+    if (options.boardId) form.append('boardId', options.boardId);
+    if (options.boardName) form.append('boardName', options.boardName);
+    form.append('includeDuplicates', String(options.includeDuplicates ?? false));
+    form.append('confirm', String(options.confirm));
+    return apiRequest('/imports', { method: 'POST', body: form }, { emitErrors: false });
+};
+
 // --- Agent API tokens ---
 
 export type ApiTokenScope = 'read' | 'write' | 'plan';
