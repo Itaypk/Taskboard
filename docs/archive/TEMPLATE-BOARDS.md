@@ -1,5 +1,8 @@
 # Template task boards
 
+Status: closed as not planned (#269, 2026-12). Todoist import (#429) lets users bring in templates
+from Todoist's gallery instead, and a curated gallery of our own doesn't fit the app's direction.
+
 Pre-populated task boards for life events ("relocating to Germany", "going on a long trip") or
 recurring projects — public curated templates, possibly a gallery of them, possibly private
 user-defined ones. Evaluated 2026-08.
