@@ -16,7 +16,9 @@ import dev.itayp.tasker.taskimport.TaskImportException
 import dev.itayp.tasker.taskimport.TaskImportParser
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
-import java.nio.ByteBuffer
+import java.io.ByteArrayInputStream
+import java.io.InputStreamReader
+import java.io.Reader
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.time.LocalDate
@@ -41,32 +43,34 @@ class TodoistCsvParser(private val recurrenceParser: RecurrenceTextParser) : Tas
     override val format = ImportFormat.TODOIST_CSV
 
     override fun parse(content: ByteArray, fileName: String?): ImportedProject {
-        val records = try {
-            Csv.parse(decodeUtf8(content))
+        val builder = ProjectBuilder()
+        var rows = 0
+        try {
+            val records = Csv.records(utf8Reader(content)).iterator()
+            if (!records.hasNext()) throw unreadable("The file is empty")
+            val header = records.next().map { it.trim().uppercase(Locale.ROOT) }
+            REQUIRED_COLUMNS.filter { it !in header }.takeIf { it.isNotEmpty() }?.let {
+                throw unreadable("Not a Todoist CSV export: missing column(s) ${it.joinToString()}")
+            }
+            val index = header.withIndex().associate { (i, name) -> name to i }
+            for (record in records) {
+                rows++
+                val row = Row(record, index)
+                when (row["TYPE"].lowercase(Locale.ROOT)) {
+                    "section" -> builder.section(row["CONTENT"])
+                    "task" -> builder.task(toDraft(row))
+                    "note" -> builder.note(row["CONTENT"])
+                    // "meta" (view style), blank separator rows, and any future row type.
+                    else -> Unit
+                }
+            }
         } catch (e: CsvFormatException) {
             throw unreadable("Not a valid CSV file: ${e.message}")
-        }
-        val header = records.firstOrNull()?.map { it.trim().uppercase(Locale.ROOT) }
-            ?: throw unreadable("The file is empty")
-        val columns = REQUIRED_COLUMNS.associateWith { header.indexOf(it) }
-        columns.filterValues { it < 0 }.keys.takeIf { it.isNotEmpty() }?.let {
-            throw unreadable("Not a Todoist CSV export: missing column(s) ${it.joinToString()}")
-        }
-        val index = header.withIndex().associate { (i, name) -> name to i }
-
-        val builder = ProjectBuilder()
-        for (record in records.drop(1)) {
-            val row = Row(record, index)
-            when (row["TYPE"].lowercase(Locale.ROOT)) {
-                "section" -> builder.section(row["CONTENT"])
-                "task" -> builder.task(toDraft(row))
-                "note" -> builder.note(row["CONTENT"])
-                // "meta" (view style), blank separator rows, and any future row type.
-                else -> Unit
-            }
+        } catch (_: CharacterCodingException) {
+            throw unreadable("The file isn't UTF-8 text")
         }
         val project = ImportedProject(name = projectName(fileName), tasks = builder.build())
-        log.debug("Parsed Todoist CSV: {} rows, {} top-level tasks", records.size - 1, project.tasks.size)
+        log.debug("Parsed Todoist CSV: {} rows, {} top-level tasks", rows, project.tasks.size)
         return project
     }
 
@@ -140,15 +144,13 @@ class TodoistCsvParser(private val recurrenceParser: RecurrenceTextParser) : Tas
         return (title.ifEmpty { content.trim() }) to labels
     }
 
-    private fun decodeUtf8(content: ByteArray): String = try {
+    /** Strict UTF-8: a malformed byte fails the read (CharacterCodingException) rather than becoming U+FFFD. */
+    private fun utf8Reader(content: ByteArray): Reader = InputStreamReader(
+        ByteArrayInputStream(content),
         Charsets.UTF_8.newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)
-            .onUnmappableCharacter(CodingErrorAction.REPORT)
-            .decode(ByteBuffer.wrap(content))
-            .toString()
-    } catch (_: CharacterCodingException) {
-        throw unreadable("The file isn't UTF-8 text")
-    }
+            .onUnmappableCharacter(CodingErrorAction.REPORT),
+    )
 
     /** "Groceries.csv" → "Groceries"; Todoist names an export after its project. */
     private fun projectName(fileName: String?): String? =
