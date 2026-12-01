@@ -6,7 +6,9 @@ import dev.itayp.tasker.channel.ChoiceOption
 import dev.itayp.tasker.channel.ConversationChannel
 import dev.itayp.tasker.channel.MessageFormatter
 import dev.itayp.tasker.planning.ScheduledConversationChannelResolver
+import dev.itayp.tasker.model.UserSettings
 import dev.itayp.tasker.service.UserSettingsService
+import dev.itayp.tasker.util.CapabilityTokens
 import io.micrometer.core.instrument.MeterRegistry
 import org.slf4j.LoggerFactory
 import org.springframework.context.MessageSource
@@ -27,6 +29,9 @@ import java.util.UUID
  *
  * Template-only by design — no AI copy. The digest row is saved before the send in the same
  * transaction, so a failed send rolls it back and leaves no record of a digest the user never got.
+ *
+ * Goes out on the user's chosen [DailyDigestChannel] only (#426): Telegram with buttons, or email
+ * through [DailyDigestEmail]. An unreachable choice skips the day rather than falling back.
  */
 @Service
 class DailyDigestService(
@@ -34,6 +39,7 @@ class DailyDigestService(
     private val repository: DailyDigestRepository,
     private val userSettingsService: UserSettingsService,
     private val channelResolver: ScheduledConversationChannelResolver,
+    private val digestEmail: DailyDigestEmail,
     private val aiAccessService: AiAccessService,
     private val messageSource: MessageSource,
     private val meterRegistry: MeterRegistry,
@@ -45,41 +51,63 @@ class DailyDigestService(
     @Transactional
     fun send(userId: UUID, now: Instant): Outcome {
         val settings = userSettingsService.getOrCreate(userId)
-        val resolved = channelResolver.resolve(userId)
-            ?: return skipped(userId, Outcome.NO_CHANNEL, channel = null)
+        val target = target(userId, settings) ?: return skipped(userId, Outcome.NO_CHANNEL, target = null)
         val zone = runCatching { ZoneId.of(settings.timeZone) }.getOrDefault(ZoneId.of("UTC"))
         val today = LocalDate.ofInstant(now, zone)
         // Backstop for the scheduler's watermark; the unique (user_id, digest_date) key is the last line.
-        if (repository.existsByUserIdAndDigestDate(userId, today)) return skipped(userId, Outcome.ALREADY_SENT, resolved.channel)
+        if (repository.existsByUserIdAndDigestDate(userId, today)) return skipped(userId, Outcome.ALREADY_SENT, target)
 
         val content = composer.compose(userId, today, zone, includeDue = settings.dailyDigestDueTasks)
-        if (content.isEmpty) return skipped(userId, Outcome.EMPTY, resolved.channel)
+        if (content.isEmpty) return skipped(userId, Outcome.EMPTY, target)
 
+        val unsubscribeToken = if (target is Target.Email) CapabilityTokens.generate() else null
         val digest = repository.save(DailyDigestEntity().apply {
             this.userId = userId
             digestDate = today
             sentAt = now
             dueTasks = content.due.mapTo(mutableListOf()) { DigestDueTask(it.taskId, it.deadline) }
+            unsubscribeTokenHash = unsubscribeToken?.let(CapabilityTokens::hash)
         })
         val locale = userSettingsService.toLocale(settings.preferredLanguage)
-        val channel = resolved.channel
         try {
-            channel.send(ChannelMessage.Choice(
-                prompt = render(content, today, locale, channel.formatter),
-                options = buttons(digest.id!!, userId, hasDue = content.due.isNotEmpty(), locale),
-            ))
+            when (target) {
+                is Target.Telegram -> target.channel.send(ChannelMessage.Choice(
+                    prompt = render(content, today, locale, target.channel.formatter),
+                    options = buttons(digest.id!!, userId, hasDue = content.due.isNotEmpty(), locale),
+                ))
+                is Target.Email -> digestEmail.send(target.address, content, today, locale, unsubscribeToken!!)
+            }
         } catch (e: Exception) {
-            count("failure", channel)
+            count("failure", target)
             // Rethrown so the digest row rolls back; the scheduler logs it. Not retried — the
             // watermark already moved, and the next digest is a day away.
             throw e
         }
-        count("success", channel)
+        count("success", target)
         log.info(
-            "Sent daily digest {} to user {} (today={}, due={}, dueOverflow={})",
-            digest.id, userId, content.today.size, content.due.size, content.dueOverflow,
+            "Sent daily digest {} to user {} by {} (today={}, due={}, dueOverflow={})",
+            digest.id, userId, target.metricTag, content.today.size, content.due.size, content.dueOverflow,
         )
         return Outcome.SENT
+    }
+
+    /** Where this digest goes: strictly the chosen channel, or nowhere if that can't be reached. */
+    private fun target(userId: UUID, settings: UserSettings): Target? = when (settings.dailyDigestChannel) {
+        DailyDigestChannel.TELEGRAM -> channelResolver.resolve(userId)?.let { Target.Telegram(it.channel) }
+        DailyDigestChannel.EMAIL -> digestEmail.verifiedAddress(userId)?.let { Target.Email(it) }
+    }
+
+    private sealed interface Target {
+        /** The `channel` tag on metrics. */
+        val metricTag: String
+
+        class Telegram(val channel: ConversationChannel) : Target {
+            override val metricTag: String get() = channel.type.metricTag
+        }
+
+        class Email(val address: String) : Target {
+            override val metricTag: String get() = "email"
+        }
     }
 
     private fun render(content: DailyDigestContent, today: LocalDate, locale: Locale, formatter: MessageFormatter): String {
@@ -125,8 +153,8 @@ class DailyDigestService(
     private fun option(action: DailyDigestAction, digestId: UUID, key: String, locale: Locale) =
         ChoiceOption(action.callbackData(digestId), msg(key, locale))
 
-    private fun skipped(userId: UUID, outcome: Outcome, channel: ConversationChannel?): Outcome {
-        count("skipped", channel)
+    private fun skipped(userId: UUID, outcome: Outcome, target: Target?): Outcome {
+        count("skipped", target)
         log.debug("No daily digest for user {}: {}", userId, outcome)
         return outcome
     }
@@ -134,12 +162,12 @@ class DailyDigestService(
     private fun msg(key: String, locale: Locale, vararg args: Any): String =
         messageSource.getMessage(key, args.takeIf { it.isNotEmpty() }, locale)
 
-    /** [channel] is null when the user has none to deliver to; the tag then reads `none`. */
-    private fun count(outcome: String, channel: ConversationChannel?) {
+    /** [target] is null when the chosen channel can't be reached; the tag then reads `none`. */
+    private fun count(outcome: String, target: Target?) {
         meterRegistry.counter(
             "tasker.notification.sent",
             "type", "daily_digest",
-            "channel", channel?.type?.metricTag ?: "none",
+            "channel", target?.metricTag ?: "none",
             "outcome", outcome,
             "content", if (outcome == "skipped") "none" else "static",
         ).increment()

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Daily digest by email (GitHub issue #426). Which channel the digest goes out on: TELEGRAM or
+        EMAIL. Everyone starts on TELEGRAM, so nobody gets recurring email they didn't choose.
+    -->
+    <changeSet id="025-1-daily-digest-channel" author="tasker">
+        <addColumn tableName="user_settings">
+            <column name="daily_digest_channel" type="VARCHAR(16)" defaultValue="TELEGRAM">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <!--
+        The one-click unsubscribe token of an emailed digest: the SHA-256 hex digest only
+        (CapabilityTokens), never the plaintext. Null for digests sent over Telegram.
+    -->
+    <changeSet id="025-2-daily-digest-unsubscribe-token" author="tasker">
+        <addColumn tableName="daily_digest">
+            <column name="unsubscribe_token_hash" type="VARCHAR(64)"/>
+        </addColumn>
+        <createIndex tableName="daily_digest" indexName="ux_daily_digest_unsubscribe_token" unique="true">
+            <column name="unsubscribe_token_hash"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

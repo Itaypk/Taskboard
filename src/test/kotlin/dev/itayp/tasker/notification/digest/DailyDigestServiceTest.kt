@@ -8,6 +8,7 @@ import dev.itayp.tasker.channel.HtmlMessageFormatter
 import dev.itayp.tasker.model.UserSettings
 import dev.itayp.tasker.planning.ScheduledConversationChannelResolver
 import dev.itayp.tasker.service.UserSettingsService
+import dev.itayp.tasker.util.CapabilityTokens
 import dev.itayp.tasker.channel.ChannelType
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.junit.jupiter.api.Test
@@ -38,6 +39,7 @@ class DailyDigestServiceTest {
     private val userSettingsService: UserSettingsService = mock()
     private val channelResolver: ScheduledConversationChannelResolver = mock()
     private val aiAccessService: AiAccessService = mock()
+    private val digestEmail: DailyDigestEmail = mock()
     private val messageSource = ResourceBundleMessageSource().apply {
         setBasename("messages")
         setDefaultEncoding("UTF-8")
@@ -45,7 +47,7 @@ class DailyDigestServiceTest {
     }
     private val meterRegistry = SimpleMeterRegistry()
     private val service = DailyDigestService(
-        composer, repository, userSettingsService, channelResolver, aiAccessService, messageSource, meterRegistry,
+        composer, repository, userSettingsService, channelResolver, digestEmail, aiAccessService, messageSource, meterRegistry,
     )
 
     private val userId = UUID.randomUUID()
@@ -58,13 +60,18 @@ class DailyDigestServiceTest {
         on { type } doAnswer { ChannelType.TELEGRAM }
     }
 
-    private fun givenUser(dueTasks: Boolean = true, language: String = "en-US", channelAvailable: Boolean = true) {
+    private fun givenUser(
+        dueTasks: Boolean = true,
+        language: String = "en-US",
+        channelAvailable: Boolean = true,
+        digestChannel: DailyDigestChannel = DailyDigestChannel.TELEGRAM,
+    ) {
         whenever(userSettingsService.getOrCreate(userId)).thenReturn(
             UserSettings(
                 userId = userId, displayName = null, contextBlock = null, timeZone = zone.id,
                 preferredLanguage = language, calendarDelivery = CalendarDelivery.NONE, gender = null,
                 agentDescription = null, planningCron = null, weekStartDay = null, autoArchiveDays = null,
-                dailyDigestDueTasks = dueTasks,
+                dailyDigestDueTasks = dueTasks, dailyDigestChannel = digestChannel,
             ),
         )
         whenever(userSettingsService.toLocale(any())).thenAnswer { Locale.forLanguageTag(it.arguments[0] as String) }
@@ -80,10 +87,10 @@ class DailyDigestServiceTest {
     }
 
     private val fullContent = DailyDigestContent(
-        today = listOf(DailyDigestContent.PlannedBlock("Write <report>", LocalTime.of(9, 30))),
+        today = listOf(DailyDigestContent.PlannedBlock("Write <report>", LocalTime.of(9, 30), UUID.randomUUID())),
         due = listOf(
-            DailyDigestContent.DueTask(UUID.randomUUID(), "Pay bills", today),
-            DailyDigestContent.DueTask(UUID.randomUUID(), "Renew passport", LocalDate.parse("2026-09-28")),
+            DailyDigestContent.DueTask(UUID.randomUUID(), "Pay bills", today, UUID.randomUUID()),
+            DailyDigestContent.DueTask(UUID.randomUUID(), "Renew passport", LocalDate.parse("2026-09-28"), UUID.randomUUID()),
         ),
         dueOverflow = 2,
     )
@@ -195,6 +202,49 @@ class DailyDigestServiceTest {
 
         val prompt = sentChoice().prompt
         assert(prompt.contains("הגיע המועד, לא בתוכנית")) { prompt }
+    }
+
+    @Test
+    fun `the email channel sends by email with a fresh unsubscribe token whose hash is recorded`() {
+        givenUser(digestChannel = DailyDigestChannel.EMAIL)
+        whenever(digestEmail.verifiedAddress(userId)).thenReturn("user@example.com")
+        whenever(composer.compose(userId, today, zone, includeDue = true)).thenReturn(fullContent)
+
+        assertEquals(DailyDigestService.Outcome.SENT, service.send(userId, now))
+
+        val token = argumentCaptor<String>()
+        verify(digestEmail).send(eq("user@example.com"), eq(fullContent), eq(today), any(), token.capture())
+        val saved = argumentCaptor<DailyDigestEntity>()
+        verify(repository).save(saved.capture())
+        assertEquals(CapabilityTokens.hash(token.firstValue), saved.firstValue.unsubscribeTokenHash)
+        // Strictly the chosen channel: Telegram isn't even looked up.
+        verify(channelResolver, never()).resolve(any())
+        verify(channel, never()).send(any())
+        assertEquals(1.0, counter("success", channel = "email"))
+    }
+
+    @Test
+    fun `email chosen without a verified address skips the day rather than falling back to Telegram`() {
+        givenUser(digestChannel = DailyDigestChannel.EMAIL)
+        whenever(digestEmail.verifiedAddress(userId)).thenReturn(null)
+
+        assertEquals(DailyDigestService.Outcome.NO_CHANNEL, service.send(userId, now))
+        verify(composer, never()).compose(any(), any(), any(), any())
+        verify(channel, never()).send(any())
+        assertEquals(1.0, counter("skipped", content = "none", channel = "none"))
+    }
+
+    @Test
+    fun `a Telegram digest records no unsubscribe token`() {
+        givenUser()
+        whenever(composer.compose(userId, today, zone, includeDue = true)).thenReturn(fullContent)
+
+        service.send(userId, now)
+
+        val saved = argumentCaptor<DailyDigestEntity>()
+        verify(repository).save(saved.capture())
+        assertEquals(null, saved.firstValue.unsubscribeTokenHash)
+        verify(digestEmail, never()).send(any(), any(), any(), any(), any())
     }
 
     private fun counter(outcome: String, content: String = "static", channel: String = "telegram") = meterRegistry.counter(

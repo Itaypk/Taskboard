@@ -10,6 +10,6 @@ import org.springframework.web.bind.annotation.GetMapping
 @Controller
 class SpaForwardController {
 
-    @GetMapping("/email-login", "/email-verify", "/invite", "/settings", "/settings/**")
+    @GetMapping("/email-login", "/email-verify", "/invite", "/digest/unsubscribe", "/settings", "/settings/**")
     fun forwardToIndex(): String = "forward:/index.html"
 }

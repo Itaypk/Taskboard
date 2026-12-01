@@ -24,6 +24,7 @@ const boardChunk = lazyComponent(() => import('./Board'));
 const NotFoundPage = lazy(() => import('./NotFoundPage').then(m => ({ default: m.NotFoundPage })));
 const EmailLoginConfirmPage = lazy(() => import('./auth/EmailLoginConfirmPage').then(m => ({ default: m.EmailLoginConfirmPage })));
 const EmailVerifyConfirmPage = lazy(() => import('./auth/EmailVerifyConfirmPage').then(m => ({ default: m.EmailVerifyConfirmPage })));
+const DigestUnsubscribePage = lazy(() => import('./auth/DigestUnsubscribePage').then(m => ({ default: m.DigestUnsubscribePage })));
 const InvitePage = lazy(() => import('./auth/InvitePage').then(m => ({ default: m.InvitePage })));
 const TermsPage = lazy(() => import('./auth/PolicyPage').then(m => ({ default: m.TermsPage })));
 const PrivacyPage = lazy(() => import('./auth/PolicyPage').then(m => ({ default: m.PrivacyPage })));
@@ -74,6 +75,7 @@ export default function App() {
         <Route path="/email-login" element={<Lazy><EmailLoginConfirmPage /></Lazy>} />
         <Route path="/email-verify" element={<Lazy><EmailVerifyConfirmPage /></Lazy>} />
         <Route path="/invite" element={<Lazy><InvitePage /></Lazy>} />
+        <Route path="/digest/unsubscribe" element={<Lazy><DigestUnsubscribePage /></Lazy>} />
         <Route path="/" element={<AuthShell />} />
         <Route path="/settings" element={<AuthShell />} />
         <Route path="/settings/:tab" element={<AuthShell />} />

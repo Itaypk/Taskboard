@@ -102,6 +102,33 @@ describe('SettingsModal', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Saved');
   });
 
+  it('offers email for the digest only with a verified address', () => {
+    renderModal('reminders');
+
+    const channel = screen.getByLabelText('Send by');
+    expect(within(channel).getByRole('option', { name: 'Email' })).toBeDisabled();
+    expect(within(channel).getByRole('option', { name: 'Telegram' })).toBeEnabled();
+  });
+
+  it('saves the digest channel when email is picked', async () => {
+    render(
+      <SettingsModal
+        settings={{ ...settings, email: 'dana@example.com', emailVerified: true }}
+        open
+        section="reminders"
+        onNavigate={vi.fn()}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+        onAccountDeleted={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Send by'), { target: { value: 'EMAIL' } });
+
+    await waitFor(() => expect(updateUserSettings).toHaveBeenCalledTimes(1));
+    expect(updateUserSettings.mock.calls[0][0]).toMatchObject({ dailyDigestChannel: 'EMAIL' });
+  });
+
   it('saves a text field when it loses focus, not on every keystroke', async () => {
     renderModal('general');
     const name = screen.getByLabelText('Display name');

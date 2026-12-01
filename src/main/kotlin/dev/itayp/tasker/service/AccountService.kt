@@ -299,6 +299,7 @@ class AccountService(
                     dailyDigestEnabled = it.dailyDigestEnabled,
                     dailyDigestDueTasks = it.dailyDigestDueTasks,
                     dailyDigestCron = it.dailyDigestCron,
+                    dailyDigestChannel = it.dailyDigestChannelMode.name,
                     holidayRegions = it.holidayRegions?.split(',')?.filter(String::isNotBlank).orEmpty(),
                 )
             },

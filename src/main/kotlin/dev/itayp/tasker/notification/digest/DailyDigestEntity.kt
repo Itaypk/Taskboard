@@ -41,6 +41,10 @@ class DailyDigestEntity {
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "daily_digest_due_task", joinColumns = [JoinColumn(name = "digest_id")])
     var dueTasks: MutableList<DigestDueTask> = mutableListOf()
+
+    /** SHA-256 of an emailed digest's one-click unsubscribe token ([dev.itayp.tasker.util.CapabilityTokens]); null for Telegram. */
+    @Column(name = "unsubscribe_token_hash")
+    var unsubscribeTokenHash: String? = null
 }
 
 /** A due task as listed in a sent digest: the task and the deadline shown for it. */

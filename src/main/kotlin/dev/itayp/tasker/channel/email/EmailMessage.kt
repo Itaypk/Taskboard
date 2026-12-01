@@ -20,6 +20,11 @@ data class EmailMessage(
      * plain `<…>` token: it can come from someone else's email.
      */
     val inReplyTo: String? = null,
+    /**
+     * Extra headers, e.g. `List-Unsubscribe`. Values are ours, never user input; a line break in
+     * one is refused at send time rather than folded into further headers.
+     */
+    val headers: Map<String, String> = emptyMap(),
 ) : OutboundMessage
 
 data class ICalAttachment(

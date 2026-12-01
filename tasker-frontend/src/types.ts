@@ -151,6 +151,8 @@ export interface SettingsOptions {
   genders: GenderOption[];
 }
 
+export type DailyDigestChannel = 'TELEGRAM' | 'EMAIL';
+
 export interface UserSettings {
   displayName: string;
   contextBlock: string;
@@ -173,12 +175,14 @@ export interface UserSettings {
   aiTier: string;
   /** Whether aiTier currently grants access; drives whether the aiEnabled toggle can be turned on. */
   aiTierGrantsAccess: boolean;
-  /** Daily Telegram digest: today's planned blocks + due tasks outside the plan. On by default. */
+  /** Daily digest: today's planned blocks + due tasks outside the plan. On by default. */
   dailyDigestEnabled: boolean;
   /** Include the "due, not in your plan" section. */
   dailyDigestDueTasks: boolean;
   /** Spring cron, at most once a day: "0 <minute> <hour> * * <days>". See components/digestCron.ts. */
   dailyDigestCron: string;
+  /** Where the digest goes. Strictly this one: an unreachable choice skips the day, no fallback. */
+  dailyDigestChannel: DailyDigestChannel;
   email: string;
   emailVerified: boolean;
   categories: Category[];

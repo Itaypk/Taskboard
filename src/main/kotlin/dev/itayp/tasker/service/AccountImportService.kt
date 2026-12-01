@@ -2,6 +2,7 @@ package dev.itayp.tasker.service
 
 import dev.itayp.tasker.ai.access.AiTier
 import dev.itayp.tasker.calendar.CalendarDelivery
+import dev.itayp.tasker.notification.digest.DailyDigestChannel
 import dev.itayp.tasker.calendar.holiday.HolidayCalendarService
 import dev.itayp.tasker.crypto.BoardCryptoService
 import dev.itayp.tasker.crypto.UserCryptoService
@@ -131,6 +132,7 @@ class AccountImportService(
             settings.dailyDigestEnabled = s.dailyDigestEnabled
             settings.dailyDigestDueTasks = s.dailyDigestDueTasks
             settings.dailyDigestCron = s.dailyDigestCron
+            settings.dailyDigestChannelMode = DailyDigestChannel.fromName(s.dailyDigestChannel)
             // Untrusted: keep only code-shaped entries, at most three. Codes the catalog doesn't know are skipped when read.
             settings.holidayRegions = s.holidayRegions.map { it.trim().uppercase() }
                 .filter { it.matches(REGION_CODE) }.distinct().take(HolidayCalendarService.MAX_REGIONS)

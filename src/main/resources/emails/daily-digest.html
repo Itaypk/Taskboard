@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="{{lang}}" dir="{{dir}}">
+<head><meta charset="UTF-8"></head>
+<body style="font-family: sans-serif; color: #1a1a1a; max-width: 600px; margin: 0 auto; padding: 24px;">
+  <h1 style="font-size: 1.25em; margin: 0 0 16px;">{{header}}</h1>
+  {{#if today}}
+  <h2 style="font-size: 1em; margin: 24px 0 8px;">{{today_header}}</h2>
+  <ul style="padding-inline-start: 20px; margin: 0;">
+    {{#each today}}<li style="margin: 4px 0;"><a href="{{url}}" style="color: #1a1a1a;">{{text}}</a></li>{{/each}}
+  </ul>
+  {{/if}}
+  {{#if due}}
+  <h2 style="font-size: 1em; margin: 24px 0 8px;">{{due_header}}</h2>
+  <ul style="padding-inline-start: 20px; margin: 0;">
+    {{#each due}}<li style="margin: 4px 0;"><a href="{{url}}" style="color: #1a1a1a;">{{text}}</a></li>{{/each}}
+  </ul>
+  {{#if due_more}}<p style="margin: 8px 0 0; color: #444;">{{due_more}}</p>{{/if}}
+  {{/if}}
+  <p style="margin: 32px 0;">
+    <a href="{{app_url}}"
+       style="background: #1a1a1a; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 0.95em; display: inline-block;">
+      {{message "email.digest.button"}}
+    </a>
+  </p>
+  <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 24px 0;">
+  <p style="font-size: 0.85em; color: #666;">
+    {{message "email.digest.reason"}}
+    <a href="{{settings_url}}" style="color: #666;">{{message "email.digest.settings"}}</a>
+    ·
+    <a href="{{unsubscribe_url}}" style="color: #666;">{{message "email.digest.unsubscribe"}}</a>
+  </p>
+  <p style="font-size: 0.85em; color: #666;">
+    {{{message "email.footer.sent_by"}}}
+  </p>
+</body>
+</html>

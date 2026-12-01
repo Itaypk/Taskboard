@@ -134,6 +134,11 @@ export const confirmEmailVerification = (token: string): Promise<{ success: bool
         body: JSON.stringify({ token }),
     });
 
+// Turn the daily digest off from an emailed digest's link (unauthenticated — the token is the credential).
+// A 404 means the link is unknown or expired; the page says so itself, so no error toast.
+export const unsubscribeDailyDigest = (token: string): Promise<void> =>
+    request<void>(`/api/digest/unsubscribe?token=${encodeURIComponent(token)}`, { method: 'POST' }, { emitErrors: false });
+
 export const logout = (): Promise<void> =>
     request<void>('/api/auth/logout', { method: 'POST' });
 

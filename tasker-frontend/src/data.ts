@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   dailyDigestEnabled: true,
   dailyDigestDueTasks: true,
   dailyDigestCron: '0 0 8 * * *',
+  dailyDigestChannel: 'TELEGRAM',
   email: '',
   emailVerified: false,
   categories: [],

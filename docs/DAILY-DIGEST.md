@@ -22,7 +22,8 @@ reminders.
 
 ## What the user gets
 
-One Telegram message per day, at a time and on days the user chooses. It has two sections:
+One message per day, at a time and on days the user chooses, on Telegram or by email (see
+"Email delivery" below). It has two sections:
 
 - **Today:** tasks in the current week's plan that have a time block today, with the block's start
   time. Slot reminders still fire before each block; this section is an overview, not a replacement.
@@ -32,7 +33,7 @@ One Telegram message per day, at a time and on days the user chooses. It has two
 
 If both sections are empty, nothing is sent.
 
-Below the message there are up to four buttons:
+Below the Telegram message there are up to four buttons (the email has none):
 
 | Button | Shown when | Effect |
 |---|---|---|
@@ -98,9 +99,12 @@ is empty or skipped. The `daily_digest` table (below) is the record of what was 
 Delivered only when **all** of these hold:
 
 - `daily_digest_enabled` is on. Default **on** for everyone, including existing users.
-- The user has a deliverable push channel (`ScheduledConversationChannelResolver`; Telegram today).
-  This is the same gate slot reminders use, and it's why "on by default" only reaches users who can
-  actually receive it.
+- The channel the user chose (`daily_digest_channel`) can reach them: for `TELEGRAM`, a deliverable
+  chat (`ScheduledConversationChannelResolver`, the gate slot reminders use); for `EMAIL`, a verified
+  address on an instance with email enabled. There is **no fallback** to the other channel: an
+  unreachable choice skips the day (`outcome=skipped`, `channel=none`). With `TELEGRAM` as the
+  default, "on by default" only reaches users who can actually receive it, and nobody starts
+  getting recurring email without choosing it.
 - The digest has something to say.
 
 The digest has its own toggle and doesn't depend on `app_reminders`: one is a daily summary, the
@@ -150,6 +154,31 @@ planning"; `TelegramChannel` dispatches `/plan`, because planning conversations 
 Telegram chat. The button is only offered when AI is available to the user, matching
 `PlanBotCommand.requiresAi`.
 
+## Email delivery
+
+Added in [#426](https://github.com/Itaypk/Taskboard/issues/426), for users who never started the bot
+(Google or magic-link sign-ins).
+
+- **One setting**, `user_settings.daily_digest_channel` = `TELEGRAM` | `EMAIL` (default `TELEGRAM`,
+  `DailyDigestChannel`). `daily_digest_enabled` stays the on/off switch. Settings → Reminders offers
+  a channel only when it can reach the user; the server doesn't refuse an unreachable one, it just
+  skips the day, so a form saved after an email was removed still saves.
+- **Same content, different rendering.** `DailyDigestComposer` is channel-agnostic;
+  `DailyDigestEmail` renders `emails/daily-digest.html` (plus a plain-text part) from the same
+  `digest.*` message keys, with each task linking to its board (`/?board=<id>`, read once by
+  `Board.tsx`). Sent through the `scheduling` mailbox, so digest deliverability can't touch login mail.
+- **No buttons.** "Got it" means nothing in email, and "Revisit the plan" was left out on purpose.
+  The mute actions would need per-digest capability links and a POST-only confirm page; deferred
+  until someone asks.
+- **Unsubscribe without signing in.** Each email gets a fresh `CapabilityTokens` token; only its
+  hash is stored, on that email's `daily_digest` row (`unsubscribe_token_hash`), and it works for
+  90 days. The `List-Unsubscribe` header points at `POST /api/digest/unsubscribe?token=…`, the
+  RFC 8058 one-click target Gmail and Yahoo expect from recurring senders (unauthenticated,
+  CSRF-exempt: providers POST with no session). A `GET` there changes nothing and redirects to the
+  SPA page `/digest/unsubscribe`, whose button POSTs, so link-prefetching scanners can't
+  unsubscribe anyone. Both turn `daily_digest_enabled` off; a token can do nothing else. The hosted
+  Nginx redacts `?token=` from the access log.
+
 ## What's in the digest, precisely
 
 Computed in `DailyDigestComposer` at send time, in the user's time zone:
@@ -171,15 +200,17 @@ Computed in `DailyDigestComposer` at send time, in the user's time zone:
   hidden from the assistant **are** included: hiding a task from the AI shouldn't hide its deadline
   from its owner.
 
-## Schema (changeset `016-daily-digest.xml`)
+## Schema (changesets `016-daily-digest.xml`, `025-daily-digest-email.xml`)
 
 - `user_settings`
   - `daily_digest_enabled BOOLEAN NOT NULL DEFAULT true`
   - `daily_digest_due_tasks BOOLEAN NOT NULL DEFAULT true`
   - `daily_digest_cron VARCHAR(64) NOT NULL DEFAULT '0 0 8 * * *'`
   - `daily_digest_last_run_at TIMESTAMP NULL`
-- `daily_digest`: `id`, `user_id`, `digest_date DATE` (local), `sent_at`. Unique on
-  `(user_id, digest_date)` as a backstop against a double send.
+- `user_settings.daily_digest_channel VARCHAR(16) NOT NULL DEFAULT 'TELEGRAM'` (changeset 025)
+- `daily_digest`: `id`, `user_id`, `digest_date DATE` (local), `sent_at`, and (changeset 025)
+  `unsubscribe_token_hash` for emailed digests. Unique on `(user_id, digest_date)` as a backstop
+  against a double send.
 - `daily_digest_due_task`: `digest_id` (FK, cascade), `backlog_task_id`, `deadline`.
 - `deadline_reminder_mute`: `id`, `user_id`, `backlog_task_id`, `deadline`, `muted_until`; unique on
   `(user_id, backlog_task_id)`.
@@ -197,12 +228,13 @@ state and aren't exported.
   the same counter slot reminders use.
 - `tasker.notification.action{type=daily_digest, channel, action, outcome}` for button taps.
 
-`channel` comes from `ConversationChannel.type` (`telegram` today), or `none` for a digest skipped
-because the user has no channel at all.
+`channel` is `telegram` or `email`, or `none` for a digest skipped because the chosen channel can't
+reach the user. Emailed digests also count in `tasker.email.sent{purpose=scheduling}`.
 
 ## Not in v1
 
-- **Email or web delivery.** Telegram is the only push channel; web push is #261.
+- **Web push** (#261).
+- **Mute links in the email digest** (see "Email delivery").
 - **Muting a single task.** The mute buttons apply to every due task in that digest. With the
   deadline tie and the settings reset, that seemed acceptable for v1. Revisit based on feedback.
 - **A "muted" marker in the task drawer.**

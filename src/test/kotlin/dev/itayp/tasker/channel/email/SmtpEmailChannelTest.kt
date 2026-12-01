@@ -74,6 +74,33 @@ class SmtpEmailChannelTest {
     }
 
     @Test
+    fun `sets extra headers such as List-Unsubscribe`() {
+        val mimeMessage = newMimeMessage()
+        whenever(mailSender.createMimeMessage()).thenReturn(mimeMessage)
+
+        channel.send(EmailMessage(
+            to = listOf("user@example.com"), subject = "Digest", htmlBody = "<p>Hi</p>",
+            headers = mapOf("List-Unsubscribe" to "<https://app.example/u?token=abc>", "List-Unsubscribe-Post" to "List-Unsubscribe=One-Click"),
+        ))
+
+        assertEquals("<https://app.example/u?token=abc>", mimeMessage.getHeader("List-Unsubscribe")?.single())
+        assertEquals("List-Unsubscribe=One-Click", mimeMessage.getHeader("List-Unsubscribe-Post")?.single())
+    }
+
+    @Test
+    fun `refuses a header value with a line break`() {
+        whenever(mailSender.createMimeMessage()).thenReturn(newMimeMessage())
+
+        org.junit.jupiter.api.assertThrows<IllegalArgumentException> {
+            channel.send(EmailMessage(
+                to = listOf("user@example.com"), subject = "Digest", htmlBody = "<p>Hi</p>",
+                headers = mapOf("List-Unsubscribe" to "<https://a>\r\nBcc: x@example.com"),
+            ))
+        }
+        verify(mailSender, org.mockito.kotlin.never()).send(any<MimeMessage>())
+    }
+
+    @Test
     fun `drops a Message-ID that could smuggle in headers`() {
         val mimeMessage = newMimeMessage()
         whenever(mailSender.createMimeMessage()).thenReturn(mimeMessage)

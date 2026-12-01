@@ -24,9 +24,10 @@ data class DailyDigestContent(
 ) {
     val isEmpty: Boolean get() = today.isEmpty() && due.isEmpty()
 
-    data class PlannedBlock(val title: String, val start: LocalTime)
+    /** [boardId] backs the email digest's link to the task's board. */
+    data class PlannedBlock(val title: String, val start: LocalTime, val boardId: UUID)
 
-    data class DueTask(val taskId: UUID, val title: String, val deadline: LocalDate)
+    data class DueTask(val taskId: UUID, val title: String, val deadline: LocalDate, val boardId: UUID)
 }
 
 /**
@@ -77,9 +78,9 @@ class DailyDigestComposer(
             .filter { it.status == TaskStatus.TODO }
             .associateBy { it.id }
         return startsToday
-            .mapNotNull { (taskId, start) -> openTasks[taskId]?.let { start to it.title } }
+            .mapNotNull { (taskId, start) -> openTasks[taskId]?.let { start to it } }
             .sortedBy { (start, _) -> start }
-            .map { (start, title) -> DailyDigestContent.PlannedBlock(title, start.toLocalTime()) }
+            .map { (start, task) -> DailyDigestContent.PlannedBlock(task.title, start.toLocalTime(), task.boardId) }
     }
 
     private fun dueTasks(userId: UUID, planned: List<AgreedPlanTask>, today: LocalDate): List<DailyDigestContent.DueTask> {
@@ -95,7 +96,7 @@ class DailyDigestComposer(
                     mutes[task.id]?.silences(deadline, today) != true
             }
             .sortedWith(DUE_ORDER)
-            .map { DailyDigestContent.DueTask(it.id, it.title, it.deadline!!) }
+            .map { DailyDigestContent.DueTask(it.id, it.title, it.deadline!!, it.boardId) }
     }
 
     companion object {
