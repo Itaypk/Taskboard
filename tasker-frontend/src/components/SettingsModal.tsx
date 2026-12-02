@@ -161,7 +161,14 @@ function SettingsDialog({ settings, open, section, onNavigate, onClose, onSave, 
           />
         );
       case 'reminders':
-        return <RemindersSection autosave={autosave} instanceAi={instanceAi} telegramChatReady={telegramChatReady} />;
+        return (
+          <RemindersSection
+            autosave={autosave}
+            instanceAi={instanceAi}
+            telegramChatReady={telegramChatReady}
+            onOpenSignIn={() => onNavigate('signin')}
+          />
+        );
       case 'calendar':
         return (
           <>

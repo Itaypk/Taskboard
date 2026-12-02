@@ -743,19 +743,16 @@
       "autoArchivePlaceholder": "7",
       "dailyDigest": "Ежедневная сводка",
       "dailyDigestHelp": "Ежедневное сообщение в Telegram или по почте: что запланировано на сегодня и задачи, срок которых наступил, но которых нет в плане. Если сообщать нечего, сводка не отправляется.",
-      "dailyDigestToggle": "Отправлять ежедневную сводку",
       "dailyDigestDays": "Дни сводки",
       "dailyDigestTime": "Время сводки",
-      "dailyDigestDueTasks": "Включать задачи с наступившим сроком, которых нет в плане",
-      "dailyDigestBoardChanges": "Включать изменения других участников на общих досках",
+      "dailyDigestDueTasks": "Задачи с наступившим сроком, которых нет в плане",
+      "dailyDigestBoardChanges": "Изменения других участников на общих досках",
       "dailyDigestBoardChangesHelp": "Что другие участники добавили, выполнили, удалили или передали вам с прошлой сводки, включая отмеченные и новые подзадачи. Одни лишь правки сводку не запускают.",
-      "dailyDigestBoardEdits": "Включать и правки",
-      "dailyDigestUnreachable": "Telegram пока не может с вами связаться, поэтому сводка не будет отправлена. Привяжите Telegram и откройте чат с ботом.",
-      "dailyDigestChannel": "Куда отправлять",
-      "dailyDigestChannelTelegram": "Telegram",
-      "dailyDigestChannelEmail": "Почта",
-      "dailyDigestEmailUnverified": "Для сводки по почте нужен подтверждённый адрес. Добавьте и подтвердите его в разделе «Вход и устройства».",
-      "clearDeadlineMutes": "Снова напоминать о задачах с наступившим сроком",
+      "dailyDigestBoardEdits": "И правки",
+      "dailyDigestUnreachable": "Telegram пока не может с вами связаться, поэтому сводка не будет отправлена.",
+      "dailyDigestEmailUnverified": "Для сводки по почте нужен подтверждённый адрес.",
+      "dailyDigestNoChannel": "Чтобы получать сводку, привяжите Telegram или подтвердите адрес почты.",
+      "clearDeadlineMutes": "Включить снова",
       "clearDeadlineMutesHelp": "Отменяет все «напомнить на следующей неделе» и «больше не напоминать», выбранные в сводках.",
       "deadlineMutesCleared": "Напоминания о задачах с наступившим сроком снова включены для всех задач.",
       "timeZone": "Часовой пояс",
@@ -773,7 +770,18 @@
       "deleting": "Удаление…",
       "confirmDelete": "Да, удалить всё",
       "cancel": "Отмена",
-      "deleteAccount": "Удалить аккаунт"
+      "deleteAccount": "Удалить аккаунт",
+      "dailyDigestSend": "Отправлять",
+      "dailyDigestDelivery": {
+        "OFF": "Выкл.",
+        "TELEGRAM": "Telegram",
+        "EMAIL": "Почта"
+      },
+      "dailyDigestWhen": "Когда",
+      "dailyDigestAt": "в",
+      "dailyDigestContents": "Что входит",
+      "dailyDigestPlanned": "Задачи, запланированные на сегодня",
+      "dailyDigestAlways": "(всегда)"
     },
     "assistant": {
       "aiAccess": "Доступ ИИ",
@@ -834,8 +842,10 @@
     "reminders": {
       "beforeTask": "Перед началом запланированной задачи",
       "sendReminder": "Присылать напоминание",
-      "sentOverTelegram": "Приходит в Telegram, если он подключён.",
-      "mutedPrompt": "Отключали напоминания о задачах из сводки?"
+      "mutedPrompt": "Отключали часть из них?",
+      "sentOnTelegram": "Приходит в Telegram.",
+      "telegramUnreachable": "Telegram пока не может с вами связаться, поэтому напоминания не придут.",
+      "openSignIn": "Настроить в разделе «Вход и устройства»"
     },
     "data": {
       "exportImport": "Экспорт и импорт",

@@ -75,14 +75,159 @@
   transition: background var(--t), border-color var(--t), color var(--t);
 }
 
+.dayChip:not(.dayChipSelected) {
+  background: transparent;
+  color: var(--ink-ghost);
+}
+
+/* Filled, so "every day" reads as selected rather than as seven untouched buttons. */
 .dayChipSelected {
-  background: var(--accent-paper);
-  border-color: var(--accent-edge);
-  color: var(--accent-ink);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper-surface);
   font-weight: 600;
 }
 
 /* The last selected day can't be cleared; keep it looking selected rather than greyed out. */
 .dayChip:disabled {
   cursor: default;
+}
+
+.rowLabel {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+/* A small heading inside a field, below its mono label ("When", "What's in it"). */
+.subheading {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-ghost);
+  margin: 6px 0 0;
+}
+
+/* Which channel a message goes out on, with a dot for whether it can arrive. */
+.channelState {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.stateDot {
+  flex-shrink: 0;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: #3f8f5e;
+  transform: translateY(-1px);
+}
+
+.stateDotWarn {
+  background: #c0812b;
+}
+
+/* One choice among a few, all visible: the digest's Off / Telegram / Email. */
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--paper-border);
+  border-radius: var(--r-sm);
+  background: var(--paper-surface-2);
+  overflow: hidden;
+}
+
+.segment {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 72px;
+  block-size: 32px;
+  padding-inline: 12px;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background var(--t), color var(--t);
+}
+
+.segment + .segment {
+  border-inline-start: 1px solid var(--paper-border);
+}
+
+.segment input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: inherit;
+}
+
+.segment:has(input:focus-visible) {
+  outline: 2px solid var(--accent-edge);
+  outline-offset: -2px;
+}
+
+.segmentOn {
+  background: var(--ink);
+  color: var(--paper-surface);
+}
+
+.segmentDisabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Checkboxes for what goes into a message: lighter than toggles, since they refine one setting. */
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.check input {
+  flex-shrink: 0;
+  inline-size: 16px;
+  block-size: 16px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.check:has(input:disabled) {
+  cursor: default;
+}
+
+.checkLocked {
+  color: var(--ink-soft);
+}
+
+.checkNote {
+  color: var(--ink-ghost);
+}
+
+/* Belongs to the checkbox above, lined up with its label (16px box + 8px gap). */
+.checkChild {
+  padding-inline-start: 24px;
+}
+
+.checkChild :global(.settings-hint) {
+  margin: -4px 0 0;
 }
