@@ -36,4 +36,14 @@ class MarkdownChecklistTest {
         assertThat(MarkdownChecklist.uncheckAll("- [x] a\r\n- [x] b\r\n"))
             .isEqualTo("- [ ] a\r\n- [ ] b\r\n")
     }
+
+    @Test
+    fun `lists items with their text and state, outside fenced code`() {
+        val note = "Intro\n- [x] inbox \n```\n- [ ] code\n```\n  1. [ ] nested one"
+        assertThat(MarkdownChecklist.items(note)).containsExactly(
+            MarkdownChecklist.Item("inbox", true),
+            MarkdownChecklist.Item("nested one", false),
+        )
+        assertThat(MarkdownChecklist.items(null)).isEmpty()
+    }
 }

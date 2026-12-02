@@ -23,6 +23,7 @@ import org.mockito.kotlin.whenever
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class BoardChangesComposerTest {
 
@@ -81,6 +82,12 @@ class BoardChangesComposerTest {
     private fun edit(taskId: UUID, actor: UUID) {
         activities += BoardActivityEntity().apply {
             boardId = shared; this.taskId = taskId; actorUserId = actor; activityType = BoardActivityType.EDITED; occurredAt = tick()
+        }
+    }
+
+    private fun subtasks(taskId: UUID, actor: UUID, type: BoardActivityType, count: Int) {
+        activities += BoardActivityEntity().apply {
+            boardId = shared; this.taskId = taskId; actorUserId = actor; activityType = type; itemCount = count; occurredAt = tick()
         }
     }
 
@@ -177,5 +184,29 @@ class BoardChangesComposerTest {
 
         assertEquals(emptyList(), composer.compose(me, since, includeEdits = true))
         verify(changeEvents, never()).findAllByBoardIdInAndOccurredAtGreaterThanEqualOrderByOccurredAtAsc(any(), any())
+    }
+
+    @Test
+    fun `sub-task changes net out per kind, ignore the recipient's own, and show the live progress`() {
+        val ticked = digestTask("Groceries").copy(boardId = shared, description = "- [x] milk\n- [x] eggs\n- [ ] jam").also { live += it }
+        subtasks(ticked.id, dana, BoardActivityType.SUBTASKS_DONE, 3)
+        subtasks(ticked.id, sam, BoardActivityType.SUBTASKS_DONE, -1)
+        subtasks(ticked.id, me, BoardActivityType.SUBTASKS_DONE, 5)
+        edit(ticked.id, sam)
+        val undone = task("Undone")
+        subtasks(undone.id, dana, BoardActivityType.SUBTASKS_DONE, 1)
+        subtasks(undone.id, sam, BoardActivityType.SUBTASKS_DONE, -1)
+        val added = task("Added")
+        subtasks(added.id, sam, BoardActivityType.SUBTASKS_ADDED, 2)
+
+        val changes = composer.compose(me, since, includeEdits = false).single().changes
+        assertEquals(
+            listOf(
+                BoardChange(BoardChange.Kind.SUBTASKS_DONE, "Groceries", "Dana", subtasks = BoardChange.Subtasks(2, 2, 3)),
+                BoardChange(BoardChange.Kind.SUBTASKS_ADDED, "Added", "Sam", subtasks = BoardChange.Subtasks(2, 0, 0)),
+            ),
+            changes,
+        )
+        assertTrue(changes.all { it.isNews })
     }
 }

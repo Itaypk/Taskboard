@@ -15,12 +15,18 @@ enum class BoardActivityType {
     /** The assignee changed; see the previous/new assignee columns. */
     ASSIGNEE_CHANGED,
 
-    /** The title, description, deadline or priority changed. */
+    /** The title, description, deadline or priority changed (ticking checklist items alone isn't an edit). */
     EDITED,
+
+    /** Checklist items were ticked; [BoardActivityEntity.itemCount] is ticked minus unticked. */
+    SUBTASKS_DONE,
+
+    /** Checklist items were added; [BoardActivityEntity.itemCount] is added minus removed. */
+    SUBTASKS_ADDED,
 }
 
 /**
- * One assignment change or edit on a board, for the daily digest's "On your shared boards" section.
+ * One assignment change, edit or checklist change on a board, for the daily digest's "On your shared boards" section.
  * Ids, a type and a timestamp only: titles come from the live task when the digest is composed.
  */
 @Entity
@@ -49,6 +55,10 @@ class BoardActivityEntity {
 
     @Column(name = "new_assignee_user_id")
     var newAssigneeUserId: UUID? = null
+
+    /** The SUBTASKS_* types only: a net count, never zero. */
+    @Column(name = "item_count")
+    var itemCount: Int? = null
 
     @Column(name = "occurred_at", nullable = false)
     var occurredAt: Instant? = null

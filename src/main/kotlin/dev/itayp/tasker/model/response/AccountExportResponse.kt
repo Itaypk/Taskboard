@@ -99,7 +99,7 @@ data class SettingsExport(
     val dailyDigestChannel: String = "TELEGRAM",
     /** Shared-board changes in the digest (#427); defaulted so older exports still import. */
     val dailyDigestBoardChanges: Boolean = true,
-    val dailyDigestBoardEdits: Boolean = false,
+    val dailyDigestBoardEdits: Boolean = true,
     /** Public holiday countries (ISO codes, #413); defaulted so older exports still import. */
     @field:Size(max = 10)
     val holidayRegions: List<String> = emptyList(),

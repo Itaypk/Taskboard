@@ -184,21 +184,26 @@ Added in [#426](https://github.com/Itaypk/Taskboard/issues/426), for users who n
 Added in [#427](https://github.com/Itaypk/Taskboard/issues/427): a third section, "On your shared
 boards", with what *other* members changed on boards the user shares (more than one member at send
 time). One toggle, `daily_digest_board_changes` (default on), plus `daily_digest_board_edits`
-(default off) for plain edits. No per-type settings and no "only tasks involving me" scope until
+(default on) for plain edits. No per-type settings and no "only tasks involving me" scope until
 someone asks.
 
 - **Window:** since the user's last *sent* digest, capped at a week (a first digest looks a day
   back). Days the digest is off, or had nothing to say, roll into the next one.
 - **Sources, read side by side, never copied:** created / status / deleted come from the planner's
-  `backlog_task_change_event`. Assignment changes and edits (title, description, deadline,
-  priority) aren't there on purpose, since claim churn would drown the planner's weekly diff, so
+  `backlog_task_change_event`. Assignment changes, edits (title, description, deadline,
+  priority) and checklist changes aren't there on purpose, since claim churn would drown the planner's weekly diff, so
   they go to `board_activity` (`BoardActivityService`, ids only, pruned after 30 days).
 - **One line per task, its net change, by priority:** removed (deleted, or archived while open,
   which is what the external API's DELETE does) > completed > assigned to you / unassigned from
-  you / reassigned > added > reopened > edited. The last lifecycle event decides (done → archived is
+  you / reassigned > added > reopened > sub-tasks checked off > sub-tasks added > edited. The last lifecycle event decides (done → archived is
   housekeeping and skipped). Assignment compares whether the task was the user's before and after
   what others did, starting from the user's own last change if they made one, so an unassign undone
   by a reassign says nothing.
+- **Sub-tasks** are the description's checklist items (`MarkdownChecklist`). Each save diffs them,
+  matched by text (`SubtaskChanges`: ticked minus unticked, added minus removed), and stores the
+  non-zero counts; others' counts are summed over the window, so a tick undone says nothing. Ticking
+  alone isn't an edit. A renamed item reads as removed + added. The line shows the live checklist's
+  progress ("3/5 done"). Sub-task lines are news, not behind the edits toggle.
 - **Never the user's own changes.** A planner claim (`stampPlanningSession`) records nothing.
 - **Edits alone never send a digest;** they only ride along with something else. Lines are capped
   at 10 across boards (news first), with "…and N more".

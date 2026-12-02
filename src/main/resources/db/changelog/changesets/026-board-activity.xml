@@ -8,7 +8,7 @@
         Shared-board changes in the daily digest (GitHub issue #427).
 
         board_activity records what backlog_task_change_event deliberately doesn't: assignment
-        changes and plain edits. The planner never reads it (claim churn would drown its weekly
+        changes, plain edits and checklist (sub-task) changes. The planner never reads it (claim churn would drown its weekly
         diff). Identifiers, a type and a timestamp only, no titles, so nothing needs encryption.
         Rows are pruned after 30 days; the digest only ever looks a week back.
     -->
@@ -31,6 +31,8 @@
             <!-- ASSIGNEE_CHANGED only: the assignee before and after (either may be null). -->
             <column name="previous_assignee_user_id" type="UUID"/>
             <column name="new_assignee_user_id" type="UUID"/>
+            <!-- SUBTASKS_DONE / SUBTASKS_ADDED only: the net number of items ticked / added. -->
+            <column name="item_count" type="INT"/>
             <column name="occurred_at" type="TIMESTAMP">
                 <constraints nullable="false"/>
             </column>
@@ -46,7 +48,7 @@
             <column name="daily_digest_board_changes" type="BOOLEAN" defaultValueBoolean="true">
                 <constraints nullable="false"/>
             </column>
-            <column name="daily_digest_board_edits" type="BOOLEAN" defaultValueBoolean="false">
+            <column name="daily_digest_board_edits" type="BOOLEAN" defaultValueBoolean="true">
                 <constraints nullable="false"/>
             </column>
         </addColumn>

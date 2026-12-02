@@ -93,7 +93,7 @@ class UserSettingsEntity {
 
     /** Whether that section lists plain edits too. */
     @Column(name = "daily_digest_board_edits", nullable = false)
-    var dailyDigestBoardEdits: Boolean = false
+    var dailyDigestBoardEdits: Boolean = true
 
     /** Spring 6-field cron in the user's zone, restricted to at most once a day (see docs/DAILY-DIGEST.md). */
     @Column(name = "daily_digest_cron", nullable = false)

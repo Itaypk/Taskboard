@@ -258,6 +258,8 @@ class DailyDigestServiceTest {
         val boards = listOf(BoardChanges(UUID.randomUUID(), "Home <3", listOf(
             BoardChange(BoardChange.Kind.ASSIGNED_YOU, "Call <plumber>", "Dana"),
             BoardChange(BoardChange.Kind.REASSIGNED, "Pay bills", null, assigneeName = "Sam"),
+            BoardChange(BoardChange.Kind.SUBTASKS_DONE, "Groceries", "Sam", subtasks = BoardChange.Subtasks(1, 3, 5)),
+            BoardChange(BoardChange.Kind.SUBTASKS_ADDED, "Trip", "Dana", subtasks = BoardChange.Subtasks(2, 0, 4)),
         )))
         whenever(composer.compose(userId, today, zone, true, now.minusSeconds(2 * 86_400), true))
             .thenReturn(DailyDigestContent(emptyList(), emptyList(), 0, boards, boardOverflow = 1))
@@ -272,6 +274,8 @@ class DailyDigestServiceTest {
             <i>Home &lt;3</i>
             • Dana assigned “Call &lt;plumber&gt;” to you
             • A former member reassigned “Pay bills” to Sam
+            • Sam checked off a sub-task on “Groceries” (3/5 done)
+            • Dana added 2 sub-tasks to “Trip”
             …and 1 more
             """.trimIndent(),
             sentChoice().prompt,

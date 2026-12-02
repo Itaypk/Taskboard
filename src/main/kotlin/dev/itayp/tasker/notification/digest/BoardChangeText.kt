@@ -14,7 +14,10 @@ internal fun BoardChange.text(messageSource: MessageSource, locale: Locale): Str
         BoardChange.Kind.REASSIGNED -> "digest.boards.reassigned"
         BoardChange.Kind.ADDED -> "digest.boards.added"
         BoardChange.Kind.REOPENED -> "digest.boards.reopened"
+        BoardChange.Kind.SUBTASKS_DONE -> "digest.boards.subtasks_done"
+        BoardChange.Kind.SUBTASKS_ADDED -> "digest.boards.subtasks_added"
         BoardChange.Kind.EDITED -> "digest.boards.edited"
     }
-    return messageSource.getMessage(key, arrayOf(actor, title, assigneeName.orEmpty()), locale)
+    val args = arrayOf<Any>(actor, title, assigneeName.orEmpty(), subtasks?.count ?: 0, subtasks?.done ?: 0, subtasks?.total ?: 0)
+    return messageSource.getMessage(key, args, locale)
 }

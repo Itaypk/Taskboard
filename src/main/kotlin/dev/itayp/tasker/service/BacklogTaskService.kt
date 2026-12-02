@@ -2,6 +2,7 @@ package dev.itayp.tasker.service
 
 import dev.itayp.tasker.ai.access.AiAccessService
 import dev.itayp.tasker.boardactivity.BoardActivityService
+import dev.itayp.tasker.boardactivity.SubtaskChanges
 import dev.itayp.tasker.crypto.BoardCryptoService
 import dev.itayp.tasker.jpa.BacklogTaskEntity
 import dev.itayp.tasker.jpa.BacklogTaskTagEntity
@@ -346,12 +347,8 @@ class BacklogTaskService(
         if (alreadyCompletedToday) log.debug("Recurring task {} was already completed today; ignoring the repeat", id)
 
         // Snapshot what the digest calls an edit (#427), before the request overwrites it.
-        val before = EditedFields.of(
-            boardCrypto.decrypt(boardId, entity.title),
-            boardCrypto.decrypt(boardId, entity.description),
-            entity.deadline,
-            entity.priority,
-        )
+        val descriptionBefore = boardCrypto.decrypt(boardId, entity.description)
+        val before = EditedFields.of(boardCrypto.decrypt(boardId, entity.title), descriptionBefore, entity.deadline, entity.priority)
         entity.title = boardCrypto.encrypt(boardId, request.title)
         entity.description = boardCrypto.encrypt(boardId, request.description)
         entity.url = request.url
@@ -375,6 +372,7 @@ class BacklogTaskService(
 
         // Compared before a recurring roll moves the deadline: that's a completion, not an edit.
         val edited = before != EditedFields.of(request.title, request.description, entity.deadline, entity.priority)
+        val subtaskChanges = SubtaskChanges.between(descriptionBefore, request.description)
 
         val completedCopy = if (rollsForward) {
             val today = todayFor(userId)
@@ -405,6 +403,7 @@ class BacklogTaskService(
         // bump so field edits (title/description/tags/…) surface to a polling board tab.
         taskChangeService.recordStatusChange(boardId, userId, saved.id!!, request.title, previousStatus, saved.status!!)
         if (edited) boardActivityService.recordEdit(boardId, userId, saved.id!!)
+        boardActivityService.recordSubtaskChanges(boardId, userId, saved.id!!, subtaskChanges)
         // A completion is recorded once, on the copy, so the weekly diff and stats see one DONE per
         // occurrence. No CREATED event for the copy: it isn't new work.
         completedCopy?.let {
@@ -751,10 +750,13 @@ class InvalidTaskUrlException : RuntimeException(TaskUrl.REQUIREMENT_MESSAGE)
 @ResponseStatus(HttpStatus.BAD_REQUEST)
 class SameBoardMoveException : RuntimeException("Task is already on that board")
 
-/** The task fields whose change the daily digest reports as an edit (#427). Blank text counts as none. */
+/**
+ * The task fields whose change the daily digest reports as an edit (#427). Blank text counts as none,
+ * and checklist ticks don't count: those are reported as sub-task changes ([SubtaskChanges]).
+ */
 private data class EditedFields(val title: String?, val description: String?, val deadline: LocalDate?, val priority: TaskPriority?) {
     companion object {
         fun of(title: String?, description: String?, deadline: LocalDate?, priority: TaskPriority?) =
-            EditedFields(title?.trim(), description?.trim()?.ifEmpty { null }, deadline, priority)
+            EditedFields(title?.trim(), description?.trim()?.ifEmpty { null }?.let(MarkdownChecklist::uncheckAll), deadline, priority)
     }
 }

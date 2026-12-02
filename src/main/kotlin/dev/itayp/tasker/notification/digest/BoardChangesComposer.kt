@@ -11,6 +11,7 @@ import dev.itayp.tasker.planning.BacklogTaskChangeType
 import dev.itayp.tasker.service.BacklogTaskService
 import dev.itayp.tasker.service.BoardService
 import dev.itayp.tasker.service.MemberDisplayNameResolver
+import dev.itayp.tasker.util.MarkdownChecklist
 import org.springframework.stereotype.Component
 import java.time.Instant
 import java.util.UUID
@@ -28,9 +29,15 @@ data class BoardChange(
     val actorName: String?,
     /** [Kind.REASSIGNED] only: who has the task now. */
     val assigneeName: String? = null,
+    /** The SUBTASKS_* kinds only: how many items were ticked / added, net, and the checklist now. */
+    val subtasks: Subtasks? = null,
 ) {
     /** In priority order: a task gets one line, for the first kind that applies. */
-    enum class Kind { REMOVED, COMPLETED, ASSIGNED_YOU, UNASSIGNED_YOU, REASSIGNED, ADDED, REOPENED, EDITED }
+    enum class Kind {
+        REMOVED, COMPLETED, ASSIGNED_YOU, UNASSIGNED_YOU, REASSIGNED, ADDED, REOPENED, SUBTASKS_DONE, SUBTASKS_ADDED, EDITED,
+    }
+
+    data class Subtasks(val count: Int, val done: Int, val total: Int)
 
     /** Anything but an edit is worth a digest on its own; edits only ride along. */
     val isNews: Boolean get() = kind != Kind.EDITED
@@ -43,7 +50,7 @@ data class BoardChange(
  * unassign undone by a reassign says nothing. The recipient's own changes never show.
  *
  * Sources: the planner's change feed (created / status / deleted) and `board_activity`
- * (assignment and edits), read side by side and never copied into each other.
+ * (assignment, edits and checklist changes), read side by side and never copied into each other.
  */
 @Component
 class BoardChangesComposer(
@@ -81,7 +88,11 @@ class BoardChangesComposer(
                 live == null || live.boardId != net.boardId -> null
                 else -> live.title
             } ?: return@mapNotNull null
-            PendingChange(net.boardId, net.kind, title, net.actorUserId, net.assigneeUserId, net.at)
+            val subtasks = net.itemCount?.let { count ->
+                val items = MarkdownChecklist.items(live?.description)
+                BoardChange.Subtasks(count, items.count { it.checked }, items.size)
+            }
+            PendingChange(net.boardId, net.kind, title, net.actorUserId, net.assigneeUserId, net.at, subtasks)
         }
         if (pending.isEmpty()) return emptyList()
 
@@ -93,7 +104,7 @@ class BoardChangesComposer(
                 boardId = board.id,
                 boardName = board.name,
                 changes = changes.sortedBy { it.at }.map {
-                    BoardChange(it.kind, it.title, it.actorUserId?.let(names::get), it.assigneeUserId?.let(names::get))
+                    BoardChange(it.kind, it.title, it.actorUserId?.let(names::get), it.assigneeUserId?.let(names::get), it.subtasks)
                 },
             )
         }
@@ -105,10 +116,13 @@ class BoardChangesComposer(
         activity: List<BoardActivityEntity>,
         includeEdits: Boolean,
     ): Net? {
+        val byType = activity.groupBy { it.activityType }
         val candidates = listOfNotNull(
             statusChange(events),
-            assignmentChange(userId, activity.filter { it.activityType == BoardActivityType.ASSIGNEE_CHANGED }),
-            if (includeEdits) editChange(activity.filter { it.activityType == BoardActivityType.EDITED }) else null,
+            assignmentChange(userId, byType[BoardActivityType.ASSIGNEE_CHANGED].orEmpty()),
+            subtaskChange(userId, byType[BoardActivityType.SUBTASKS_DONE].orEmpty(), BoardChange.Kind.SUBTASKS_DONE),
+            subtaskChange(userId, byType[BoardActivityType.SUBTASKS_ADDED].orEmpty(), BoardChange.Kind.SUBTASKS_ADDED),
+            if (includeEdits) editChange(byType[BoardActivityType.EDITED].orEmpty()) else null,
         ).filter { it.actorUserId != userId }
         return candidates.minByOrNull { it.kind.ordinal }
     }
@@ -159,6 +173,18 @@ class BoardChangesComposer(
         }
     }
 
+    /**
+     * Others' checklist changes of one kind, summed: ticked then unticked (or added then removed)
+     * nets out. Credited to the last other member who moved the count up.
+     */
+    private fun subtaskChange(userId: UUID, changes: List<BoardActivityEntity>, kind: BoardChange.Kind): Net? {
+        val others = changes.filter { it.actorUserId != userId }
+        val net = others.sumOf { it.itemCount ?: 0 }
+        if (net <= 0) return null
+        val last = others.last { (it.itemCount ?: 0) > 0 }
+        return Net(kind, last.boardId!!, last.actorUserId, others.last().occurredAt!!, itemCount = net)
+    }
+
     private fun editChange(edits: List<BoardActivityEntity>): Net? {
         val last = edits.lastOrNull() ?: return null
         return Net(BoardChange.Kind.EDITED, last.boardId!!, last.actorUserId, last.occurredAt!!)
@@ -171,6 +197,7 @@ class BoardChangesComposer(
         val at: Instant,
         val assigneeUserId: UUID? = null,
         val snapshot: ByteArray? = null,
+        val itemCount: Int? = null,
     )
 
     private data class PendingChange(
@@ -180,5 +207,6 @@ class BoardChangesComposer(
         val actorUserId: UUID?,
         val assigneeUserId: UUID?,
         val at: Instant,
+        val subtasks: BoardChange.Subtasks?,
     )
 }

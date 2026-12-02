@@ -9,7 +9,7 @@ import java.time.Duration
 import java.util.UUID
 
 /**
- * Records assignment changes and edits on boards (#427), which the planner's change feed
+ * Records assignment changes, edits and checklist changes on boards (#427), which the planner's change feed
  * (`BacklogTaskChangeService`) leaves out on purpose. Only the daily digest reads this, and it only
  * looks a week back, so rows are pruned after [RETENTION].
  */
@@ -44,6 +44,23 @@ class BoardActivityService(
             activityType = BoardActivityType.EDITED
             occurredAt = clock.instant()
         })
+    }
+
+    /** One row per kind of checklist change whose net count isn't zero. */
+    @Transactional
+    fun recordSubtaskChanges(boardId: UUID, actorUserId: UUID, taskId: UUID, changes: SubtaskChanges) {
+        listOf(BoardActivityType.SUBTASKS_DONE to changes.done, BoardActivityType.SUBTASKS_ADDED to changes.added)
+            .filter { (_, count) -> count != 0 }
+            .forEach { (type, count) ->
+                repository.save(BoardActivityEntity().apply {
+                    this.boardId = boardId
+                    this.taskId = taskId
+                    this.actorUserId = actorUserId
+                    activityType = type
+                    itemCount = count
+                    occurredAt = clock.instant()
+                })
+            }
     }
 
     @Transactional

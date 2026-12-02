@@ -25,5 +25,5 @@ data class UpdateUserSettingsRequest(
     /** Not checked against what's reachable: an unreachable channel only skips the digest (#426). */
     val dailyDigestChannel: DailyDigestChannel = DailyDigestChannel.TELEGRAM,
     val dailyDigestBoardChanges: Boolean = true,
-    val dailyDigestBoardEdits: Boolean = false,
+    val dailyDigestBoardEdits: Boolean = true,
 )

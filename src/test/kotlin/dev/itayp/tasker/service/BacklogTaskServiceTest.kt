@@ -430,6 +430,29 @@ class BacklogTaskServiceTest {
     }
 
     @Test
+    fun `updateTask records ticked sub-tasks, and ticking alone is no edit`() {
+        val taskId = UUID.randomUUID()
+        val catId = UUID.randomUUID()
+        val existingEntity = taskEntity(categoryEntity(), id = taskId, title = "Groceries").apply {
+            description = "- [ ] milk\n- [ ] eggs".toByteArray()
+        }
+        whenever(backlogTaskRepository.findByIdAndBoardId(taskId, boardId)).thenReturn(existingEntity)
+        whenever(categoryRepository.findByIdAndBoardId(catId, boardId)).thenReturn(categoryEntity(id = catId))
+        whenever(tagRepository.findAllByBoardId(boardId)).thenReturn(emptyList())
+        stubSaveTask(existingEntity)
+
+        service.updateTask(userId, boardId, taskId, UpdateBacklogTaskRequest(
+            title = "Groceries",
+            description = "- [x] milk\n- [x] eggs",
+            status = "todo",
+            categoryId = catId.toString(),
+        ))
+
+        verify(boardActivityService).recordSubtaskChanges(boardId, userId, taskId, dev.itayp.tasker.boardactivity.SubtaskChanges(2, 0))
+        verify(boardActivityService, never()).recordEdit(any(), any(), any())
+    }
+
+    @Test
     fun `updateTask cancels upcoming slots when task is completed and it has a scheduled session`() {
         val taskId = UUID.randomUUID()
         val catId = UUID.randomUUID()
