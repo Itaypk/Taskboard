@@ -63,6 +63,7 @@ class BacklogTaskServiceTest {
     @Mock private lateinit var taskCompletionCancellationService: TaskCompletionCancellationService
     @Mock private lateinit var plannedTaskService: dev.itayp.tasker.planning.PlannedTaskService
     @Mock private lateinit var aiAccessService: AiAccessService
+    @Mock private lateinit var boardActivityService: dev.itayp.tasker.boardactivity.BoardActivityService
 
     private val boardCrypto = noopBoardCryptoService()
 
@@ -82,6 +83,7 @@ class BacklogTaskServiceTest {
             plannedTaskService,
             aiAccessService,
             usageLimitService,
+            boardActivityService,
         )
     }
 
@@ -404,6 +406,50 @@ class BacklogTaskServiceTest {
         assertEquals("New Title", existingEntity.title?.toString(Charsets.UTF_8))
         assertEquals(TaskStatus.DONE, existingEntity.status)
         assertNotNull(existingEntity.updatedAt)
+        verify(boardActivityService).recordEdit(boardId, userId, taskId)
+    }
+
+    @Test
+    fun `updateTask records no edit when only the status changes`() {
+        val taskId = UUID.randomUUID()
+        val catId = UUID.randomUUID()
+        val existingEntity = taskEntity(categoryEntity(), id = taskId, title = "Same")
+        whenever(backlogTaskRepository.findByIdAndBoardId(taskId, boardId)).thenReturn(existingEntity)
+        whenever(categoryRepository.findByIdAndBoardId(catId, boardId)).thenReturn(categoryEntity(id = catId))
+        whenever(tagRepository.findAllByBoardId(boardId)).thenReturn(emptyList())
+        stubSaveTask(existingEntity)
+
+        service.updateTask(userId, boardId, taskId, UpdateBacklogTaskRequest(
+            title = "Same",
+            description = "  ",
+            status = "done",
+            categoryId = catId.toString(),
+        ))
+
+        verify(boardActivityService, never()).recordEdit(any(), any(), any())
+    }
+
+    @Test
+    fun `updateTask records ticked sub-tasks, and ticking alone is no edit`() {
+        val taskId = UUID.randomUUID()
+        val catId = UUID.randomUUID()
+        val existingEntity = taskEntity(categoryEntity(), id = taskId, title = "Groceries").apply {
+            description = "- [ ] milk\n- [ ] eggs".toByteArray()
+        }
+        whenever(backlogTaskRepository.findByIdAndBoardId(taskId, boardId)).thenReturn(existingEntity)
+        whenever(categoryRepository.findByIdAndBoardId(catId, boardId)).thenReturn(categoryEntity(id = catId))
+        whenever(tagRepository.findAllByBoardId(boardId)).thenReturn(emptyList())
+        stubSaveTask(existingEntity)
+
+        service.updateTask(userId, boardId, taskId, UpdateBacklogTaskRequest(
+            title = "Groceries",
+            description = "- [x] milk\n- [x] eggs",
+            status = "todo",
+            categoryId = catId.toString(),
+        ))
+
+        verify(boardActivityService).recordSubtaskChanges(boardId, userId, taskId, dev.itayp.tasker.boardactivity.SubtaskChanges(2, 0))
+        verify(boardActivityService, never()).recordEdit(any(), any(), any())
     }
 
     @Test
@@ -1100,6 +1146,7 @@ class BacklogTaskServiceTest {
 
         assertEquals(assignee, result.assigneeUserId)
         assertEquals(assignee, entity.assigneeUserId)
+        verify(boardActivityService).recordAssigneeChange(boardId, userId, taskId, null, assignee)
         verify(taskChangeService).bumpWatermark(boardId)
         verify(taskChangeService, never()).recordStatusChange(any(), any(), any(), any(), any(), any())
         verify(taskChangeService, never()).recordCreated(any(), any(), any(), any(), any())

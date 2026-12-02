@@ -18,6 +18,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   dailyDigestDueTasks: true,
   dailyDigestCron: '0 0 8 * * *',
   dailyDigestChannel: 'TELEGRAM',
+  dailyDigestBoardChanges: true,
+  dailyDigestBoardEdits: true,
   email: '',
   emailVerified: false,
   categories: [],

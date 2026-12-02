@@ -24,4 +24,6 @@ data class UpdateUserSettingsRequest(
     @field:Size(max = 64) val dailyDigestCron: String = UserSettings.DEFAULT_DAILY_DIGEST_CRON,
     /** Not checked against what's reachable: an unreachable channel only skips the digest (#426). */
     val dailyDigestChannel: DailyDigestChannel = DailyDigestChannel.TELEGRAM,
+    val dailyDigestBoardChanges: Boolean = true,
+    val dailyDigestBoardEdits: Boolean = true,
 )

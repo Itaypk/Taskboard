@@ -71,6 +71,10 @@ class DailyDigestEmail(
             Item(text, boardUrl(it.boardId))
         }
         val dueMore = if (content.dueOverflow > 0) msg("digest.due.more", locale, content.dueOverflow) else null
+        val boards = content.boards.map { board ->
+            BoardSection(board.boardName, boardUrl(board.boardId), board.changes.map { it.text(messageSource, locale) })
+        }
+        val boardsMore = if (content.boardOverflow > 0) msg("digest.boards.more", locale, content.boardOverflow) else null
         val token = URLEncoder.encode(unsubscribeToken, Charsets.UTF_8)
         val oneClickUrl = "${appProperties.baseUrl}/api/digest/unsubscribe?token=$token"
         val confirmUrl = "${appProperties.baseUrl}/digest/unsubscribe?token=$token"
@@ -85,6 +89,9 @@ class DailyDigestEmail(
                 "due_header" to msg("digest.due.header", locale),
                 "due" to dueItems,
                 "due_more" to dueMore,
+                "boards_header" to msg("digest.boards.header", locale),
+                "boards" to boards,
+                "boards_more" to boardsMore,
                 "app_url" to appProperties.baseUrl,
                 "settings_url" to settingsUrl,
                 "unsubscribe_url" to confirmUrl,
@@ -95,6 +102,14 @@ class DailyDigestEmail(
             append(header)
             if (todayItems.isNotEmpty()) section(msg("digest.today.header", locale), todayItems, null)
             if (dueItems.isNotEmpty()) section(msg("digest.due.header", locale), dueItems, dueMore)
+            if (boards.isNotEmpty()) {
+                append("\n\n").append(msg("digest.boards.header", locale))
+                boards.forEach { board ->
+                    append("\n\n").append(board.name).append(" (").append(board.url).append(")")
+                    board.lines.forEach { append("\n- ").append(it) }
+                }
+                boardsMore?.let { append("\n").append(it) }
+            }
             append("\n\n").append(appProperties.baseUrl)
             append("\n\n").append(msg("email.digest.reason", locale))
             append("\n").append(msg("email.digest.settings", locale)).append(": ").append(settingsUrl)
@@ -126,6 +141,9 @@ class DailyDigestEmail(
 
     /** A digest line for the template: plain text (the template escapes it) and its board link. */
     data class Item(val text: String, val url: String)
+
+    /** A shared board's lines (#427), under its name linking to the board. */
+    data class BoardSection(val name: String, val url: String, val lines: List<String>)
 
     private companion object {
         /** e.g. "Sat, Oct 3", like the Telegram header. */

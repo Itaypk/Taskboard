@@ -163,6 +163,10 @@ class AccountService(
             "UPDATE backlog_task_change_event SET actor_user_id = NULL WHERE board_id = ? AND actor_user_id = ?",
             boardId, userId,
         )
+        // Same for the digest's activity log (#427), including the user's id as an assignee.
+        for (column in listOf("actor_user_id", "previous_assignee_user_id", "new_assignee_user_id")) {
+            jdbcTemplate.update("UPDATE board_activity SET $column = NULL WHERE board_id = ? AND $column = ?", boardId, userId)
+        }
     }
 
     /** Deletes every board-owned row for a board (used when the departing user was its sole member). */
@@ -176,6 +180,7 @@ class AccountService(
         jdbcTemplate.update("DELETE FROM backlog_task_tag WHERE board_id = ?", boardId)
         jdbcTemplate.update("DELETE FROM backlog_task_category WHERE board_id = ?", boardId)
         jdbcTemplate.update("DELETE FROM backlog_task_change_event WHERE board_id = ?", boardId)
+        jdbcTemplate.update("DELETE FROM board_activity WHERE board_id = ?", boardId)
         jdbcTemplate.update("DELETE FROM backlog_task_watermark WHERE board_id = ?", boardId)
         jdbcTemplate.update("DELETE FROM board_invitation WHERE board_id = ?", boardId)
     }
@@ -300,6 +305,8 @@ class AccountService(
                     dailyDigestDueTasks = it.dailyDigestDueTasks,
                     dailyDigestCron = it.dailyDigestCron,
                     dailyDigestChannel = it.dailyDigestChannelMode.name,
+                    dailyDigestBoardChanges = it.dailyDigestBoardChanges,
+                    dailyDigestBoardEdits = it.dailyDigestBoardEdits,
                     holidayRegions = it.holidayRegions?.split(',')?.filter(String::isNotBlank).orEmpty(),
                 )
             },

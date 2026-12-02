@@ -103,6 +103,8 @@ class UserSettingsService(
         entity.dailyDigestDueTasks = request.dailyDigestDueTasks
         entity.dailyDigestCron = request.dailyDigestCron
         entity.dailyDigestChannelMode = request.dailyDigestChannel
+        entity.dailyDigestBoardChanges = request.dailyDigestBoardChanges
+        entity.dailyDigestBoardEdits = request.dailyDigestBoardEdits
         val saved = settingsRepository.save(entity)
         if (scheduleChanged) {
             eventPublisher.publishEvent(UserPlanningScheduleChangedEvent(userId))
@@ -288,6 +290,8 @@ class UserSettingsService(
             dailyDigestDueTasks = entity.dailyDigestDueTasks,
             dailyDigestCron = entity.dailyDigestCron,
             dailyDigestChannel = entity.dailyDigestChannelMode,
+            dailyDigestBoardChanges = entity.dailyDigestBoardChanges,
+            dailyDigestBoardEdits = entity.dailyDigestBoardEdits,
         )
 
     companion object {

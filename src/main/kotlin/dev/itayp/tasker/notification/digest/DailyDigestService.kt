@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.context.MessageSource
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -57,7 +58,12 @@ class DailyDigestService(
         // Backstop for the scheduler's watermark; the unique (user_id, digest_date) key is the last line.
         if (repository.existsByUserIdAndDigestDate(userId, today)) return skipped(userId, Outcome.ALREADY_SENT, target)
 
-        val content = composer.compose(userId, today, zone, includeDue = settings.dailyDigestDueTasks)
+        val content = composer.compose(
+            userId, today, zone,
+            includeDue = settings.dailyDigestDueTasks,
+            boardChangesSince = if (settings.dailyDigestBoardChanges) boardChangesSince(userId, now) else null,
+            includeBoardEdits = settings.dailyDigestBoardEdits,
+        )
         if (content.isEmpty) return skipped(userId, Outcome.EMPTY, target)
 
         val unsubscribeToken = if (target is Target.Email) CapabilityTokens.generate() else null
@@ -89,6 +95,16 @@ class DailyDigestService(
             digest.id, userId, target.metricTag, content.today.size, content.due.size, content.dueOverflow,
         )
         return Outcome.SENT
+    }
+
+    /**
+     * Shared-board changes cover everything since the last digest that went out, so days without one
+     * (off days, or nothing to say) roll into the next. Capped at a week; a first digest looks a day back.
+     */
+    private fun boardChangesSince(userId: UUID, now: Instant): Instant {
+        val lastSent = repository.findFirstByUserIdOrderBySentAtDesc(userId)?.sentAt
+            ?: return now.minus(Duration.ofDays(1))
+        return maxOf(lastSent, now.minus(BOARD_CHANGES_MAX_WINDOW))
     }
 
     /** Where this digest goes: strictly the chosen channel, or nowhere if that can't be reached. */
@@ -135,6 +151,18 @@ class DailyDigestService(
             }
             sections += section
         }
+
+        if (content.boards.isNotEmpty()) {
+            var section = formatter.bold(msg("digest.boards.header", locale))
+            for (board in content.boards) {
+                section += "\n" + formatter.italic(board.boardName) + "\n" +
+                    formatter.bulletList(board.changes.map { it.text(messageSource, locale) })
+            }
+            if (content.boardOverflow > 0) {
+                section += "\n" + formatter.escape(msg("digest.boards.more", locale, content.boardOverflow))
+            }
+            sections += section
+        }
         return sections.joinToString("\n\n")
     }
 
@@ -171,6 +199,10 @@ class DailyDigestService(
             "outcome", outcome,
             "content", if (outcome == "skipped") "none" else "static",
         ).increment()
+    }
+
+    private companion object {
+        val BOARD_CHANGES_MAX_WINDOW: Duration = Duration.ofDays(7)
     }
 
     /** e.g. "Sat, Oct 3" — localized field order, no year. */

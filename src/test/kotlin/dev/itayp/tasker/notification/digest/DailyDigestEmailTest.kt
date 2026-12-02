@@ -70,6 +70,17 @@ class DailyDigestEmailTest {
     }
 
     @Test
+    fun `renders shared-board changes under a link to each board`() {
+        val boards = listOf(BoardChanges(boardB, "Home <3", listOf(BoardChange(BoardChange.Kind.ASSIGNED_YOU, "Call plumber", "Dana"))))
+        val message = email.compose("user@example.com", content.copy(boards = boards, boardOverflow = 2), today, Locale.ENGLISH, "t")
+
+        val html = HtmlUtils.htmlUnescape(message.htmlBody)
+        assertThat(html).contains("On your shared boards", ">Home <3</a>", "Dana assigned “Call plumber” to you", "…and 2 more")
+        assertThat(message.htmlBody).contains("Home &lt;3")
+        assertThat(message.textBody).contains("Home <3 (https://tasks.acme.test/?board=$boardB)", "- Dana assigned “Call plumber” to you")
+    }
+
+    @Test
     fun `renders right to left in Hebrew`() {
         val message = email.compose("user@example.com", content.copy(today = emptyList()), today, Locale.forLanguageTag("he"), "t")
 

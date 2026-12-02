@@ -29,7 +29,8 @@ class DailyDigestComposerTest {
     private val plannedTaskService: PlannedTaskService = mock()
     private val backlogTaskService: BacklogTaskService = mock()
     private val muteService: DeadlineReminderMuteService = mock()
-    private val composer = DailyDigestComposer(planningSessionService, plannedTaskService, backlogTaskService, muteService)
+    private val boardChangesComposer: BoardChangesComposer = mock()
+    private val composer = DailyDigestComposer(planningSessionService, plannedTaskService, backlogTaskService, muteService, boardChangesComposer)
 
     private val userId = UUID.randomUUID()
     private val sessionId = UUID.randomUUID()
@@ -154,5 +155,33 @@ class DailyDigestComposerTest {
         backlogTaskId = taskId
         this.deadline = deadline
         mutedUntil = until
+    }
+
+    @Test
+    fun `board changes are capped across boards, news before edits, and edits alone are no reason to send`() {
+        withPlan()
+        val since = java.time.Instant.parse("2026-10-04T05:00:00Z")
+        fun change(kind: BoardChange.Kind, n: Int) = BoardChange(kind, "Task $n", "Dana")
+        val busy = BoardChanges(UUID.randomUUID(), "Busy", (1..12).map { change(BoardChange.Kind.EDITED, it) })
+        val quiet = BoardChanges(UUID.randomUUID(), "Quiet", listOf(change(BoardChange.Kind.COMPLETED, 99)))
+        whenever(boardChangesComposer.compose(userId, since, true)).thenReturn(listOf(busy, quiet))
+
+        val content = composer.compose(userId, today, zone, includeDue = false, boardChangesSince = since, includeBoardEdits = true)
+
+        assertEquals(listOf("Busy", "Quiet"), content.boards.map { it.boardName })
+        assertEquals(9, content.boards[0].changes.size)
+        assertEquals(listOf("Task 99"), content.boards[1].changes.map { it.title })
+        assertEquals(3, content.boardOverflow)
+        assert(!content.isEmpty)
+        assert(content.copy(boards = listOf(busy)).isEmpty) { "edits alone shouldn't send a digest" }
+    }
+
+    @Test
+    fun `no window means no shared-boards section`() {
+        withPlan()
+
+        composer.compose(userId, today, zone, includeDue = false)
+
+        verify(boardChangesComposer, never()).compose(any(), any(), any())
     }
 }
