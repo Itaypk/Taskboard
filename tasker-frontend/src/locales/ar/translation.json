@@ -787,19 +787,16 @@
       "autoArchivePlaceholder": "7",
       "dailyDigest": "الملخص اليومي",
       "dailyDigestHelp": "رسالة يومية عبر Telegram أو البريد الإلكتروني بما هو مخطط لليوم، إضافةً إلى المهام المستحقة غير المدرجة في الخطة. لا تُرسَل رسالة في الأيام التي لا جديد فيها.",
-      "dailyDigestToggle": "إرسال ملخص يومي",
       "dailyDigestDays": "أيام الملخص",
       "dailyDigestTime": "وقت الملخص",
-      "dailyDigestDueTasks": "تضمين المهام المستحقة غير المدرجة في الخطة",
-      "dailyDigestBoardChanges": "تضمين تغييرات الآخرين على اللوحات المشتركة",
+      "dailyDigestDueTasks": "المهام المستحقة غير المدرجة في الخطة",
+      "dailyDigestBoardChanges": "تغييرات الآخرين على اللوحات المشتركة",
       "dailyDigestBoardChangesHelp": "ما أضافه الأعضاء الآخرون أو أنجزوه أو أزالوه أو أسندوه إليك منذ آخر ملخص، بما في ذلك المهام الفرعية المنجزة أو الجديدة. التعديلات وحدها لا تؤدي إلى إرسال ملخص.",
-      "dailyDigestBoardEdits": "تضمين التعديلات أيضًا",
-      "dailyDigestUnreachable": "لا يستطيع البوت إرسال الرسائل عبر Telegram بعد، لذا لن يُرسَل الملخص. يُرجى ربط Telegram ثم فتح المحادثة مع البوت.",
-      "dailyDigestChannel": "الإرسال عبر",
-      "dailyDigestChannelTelegram": "Telegram",
-      "dailyDigestChannelEmail": "البريد الإلكتروني",
-      "dailyDigestEmailUnverified": "يتطلب الملخص عبر البريد الإلكتروني عنوانًا موثَّقًا. يمكن إضافة عنوان وتوثيقه من قسم تسجيل الدخول والأجهزة.",
-      "clearDeadlineMutes": "إعادة تفعيل التذكير بالمهام المستحقة",
+      "dailyDigestBoardEdits": "والتعديلات أيضًا",
+      "dailyDigestUnreachable": "لا يستطيع البوت إرسال الرسائل عبر Telegram بعد، لذا لن يُرسَل الملخص.",
+      "dailyDigestEmailUnverified": "يتطلب الملخص عبر البريد الإلكتروني عنوانًا موثَّقًا.",
+      "dailyDigestNoChannel": "لتلقي الملخص، يُرجى ربط Telegram أو توثيق عنوان بريد إلكتروني.",
+      "clearDeadlineMutes": "إعادة تفعيلها",
       "clearDeadlineMutesHelp": "يلغي كل خيارات «تذكير الأسبوع القادم» و«إيقاف التذكير» التي اختيرت من الملخصات.",
       "deadlineMutesCleared": "أُعيد تفعيل التذكير بالمهام المستحقة لجميع المهام.",
       "timeZone": "المنطقة الزمنية",
@@ -817,7 +814,18 @@
       "deleting": "جارٍ الحذف…",
       "confirmDelete": "نعم، حذف كل شيء",
       "cancel": "إلغاء",
-      "deleteAccount": "حذف الحساب"
+      "deleteAccount": "حذف الحساب",
+      "dailyDigestSend": "الإرسال",
+      "dailyDigestDelivery": {
+        "OFF": "إيقاف",
+        "TELEGRAM": "Telegram",
+        "EMAIL": "البريد الإلكتروني"
+      },
+      "dailyDigestWhen": "متى",
+      "dailyDigestAt": "في الساعة",
+      "dailyDigestContents": "المحتوى",
+      "dailyDigestPlanned": "المهام المخطَّطة لليوم",
+      "dailyDigestAlways": "(دائمًا)"
     },
     "assistant": {
       "aiAccess": "وصول الذكاء الاصطناعي",
@@ -878,8 +886,10 @@
     "reminders": {
       "beforeTask": "قبل بدء مهمة مخطَّطة",
       "sendReminder": "إرسال تذكير",
-      "sentOverTelegram": "يُرسَل عبر Telegram إن كان مربوطًا.",
-      "mutedPrompt": "هل تم كتم تذكيرات مهام من الملخص؟"
+      "mutedPrompt": "هل تم كتم بعضها؟",
+      "sentOnTelegram": "يُرسَل عبر Telegram.",
+      "telegramUnreachable": "لا يستطيع البوت إرسال الرسائل عبر Telegram بعد، لذا لن تصل التذكيرات.",
+      "openSignIn": "الإعداد من قسم تسجيل الدخول والأجهزة"
     },
     "data": {
       "exportImport": "التصدير والاستيراد",

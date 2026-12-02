@@ -699,19 +699,16 @@
       "autoArchivePlaceholder": "7",
       "dailyDigest": "Daily digest",
       "dailyDigestHelp": "A daily message on Telegram or by email with what’s planned for today, plus tasks that are due but not in your plan. Nothing is sent on days with nothing to report.",
-      "dailyDigestToggle": "Send a daily digest",
       "dailyDigestDays": "Digest days",
       "dailyDigestTime": "Digest time",
-      "dailyDigestDueTasks": "Include due tasks that aren’t in the plan",
-      "dailyDigestBoardChanges": "Include changes others made on shared boards",
+      "dailyDigestDueTasks": "Due tasks that aren’t in the plan",
+      "dailyDigestBoardChanges": "Changes others made on shared boards",
       "dailyDigestBoardChangesHelp": "What other members added, completed, removed or handed to you since your last digest, including checked-off and new sub-tasks. Edits on their own never trigger a digest.",
-      "dailyDigestBoardEdits": "Include edits too",
-      "dailyDigestUnreachable": "Telegram can’t reach you yet, so the digest won’t be sent. Connect Telegram and open the chat with the bot.",
-      "dailyDigestChannel": "Send by",
-      "dailyDigestChannelTelegram": "Telegram",
-      "dailyDigestChannelEmail": "Email",
-      "dailyDigestEmailUnverified": "The digest by email needs a verified address. Add and verify one under Sign-in & devices.",
-      "clearDeadlineMutes": "Turn due-task reminders back on",
+      "dailyDigestBoardEdits": "Edits too",
+      "dailyDigestUnreachable": "Telegram can’t reach you yet, so the digest won’t be sent.",
+      "dailyDigestEmailUnverified": "The digest by email needs a verified address.",
+      "dailyDigestNoChannel": "Connect Telegram or verify an email address to get a digest.",
+      "clearDeadlineMutes": "Turn them back on",
       "clearDeadlineMutesHelp": "Undoes every “remind me next week” and “don’t remind me again” you chose from a digest.",
       "deadlineMutesCleared": "Due-task reminders are back on for all tasks.",
       "timeZone": "Time zone",
@@ -729,7 +726,18 @@
       "deleting": "Deleting…",
       "confirmDelete": "Yes, delete everything",
       "cancel": "Cancel",
-      "deleteAccount": "Delete account"
+      "deleteAccount": "Delete account",
+      "dailyDigestSend": "Send it",
+      "dailyDigestDelivery": {
+        "OFF": "Off",
+        "TELEGRAM": "Telegram",
+        "EMAIL": "Email"
+      },
+      "dailyDigestWhen": "When",
+      "dailyDigestAt": "at",
+      "dailyDigestContents": "What’s in it",
+      "dailyDigestPlanned": "Today’s planned tasks",
+      "dailyDigestAlways": "(always)"
     },
     "assistant": {
       "aiAccess": "AI access",
@@ -790,8 +798,10 @@
     "reminders": {
       "beforeTask": "Before a planned task starts",
       "sendReminder": "Send me a reminder",
-      "sentOverTelegram": "Sent over Telegram, if connected.",
-      "mutedPrompt": "Muted some due tasks from a digest?"
+      "mutedPrompt": "Muted some of these?",
+      "sentOnTelegram": "Sent on Telegram.",
+      "telegramUnreachable": "Telegram can’t reach you yet, so reminders won’t arrive.",
+      "openSignIn": "Set it up in Sign-in & devices"
     },
     "data": {
       "exportImport": "Export and import",

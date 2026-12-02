@@ -14,22 +14,39 @@ interface Props {
   /** The instance has AI; without it, reminders can't be written by the assistant. */
   instanceAi: boolean;
   telegramChatReady: boolean;
+  /** Opens Sign-in & devices, where Telegram is linked and email verified. */
+  onOpenSignIn: () => void;
 }
 
+/** One picker for the digest: off, or the channel it goes to. */
+type DigestDelivery = 'OFF' | DailyDigestChannel;
+const DIGEST_DELIVERIES: DigestDelivery[] = ['OFF', 'TELEGRAM', 'EMAIL'];
+
 /** What reaches the user unprompted: the reminder before a planned task, and the daily digest. */
-export function RemindersSection({ autosave, instanceAi, telegramChatReady }: Props) {
+export function RemindersSection({ autosave, instanceAi, telegramChatReady, onOpenSignIn }: Props) {
   const { t, i18n } = useTranslation();
   const { form, update } = autosave;
   const digest = parseDigestCron(form.dailyDigestCron);
+  const delivery: DigestDelivery = form.dailyDigestEnabled ? form.dailyDigestChannel : 'OFF';
   const [clearingMutes, setClearingMutes] = useState(false);
   const [mutesCleared, setMutesCleared] = useState(false);
 
   const toggleDigestDay = (day: DigestDay) => {
     const days = digest.days.includes(day) ? digest.days.filter(d => d !== day) : [...digest.days, day];
-    // The last selected day can't be cleared (its chip is disabled); turning the digest off is the toggle's job.
+    // The last selected day can't be cleared (its chip is disabled); turning the digest off is "Off"'s job.
     if (days.length === 0) return;
     update({ dailyDigestCron: composeDigestCron({ ...digest, days }) });
   };
+
+  const selectDelivery = (next: DigestDelivery) => {
+    // "Off" keeps the channel, so turning the digest back on returns to it.
+    update(next === 'OFF' ? { dailyDigestEnabled: false } : { dailyDigestEnabled: true, dailyDigestChannel: next });
+  };
+
+  // A channel that can't reach the user can't be picked, but stays selectable-looking while it's the current choice.
+  const deliveryDisabled = (option: DigestDelivery) =>
+    option !== delivery
+    && ((option === 'TELEGRAM' && !telegramChatReady) || (option === 'EMAIL' && !form.emailVerified));
 
   const handleClearMutes = async () => {
     setClearingMutes(true);
@@ -43,6 +60,12 @@ export function RemindersSection({ autosave, instanceAi, telegramChatReady }: Pr
     }
   };
 
+  const signInLink = (
+    <button type="button" className="link-btn" onClick={onOpenSignIn}>
+      {t('settingsModal.reminders.openSignIn')}
+    </button>
+  );
+
   return (
     <>
       <div className="field">
@@ -52,49 +75,80 @@ export function RemindersSection({ autosave, instanceAi, telegramChatReady }: Pr
           onChange={next => update({ appReminders: next })}
           label={t('settingsModal.reminders.sendReminder')}
         />
-        <p className={`settings-hint ${styles.indented}`}>{t('settingsModal.reminders.sentOverTelegram')}</p>
-        {instanceAi && (
-          <div className={styles.toggleWithHelp}>
-            <Toggle
-              checked={form.aiEnhancedReminders}
-              onChange={next => update({ aiEnhancedReminders: next })}
-              label={t('settingsModal.assistant.remindersToggle')}
-              disabled={!form.aiEnabled || !form.appReminders}
-            />
-            <HelpTip text={t('settingsModal.assistant.remindersHelp')} />
+        {form.appReminders && (
+          <div className={styles.indented}>
+            {telegramChatReady ? (
+              <p className={styles.channelState}>
+                <span className={styles.stateDot} aria-hidden="true" />
+                {t('settingsModal.reminders.sentOnTelegram')}
+              </p>
+            ) : (
+              <p className={styles.channelState}>
+                <span className={`${styles.stateDot} ${styles.stateDotWarn}`} aria-hidden="true" />
+                <span>{t('settingsModal.reminders.telegramUnreachable')} {signInLink}</span>
+              </p>
+            )}
+            {instanceAi && (
+              <div className={styles.toggleWithHelp}>
+                <label className={styles.check}>
+                  <input
+                    type="checkbox"
+                    checked={form.aiEnhancedReminders}
+                    disabled={!form.aiEnabled}
+                    onChange={e => update({ aiEnhancedReminders: e.target.checked })}
+                  />
+                  {t('settingsModal.assistant.remindersToggle')}
+                </label>
+                <HelpTip text={t('settingsModal.assistant.remindersHelp')} />
+              </div>
+            )}
           </div>
         )}
       </div>
 
       <div className="field">
-        <label className="field__label">
+        <label className="field__label" id="settings-digest-title">
           {t('settingsModal.general.dailyDigest')}
           <HelpTip text={t('settingsModal.general.dailyDigestHelp')} />
         </label>
-        <Toggle
-          checked={form.dailyDigestEnabled}
-          onChange={next => update({ dailyDigestEnabled: next })}
-          label={t('settingsModal.general.dailyDigestToggle')}
-        />
+        <div className={styles.inlineRow}>
+          <span className={styles.rowLabel} id="settings-digest-send">{t('settingsModal.general.dailyDigestSend')}</span>
+          <div className={styles.segmented} role="radiogroup" aria-labelledby="settings-digest-title settings-digest-send">
+            {DIGEST_DELIVERIES.map(option => {
+              const selected = delivery === option;
+              const disabled = deliveryDisabled(option);
+              return (
+                <label
+                  key={option}
+                  className={`${styles.segment} ${selected ? styles.segmentOn : ''} ${disabled ? styles.segmentDisabled : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name="settings-digest-delivery"
+                    value={option}
+                    checked={selected}
+                    disabled={disabled}
+                    onChange={() => selectDelivery(option)}
+                  />
+                  {t(`settingsModal.general.dailyDigestDelivery.${option}`)}
+                </label>
+              );
+            })}
+          </div>
+        </div>
+        {delivery === 'TELEGRAM' && !telegramChatReady && (
+          <p className="settings-hint">{t('settingsModal.general.dailyDigestUnreachable')} {signInLink}</p>
+        )}
+        {delivery === 'OFF' && deliveryDisabled('TELEGRAM') && deliveryDisabled('EMAIL') && (
+          <p className="settings-hint">{t('settingsModal.general.dailyDigestNoChannel')} {signInLink}</p>
+        )}
+        {delivery === 'EMAIL' && !form.emailVerified && (
+          <p className="settings-hint">{t('settingsModal.general.dailyDigestEmailUnverified')} {signInLink}</p>
+        )}
+
         {form.dailyDigestEnabled && (
-          <div className={styles.indented}>
-            <div className={styles.inlineRow}>
-              <label htmlFor="settings-digest-channel">{t('settingsModal.general.dailyDigestChannel')}</label>
-              <select
-                id="settings-digest-channel"
-                className="field__input"
-                value={form.dailyDigestChannel}
-                onChange={e => update({ dailyDigestChannel: e.target.value as DailyDigestChannel })}
-              >
-                {/* A channel that can't reach the user can't be picked, but stays shown while it's the current choice. */}
-                <option value="TELEGRAM" disabled={!telegramChatReady && form.dailyDigestChannel !== 'TELEGRAM'}>
-                  {t('settingsModal.general.dailyDigestChannelTelegram')}
-                </option>
-                <option value="EMAIL" disabled={!form.emailVerified && form.dailyDigestChannel !== 'EMAIL'}>
-                  {t('settingsModal.general.dailyDigestChannelEmail')}
-                </option>
-              </select>
-            </div>
+          <>
+            <p className={styles.subheading}>{t('settingsModal.general.dailyDigestWhen')}</p>
             <div className={styles.inlineRow}>
               <div className={styles.dayChips} role="group" aria-label={t('settingsModal.general.dailyDigestDays')}>
                 {digestDaysInWeekOrder(form.weekStartDay).map(day => {
@@ -113,6 +167,7 @@ export function RemindersSection({ autosave, instanceAi, telegramChatReady }: Pr
                   );
                 })}
               </div>
+              <span className={styles.rowLabel}>{t('settingsModal.general.dailyDigestAt')}</span>
               <input
                 aria-label={t('settingsModal.general.dailyDigestTime')}
                 type="time"
@@ -121,50 +176,65 @@ export function RemindersSection({ autosave, instanceAi, telegramChatReady }: Pr
                 onChange={e => e.target.value && update({ dailyDigestCron: composeDigestCron({ ...digest, time: e.target.value }) })}
               />
             </div>
-            <Toggle
-              checked={form.dailyDigestDueTasks}
-              onChange={next => update({ dailyDigestDueTasks: next })}
-              label={t('settingsModal.general.dailyDigestDueTasks')}
-            />
-            <div className={styles.toggleWithHelp}>
-              <Toggle
-                checked={form.dailyDigestBoardChanges}
-                onChange={next => update({ dailyDigestBoardChanges: next })}
-                label={t('settingsModal.general.dailyDigestBoardChanges')}
-              />
-              <HelpTip text={t('settingsModal.general.dailyDigestBoardChangesHelp')} />
-            </div>
-            {form.dailyDigestBoardChanges && (
-              <div className={styles.indented}>
-                <Toggle
-                  checked={form.dailyDigestBoardEdits}
-                  onChange={next => update({ dailyDigestBoardEdits: next })}
-                  label={t('settingsModal.general.dailyDigestBoardEdits')}
+
+            <p className={styles.subheading}>{t('settingsModal.general.dailyDigestContents')}</p>
+            <div className={styles.checks}>
+              {/* Not a setting: shown so the list says what a digest is, not only what it can add. */}
+              <label className={`${styles.check} ${styles.checkLocked}`}>
+                <input type="checkbox" checked disabled readOnly />
+                {t('settingsModal.general.dailyDigestPlanned')}
+                <span className={styles.checkNote}>{t('settingsModal.general.dailyDigestAlways')}</span>
+              </label>
+              <label className={styles.check}>
+                <input
+                  type="checkbox"
+                  checked={form.dailyDigestDueTasks}
+                  onChange={e => update({ dailyDigestDueTasks: e.target.checked })}
                 />
+                {t('settingsModal.general.dailyDigestDueTasks')}
+              </label>
+              {form.dailyDigestDueTasks && (
+                <div className={styles.checkChild}>
+                  <p className="settings-hint">
+                    {t('settingsModal.reminders.mutedPrompt')}{' '}
+                    <button
+                      type="button"
+                      className="link-btn"
+                      onClick={handleClearMutes}
+                      disabled={clearingMutes || mutesCleared}
+                    >
+                      {t('settingsModal.general.clearDeadlineMutes')}
+                    </button>
+                    <HelpTip text={t('settingsModal.general.clearDeadlineMutesHelp')} />
+                  </p>
+                  {mutesCleared && (
+                    <p className="settings-hint" role="status">{t('settingsModal.general.deadlineMutesCleared')}</p>
+                  )}
+                </div>
+              )}
+              <div className={styles.toggleWithHelp}>
+                <label className={styles.check}>
+                  <input
+                    type="checkbox"
+                    checked={form.dailyDigestBoardChanges}
+                    onChange={e => update({ dailyDigestBoardChanges: e.target.checked })}
+                  />
+                  {t('settingsModal.general.dailyDigestBoardChanges')}
+                </label>
+                <HelpTip text={t('settingsModal.general.dailyDigestBoardChangesHelp')} />
               </div>
-            )}
-            {form.dailyDigestChannel === 'TELEGRAM' && !telegramChatReady && (
-              <p className="settings-hint">{t('settingsModal.general.dailyDigestUnreachable')}</p>
-            )}
-            {form.dailyDigestChannel === 'EMAIL' && !form.emailVerified && (
-              <p className="settings-hint">{t('settingsModal.general.dailyDigestEmailUnverified')}</p>
-            )}
-          </div>
-        )}
-        <p className="settings-hint">
-          {t('settingsModal.reminders.mutedPrompt')}{' '}
-          <button
-            type="button"
-            className="link-btn"
-            onClick={handleClearMutes}
-            disabled={clearingMutes || mutesCleared}
-          >
-            {t('settingsModal.general.clearDeadlineMutes')}
-          </button>
-          <HelpTip text={t('settingsModal.general.clearDeadlineMutesHelp')} />
-        </p>
-        {mutesCleared && (
-          <p className="settings-hint" role="status">{t('settingsModal.general.deadlineMutesCleared')}</p>
+              {form.dailyDigestBoardChanges && (
+                <label className={`${styles.check} ${styles.checkChild}`}>
+                  <input
+                    type="checkbox"
+                    checked={form.dailyDigestBoardEdits}
+                    onChange={e => update({ dailyDigestBoardEdits: e.target.checked })}
+                  />
+                  {t('settingsModal.general.dailyDigestBoardEdits')}
+                </label>
+              )}
+            </div>
+          </>
         )}
       </div>
     </>

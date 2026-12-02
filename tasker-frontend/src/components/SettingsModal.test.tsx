@@ -94,7 +94,7 @@ describe('SettingsModal', () => {
   it('saves a toggle as soon as it flips, with the full settings payload', async () => {
     const { onSave } = renderModal('reminders');
 
-    fireEvent.click(screen.getByLabelText('Send a daily digest'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Off' }));
 
     await waitFor(() => expect(updateUserSettings).toHaveBeenCalledTimes(1));
     expect(updateUserSettings.mock.calls[0][0]).toMatchObject({ dailyDigestEnabled: false, displayName: 'Dana' });
@@ -105,9 +105,32 @@ describe('SettingsModal', () => {
   it('offers email for the digest only with a verified address', () => {
     renderModal('reminders');
 
-    const channel = screen.getByLabelText('Send by');
-    expect(within(channel).getByRole('option', { name: 'Email' })).toBeDisabled();
-    expect(within(channel).getByRole('option', { name: 'Telegram' })).toBeEnabled();
+    expect(screen.getByRole('radio', { name: 'Email' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Telegram' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Off' })).toBeEnabled();
+  });
+
+  it('keeps the channel when the digest is turned off, and turns it on with a channel pick', async () => {
+    render(
+      <SettingsModal
+        settings={{ ...settings, dailyDigestEnabled: false, dailyDigestChannel: 'EMAIL', email: 'dana@example.com', emailVerified: true }}
+        open
+        section="reminders"
+        onNavigate={vi.fn()}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+        onAccountDeleted={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('radio', { name: 'Off' })).toBeChecked();
+    expect(screen.queryByRole('group', { name: 'Digest days' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Email' }));
+
+    await waitFor(() => expect(updateUserSettings).toHaveBeenCalledTimes(1));
+    expect(updateUserSettings.mock.calls[0][0]).toMatchObject({ dailyDigestEnabled: true, dailyDigestChannel: 'EMAIL' });
+    expect(screen.getByRole('group', { name: 'Digest days' })).toBeInTheDocument();
   });
 
   it('saves the digest channel when email is picked', async () => {
@@ -123,7 +146,7 @@ describe('SettingsModal', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText('Send by'), { target: { value: 'EMAIL' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Email' }));
 
     await waitFor(() => expect(updateUserSettings).toHaveBeenCalledTimes(1));
     expect(updateUserSettings.mock.calls[0][0]).toMatchObject({ dailyDigestChannel: 'EMAIL' });

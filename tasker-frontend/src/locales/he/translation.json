@@ -721,19 +721,16 @@
       "autoArchivePlaceholder": "7",
       "dailyDigest": "סיכום יומי",
       "dailyDigestHelp": "הודעה יומית ב-Telegram או במייל עם מה שמתוכנן להיום, וגם משימות שהגיע מועדן ואינן בתוכנית. בימים שאין מה לדווח לא נשלחת הודעה.",
-      "dailyDigestToggle": "שליחת סיכום יומי",
       "dailyDigestDays": "ימי הסיכום",
       "dailyDigestTime": "שעת הסיכום",
-      "dailyDigestDueTasks": "הכללת משימות שהגיע מועדן ואינן בתוכנית",
-      "dailyDigestBoardChanges": "כולל שינויים של אחרים בלוחות משותפים",
+      "dailyDigestDueTasks": "משימות שהגיע מועדן ואינן בתוכנית",
+      "dailyDigestBoardChanges": "שינויים של אחרים בלוחות משותפים",
       "dailyDigestBoardChangesHelp": "מה שחברים אחרים בלוח הוסיפו, השלימו, הסירו או העבירו אליך מאז הסיכום הקודם, כולל תתי־משימות שסומנו או נוספו. עריכות בלבד לא גורמות לשליחת סיכום.",
-      "dailyDigestBoardEdits": "כולל גם עריכות",
-      "dailyDigestUnreachable": "הבוט עדיין לא יכול לשלוח הודעות ב-Telegram, ולכן הסיכום לא יישלח. יש לחבר את Telegram ולפתוח את הצ׳אט עם הבוט.",
-      "dailyDigestChannel": "שליחה דרך",
-      "dailyDigestChannelTelegram": "Telegram",
-      "dailyDigestChannelEmail": "מייל",
-      "dailyDigestEmailUnverified": "לקבלת הסיכום במייל צריך כתובת מאומתת. אפשר להוסיף ולאמת כתובת בהגדרות ההתחברות והמכשירים.",
-      "clearDeadlineMutes": "החזרת התזכורות על משימות שהגיע מועדן",
+      "dailyDigestBoardEdits": "גם עריכות",
+      "dailyDigestUnreachable": "הבוט עדיין לא יכול לשלוח הודעות ב-Telegram, ולכן הסיכום לא יישלח.",
+      "dailyDigestEmailUnverified": "לקבלת הסיכום במייל צריך כתובת מאומתת.",
+      "dailyDigestNoChannel": "כדי לקבל סיכום יומי צריך לחבר את Telegram או לאמת כתובת מייל.",
+      "clearDeadlineMutes": "להחזיר אותן",
       "clearDeadlineMutesHelp": "ביטול כל הבחירות „תזכורת בשבוע הבא” ו„בלי תזכורות נוספות” שנעשו מתוך הסיכום.",
       "deadlineMutesCleared": "התזכורות על משימות שהגיע מועדן חזרו לכל המשימות.",
       "timeZone": "אזור זמן",
@@ -751,7 +748,18 @@
       "deleting": "מוחק…",
       "confirmDelete": "כן, למחוק הכול",
       "cancel": "ביטול",
-      "deleteAccount": "מחיקת החשבון"
+      "deleteAccount": "מחיקת החשבון",
+      "dailyDigestSend": "שליחה",
+      "dailyDigestDelivery": {
+        "OFF": "כבוי",
+        "TELEGRAM": "Telegram",
+        "EMAIL": "מייל"
+      },
+      "dailyDigestWhen": "מתי",
+      "dailyDigestAt": "בשעה",
+      "dailyDigestContents": "מה כלול",
+      "dailyDigestPlanned": "המשימות המתוכננות להיום",
+      "dailyDigestAlways": "(תמיד)"
     },
     "assistant": {
       "aiAccess": "גישת AI",
@@ -812,8 +820,10 @@
     "reminders": {
       "beforeTask": "לפני תחילת משימה מתוכננת",
       "sendReminder": "שליחת תזכורת",
-      "sentOverTelegram": "נשלחת ב-Telegram, אם הוא מחובר.",
-      "mutedPrompt": "הושתקו משימות מסיכום יומי?"
+      "mutedPrompt": "הושתקו חלק מהן?",
+      "sentOnTelegram": "נשלחת ב-Telegram.",
+      "telegramUnreachable": "הבוט עדיין לא יכול לשלוח הודעות ב-Telegram, ולכן התזכורות לא יגיעו.",
+      "openSignIn": "אפשר להגדיר זאת בהתחברות ומכשירים"
     },
     "data": {
       "exportImport": "ייצוא וייבוא",
