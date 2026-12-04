@@ -60,17 +60,20 @@ enum class ContentPage(val path: String, val file: String, val title: String, va
 @Component
 class ContentPages(appProperties: AppProperties) {
 
-    val shown: List<ContentPage>
-
-    init {
-        val hidden = appProperties.hiddenPages.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
-        val known = ContentPage.entries.map { it.slug }
-        val unknown = hidden - known.toSet()
-        require(unknown.isEmpty()) { "TASKER_HIDDEN_PAGES: unknown pages $unknown; the pages are ${known.joinToString()}" }
-        shown = ContentPage.entries.filter { it.slug !in hidden }
-    }
+    // Initialized here rather than in `init`: kotlin-spring opens @Component classes and their properties.
+    val shown: List<ContentPage> = shownPages(appProperties.hiddenPages)
 
     fun isShown(page: ContentPage): Boolean = page in shown
+
+    private companion object {
+        fun shownPages(hiddenPages: List<String>): List<ContentPage> {
+            val hidden = hiddenPages.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+            val known = ContentPage.entries.map { it.slug }
+            val unknown = hidden - known.toSet()
+            require(unknown.isEmpty()) { "TASKER_HIDDEN_PAGES: unknown pages $unknown; the pages are ${known.joinToString()}" }
+            return ContentPage.entries.filter { it.slug !in hidden }
+        }
+    }
 }
 
 /** The privacy policy's sentence about AI data retention, present only while it's true. */

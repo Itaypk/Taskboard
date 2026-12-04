@@ -41,7 +41,7 @@ class IndexHtmlController(
     private val appProperties: AppProperties,
     private val objectMapper: ObjectMapper,
     private val contentPageRenderer: ContentPageRenderer,
-    private val contentPages: ContentPages,
+    private val servedPages: ContentPages,
 ) {
 
     private val indexTemplate: String? by lazy { readStatic("index.html") }
@@ -50,7 +50,7 @@ class IndexHtmlController(
 
     private val contentPages: Map<ContentPage, Rendered> by lazy {
         val template = indexTemplate ?: return@lazy emptyMap()
-        contentPages.shown.mapNotNull { page ->
+        servedPages.shown.mapNotNull { page ->
             contentPageRenderer.body(page)?.let { body -> page to Rendered(renderIndex(template, page, body)) }
         }.toMap()
     }
@@ -65,7 +65,7 @@ class IndexHtmlController(
     @GetMapping("/terms", "/privacy", "/about", "/faq")
     fun contentPage(request: HttpServletRequest, response: HttpServletResponse) {
         val page = ContentPage.forPath(request.servletPath)
-        if (page != null && !contentPages.isShown(page)) {
+        if (page != null && !servedPages.isShown(page)) {
             // Turned off on this instance: the SPA's 404 page, with a real 404 status.
             response.status = HttpServletResponse.SC_NOT_FOUND
             write(indexHtml, "text/html;charset=UTF-8", request, response)
