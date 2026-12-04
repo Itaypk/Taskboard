@@ -8,6 +8,7 @@ import dev.itayp.tasker.metrics.LoginMode
 import dev.itayp.tasker.metrics.LoginOutcome
 import dev.itayp.tasker.metrics.LoginProvider
 import dev.itayp.tasker.model.response.TelegramBotResponse
+import dev.itayp.tasker.security.LoginMethod
 import dev.itayp.tasker.security.SessionAuthenticator
 import dev.itayp.tasker.security.TaskerPrincipal
 import dev.itayp.tasker.service.AccountLinkService
@@ -154,7 +155,7 @@ class TelegramOidcController(
             count(LoginOutcome.REJECTED)
             return redirect("/?telegramLogin=closed")
         }
-        sessionAuthenticator.authenticate(TaskerPrincipal(user.id!!), request, response)
+        sessionAuthenticator.authenticate(TaskerPrincipal(user.id!!), LoginMethod.TELEGRAM, request, response)
         count(LoginOutcome.SUCCESS)
         return redirect(localRedirect(pending.next))
     }

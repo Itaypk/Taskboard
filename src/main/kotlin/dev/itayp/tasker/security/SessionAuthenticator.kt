@@ -19,7 +19,7 @@ import java.time.Clock
 
 /**
  * Creates an authenticated Spring Security session for a principal that has already
- * been verified out-of-band (Telegram HMAC, dev-login, demo-login). `saveContext` is
+ * been verified out-of-band (an OIDC id_token, a magic link, a password, dev-login, demo-login). `saveContext` is
  * mandatory in Spring Security 6+ — without it the session cookie is not issued.
  *
  * Rotates the session id on login (session-fixation defense). Spring Security's
@@ -40,7 +40,12 @@ class SessionAuthenticator(
     private val holderStrategy = SecurityContextHolder.getContextHolderStrategy()
     private val repository: SecurityContextRepository = HttpSessionSecurityContextRepository()
 
-    fun authenticate(principal: TaskerPrincipal, request: HttpServletRequest, response: HttpServletResponse) {
+    fun authenticate(
+        principal: TaskerPrincipal,
+        method: LoginMethod,
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ) {
         val auth: Authentication = UsernamePasswordAuthenticationToken(
             principal,
             null,
@@ -51,13 +56,21 @@ class SessionAuthenticator(
         holderStrategy.context = ctx
         repository.saveContext(ctx, request, response)
         // After saveContext the session is guaranteed to exist.
-        request.getSession(false)?.let { stampMetadata(it, principal, request) }
+        request.getSession(false)?.let { stampMetadata(it, principal, method, request) }
     }
 
-    private fun stampMetadata(session: HttpSession, principal: TaskerPrincipal, request: HttpServletRequest) {
+    private fun stampMetadata(
+        session: HttpSession,
+        principal: TaskerPrincipal,
+        method: LoginMethod,
+        request: HttpServletRequest,
+    ) {
         // The absolute-lifetime anchor, so AbsoluteSessionLifetimeFilter can enforce a hard cap
         // regardless of activity.
         session.setAttribute(AUTHED_AT_ATTRIBUTE, clock.instant().epochSecond)
+
+        // Reported by /me, so the SPA can offer the same method again once this session ends.
+        session.setAttribute(LOGIN_METHOD_ATTRIBUTE, method.wire)
 
         // JdbcIndexedSessionRepository would most likely derive PRINCIPAL_NAME from the security
         // context anyway (TaskerPrincipal.toString() is the user UUID), but setting the index
@@ -78,6 +91,9 @@ class SessionAuthenticator(
 
     companion object {
         const val AUTHED_AT_ATTRIBUTE = "tasker.authedAtEpochSeconds"
+
+        /** [LoginMethod.wire] of the login that created this session. Absent on older sessions. */
+        const val LOGIN_METHOD_ATTRIBUTE = "tasker.session.loginMethod"
 
         /** Coarse "Chrome on macOS" label. Never the raw User-Agent. */
         const val DEVICE_ATTRIBUTE = "tasker.session.device"

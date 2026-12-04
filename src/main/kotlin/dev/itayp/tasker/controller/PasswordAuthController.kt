@@ -6,6 +6,7 @@ import dev.itayp.tasker.metrics.LoginOutcome
 import dev.itayp.tasker.metrics.LoginProvider
 import dev.itayp.tasker.model.request.PasswordLoginRequest
 import dev.itayp.tasker.model.response.toMeResponse
+import dev.itayp.tasker.security.LoginMethod
 import dev.itayp.tasker.security.SessionAuthenticator
 import dev.itayp.tasker.security.TaskerPrincipal
 import dev.itayp.tasker.service.LocalLoginService
@@ -58,9 +59,9 @@ class PasswordAuthController(
             loginMetrics.record(LoginProvider.LOCAL, LoginOutcome.RATE_LIMITED)
             throw e
         } ?: return invalidCredentials()
-        sessionAuthenticator.authenticate(TaskerPrincipal(user.id!!), request, response)
+        sessionAuthenticator.authenticate(TaskerPrincipal(user.id!!), LoginMethod.PASSWORD, request, response)
         loginMetrics.record(LoginProvider.LOCAL, LoginOutcome.SUCCESS)
-        return ResponseEntity.ok<Any>(user.toMeResponse(userCrypto, userSettingsService.getPreferredLanguage(user.id!!)))
+        return ResponseEntity.ok<Any>(user.toMeResponse(userCrypto, userSettingsService.getPreferredLanguage(user.id!!), LoginMethod.PASSWORD))
     }
 
     // 400 rather than 401: the SPA treats any 401 as "your session expired" and resets auth state,

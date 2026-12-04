@@ -115,7 +115,7 @@ class GoogleOidcControllerTest(@Autowired val mockMvc: MockMvc) {
         mockMvc.perform(callback(session))
             .andExpect(status().isFound)
             .andExpect(redirectedUrl("/settings"))
-        verify(sessionAuthenticator).authenticate(any(), any(), any())
+        verify(sessionAuthenticator).authenticate(any(), any(), any(), any())
         verify(loginMetrics).record(LoginProvider.GOOGLE, LoginOutcome.SUCCESS, LoginMode.LOGIN)
         assertThat(session.getAttribute("googleOauthState")).isNull()
     }
@@ -128,7 +128,7 @@ class GoogleOidcControllerTest(@Autowired val mockMvc: MockMvc) {
         mockMvc.perform(callback(oauthSession("login")))
             .andExpect(status().isFound)
             .andExpect(redirectedUrl("/?googleLogin=emailConflict"))
-        verify(sessionAuthenticator, never()).authenticate(any(), any(), any())
+        verify(sessionAuthenticator, never()).authenticate(any(), any(), any(), any())
         verify(loginMetrics).record(LoginProvider.GOOGLE, LoginOutcome.REJECTED, LoginMode.LOGIN)
     }
 

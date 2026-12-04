@@ -46,7 +46,8 @@
       "password": "Password",
       "passwordSubmit": "Sign in",
       "signingIn": "Signing in…",
-      "noMethods": "No sign-in method is set up on this instance yet. Ask whoever runs it to configure one."
+      "noMethods": "No sign-in method is set up on this instance yet. Ask whoever runs it to configure one.",
+      "lastUsed": "Last used"
     },
     "notices": {
       "telegramFailed": "Telegram sign-in didn’t complete. Please try again.",
@@ -55,6 +56,12 @@
       "googleUnavailable": "Google sign-in is temporarily unavailable. Try another method.",
       "googleEmailConflict": "An account with this email address already exists. Sign in the way you usually do, then connect Google in Settings.",
       "registrationClosed": "This instance isn’t accepting new accounts. Sign in with an existing one."
+    },
+    "sessionEnded": {
+      "message": "You were signed out because your session ended. Your tasks are safe.",
+      "signInAgain": "Sign in again",
+      "sandboxMessage": "Your sandbox session ended. A sandbox that wasn't saved can't be recovered, so start a fresh one below, and save it this time.",
+      "dismiss": "Dismiss"
     },
     "errors": {
       "demoFailed": "Couldn't start a new account. Please try again.",

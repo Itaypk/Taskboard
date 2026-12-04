@@ -5,6 +5,7 @@ import dev.itayp.tasker.config.DEV_USER_TELEGRAM_ID
 import dev.itayp.tasker.crypto.UserCryptoService
 import dev.itayp.tasker.model.response.MeResponse
 import dev.itayp.tasker.model.response.toMeResponse
+import dev.itayp.tasker.security.LoginMethod
 import dev.itayp.tasker.security.SessionAuthenticator
 import dev.itayp.tasker.security.TaskerPrincipal
 import dev.itayp.tasker.service.UserAuthService
@@ -38,9 +39,9 @@ class DevAuthController(
         response: HttpServletResponse,
     ): ResponseEntity<MeResponse> {
         val user = userAuthService.ensureDevUser(DEV_USER_ID, DEV_USER_TELEGRAM_ID)
-        sessionAuthenticator.authenticate(TaskerPrincipal(user.id!!), request, response)
+        sessionAuthenticator.authenticate(TaskerPrincipal(user.id!!), LoginMethod.DEV, request, response)
         logger.debug("Successful dev login for user ID ${user.id}")
-        return ResponseEntity.ok(user.toMeResponse(userCrypto, userSettingsService.getPreferredLanguage(user.id!!)))
+        return ResponseEntity.ok(user.toMeResponse(userCrypto, userSettingsService.getPreferredLanguage(user.id!!), LoginMethod.DEV))
     }
 
     companion object {

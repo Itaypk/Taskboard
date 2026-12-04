@@ -56,7 +56,7 @@ class EmailAuthControllerTest(@Autowired val mockMvc: MockMvc) {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.outcome").value("success"))
 
-        verify(sessionAuthenticator).authenticate(any(), any(), any())
+        verify(sessionAuthenticator).authenticate(any(), any(), any(), any())
         verify(loginMetrics).record(LoginProvider.EMAIL, LoginOutcome.SUCCESS)
     }
 
@@ -72,7 +72,7 @@ class EmailAuthControllerTest(@Autowired val mockMvc: MockMvc) {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.outcome").value("invalid"))
 
-        verify(sessionAuthenticator, never()).authenticate(any(), any(), any())
+        verify(sessionAuthenticator, never()).authenticate(any(), any(), any(), any())
         verify(loginMetrics).record(LoginProvider.EMAIL, LoginOutcome.REJECTED)
     }
 
@@ -88,7 +88,7 @@ class EmailAuthControllerTest(@Autowired val mockMvc: MockMvc) {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.outcome").value("unverified"))
 
-        verify(sessionAuthenticator, never()).authenticate(any(), any(), any())
+        verify(sessionAuthenticator, never()).authenticate(any(), any(), any(), any())
     }
 
     // ── GET /api/auth/email/callback (shim) ──────────────────────────────────

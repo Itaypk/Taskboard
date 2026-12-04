@@ -5,8 +5,11 @@ import dev.itayp.tasker.jpa.UserEntity
 import dev.itayp.tasker.model.response.MeResponse
 import dev.itayp.tasker.model.response.toMeResponse
 import dev.itayp.tasker.repository.UserRepository
+import dev.itayp.tasker.security.LoginMethod
+import dev.itayp.tasker.security.SessionAuthenticator
 import dev.itayp.tasker.security.TaskerPrincipal
 import dev.itayp.tasker.service.UserSettingsService
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
@@ -26,11 +29,17 @@ class AuthController(
 ) {
 
     @GetMapping("/me")
-    fun me(@AuthenticationPrincipal principal: TaskerPrincipal?): ResponseEntity<MeResponse> {
+    fun me(
+        @AuthenticationPrincipal principal: TaskerPrincipal?,
+        request: HttpServletRequest,
+    ): ResponseEntity<MeResponse> {
         if (principal == null) return ResponseEntity.noContent().build()
         val user: UserEntity = userRepository.findById(principal.userId).orElse(null)
             ?: return ResponseEntity.noContent().build()
         val language = userSettingsService.getPreferredLanguage(principal.userId)
-        return ResponseEntity.ok(user.toMeResponse(userCrypto, language))
+        val method = LoginMethod.fromWire(
+            request.getSession(false)?.getAttribute(SessionAuthenticator.LOGIN_METHOD_ATTRIBUTE) as? String,
+        )
+        return ResponseEntity.ok(user.toMeResponse(userCrypto, language, method))
     }
 }

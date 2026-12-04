@@ -64,6 +64,34 @@ class SecurityIntegrationTest(
         assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
     }
 
+    @Test
+    fun `the session cookie is re-issued on the first request after login, then not again that day`() {
+        // Spring Session writes the cookie only at login, so its 30-day Max-Age would count from
+        // sign-in rather than from the last visit. SessionCookieRefreshFilter rolls it forward.
+        val loginCookies = devLoginCookies()
+        val sessionValue = loginCookies.first { it.startsWith("SESSION=") }.substringBefore(";")
+        val headers = sessionHeaders(loginCookies)
+
+        val first = rest.exchange("/api/auth/me", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+        val refreshed = first.headers[HttpHeaders.SET_COOKIE].orEmpty().filter { it.startsWith("SESSION=") }
+        assertThat(refreshed).singleElement().satisfies({
+            assertThat(it.substringBefore(";")).isEqualTo(sessionValue)
+            assertThat(it).contains("Max-Age=2592000")
+        })
+
+        val second = rest.exchange("/api/auth/me", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+        assertThat(second.headers[HttpHeaders.SET_COOKIE].orEmpty()).noneMatch { it.startsWith("SESSION=") }
+    }
+
+    @Test
+    fun `me reports how the session was signed in`() {
+        val headers = sessionHeaders(devLoginCookies())
+
+        val me = rest.exchange("/api/auth/me", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+
+        assertThat(me.body).contains("\"loginMethod\":\"dev\"")
+    }
+
     private fun sessionHeaders(setCookies: List<String>): HttpHeaders {
         val sessionCookie = setCookies.first { it.startsWith("SESSION=") }.substringBefore(";")
         val xsrfCookie = setCookies.firstOrNull { it.startsWith("XSRF-TOKEN=") }?.substringBefore(";")

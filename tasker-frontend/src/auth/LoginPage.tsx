@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../api';
 import { useAuth } from './AuthContext';
-import { demoLogin, devLogin, googleLoginUrl, passwordLogin, requestEmailLogin, telegramLoginUrl } from './authApi';
+import { demoLogin, devLogin, googleLoginUrl, passwordLogin, requestEmailLogin, telegramLoginUrl, type LoginMethod } from './authApi';
+import { forgetSignIn, readLastSignIn, type LastSignIn } from './lastSignIn';
 import { usePublicConfig, type PublicConfig } from '../publicConfig';
 // Imported directly rather than via mascots.ts: Board.tsx and this page are different chunks
 // (one eager, one lazy), and any import from that shared module — even a single unrelated
@@ -61,6 +62,19 @@ export function LoginPage({ next }: { next?: string } = {}) {
     const [modalOpen, setModalOpen] = useState(initialNotice != null);
     const [error, setError] = useState<string | null>(initialNotice);
     const [busy, setBusy] = useState(false);
+    // Someone was signed in here and didn't sign out: their session ended on its own (#363).
+    const [lastSignIn, setLastSignIn] = useState(readLastSignIn);
+    const [modalEmailFirst, setModalEmailFirst] = useState(false);
+    const openModal = (emailFirst = false) => {
+        setModalEmailFirst(emailFirst);
+        setModalOpen(true);
+    };
+    const dismissSessionNote = () => {
+        forgetSignIn();
+        setLastSignIn(null);
+    };
+    // The menu marks the method they used, unless it can't sign them back in (a sandbox has none).
+    const lastUsed = lastSignIn?.claimed ? lastSignIn.method : null;
 
     // Strip the notice from the URL so a refresh doesn't re-show it.
     useEffect(() => {
@@ -114,11 +128,21 @@ export function LoginPage({ next }: { next?: string } = {}) {
                     <span className={styles.copyright}>© 2026</span>
                 </div>
                 <nav className={styles.navRight}>
-                    <button type="button" className={styles.navLink} onClick={() => setModalOpen(true)}>
+                    <button type="button" className={styles.navLink} onClick={() => openModal()}>
                         {t('login.nav.logIn')}
                     </button>
                 </nav>
             </header>
+
+            {lastSignIn && (
+                <SessionEndedNote
+                    lastSignIn={lastSignIn}
+                    config={config}
+                    next={next}
+                    onOpenMenu={openModal}
+                    onDismiss={dismissSessionNote}
+                />
+            )}
 
             <main className={styles.stage}>
                 <div className={styles.heroWrap}>
@@ -152,7 +176,7 @@ export function LoginPage({ next }: { next?: string } = {}) {
                                     <button
                                         type="button"
                                         className={styles.sandboxLink}
-                                        onClick={() => setModalOpen(true)}
+                                        onClick={() => openModal()}
                                         disabled={busy}
                                     >
                                         {t('login.hero.signIn')}
@@ -162,7 +186,7 @@ export function LoginPage({ next }: { next?: string } = {}) {
                                 <button
                                     type="button"
                                     className={styles.getStarted}
-                                    onClick={() => setModalOpen(true)}
+                                    onClick={() => openModal()}
                                     disabled={busy}
                                 >
                                     {t('login.hero.signInPrimary')} <Arrow direction="forward" />
@@ -221,6 +245,8 @@ export function LoginPage({ next }: { next?: string } = {}) {
                     busy={busy}
                     error={error}
                     next={next}
+                    lastUsed={lastUsed}
+                    initialEmailMode={modalEmailFirst}
                     onDevLogin={handleDevLogin}
                     onClose={() => setModalOpen(false)}
                 />
@@ -229,11 +255,69 @@ export function LoginPage({ next }: { next?: string } = {}) {
     );
 }
 
+/**
+ * Shown instead of nothing when the visitor was signed in here and didn't sign out (#363), so a
+ * returning user isn't greeted like a stranger. A saved account gets a one-click way back in with
+ * the method it used last; a sandbox has none, so it's told so and pointed at a fresh one.
+ */
+function SessionEndedNote({
+    lastSignIn,
+    config,
+    next,
+    onOpenMenu,
+    onDismiss,
+}: {
+    lastSignIn: LastSignIn;
+    config: PublicConfig;
+    next?: string;
+    onOpenMenu: (emailFirst?: boolean) => void;
+    onDismiss: () => void;
+}) {
+    const { t } = useTranslation();
+    const { method, claimed } = lastSignIn;
+
+    let action: ReactNode = null;
+    if (claimed) {
+        const label = t('login.sessionEnded.signInAgain');
+        if (method === 'google' && config.login.google) {
+            action = <a href={googleLoginUrl(next)} className={`${styles.channelBtn} ${styles.sessionNoteAction}`}><GoogleIcon /> {label}</a>;
+        } else if (method === 'telegram' && config.login.telegram) {
+            action = <a href={telegramLoginUrl(next)} className={`${styles.channelBtn} ${styles.sessionNoteAction}`}><TelegramIcon /> {label}</a>;
+        } else {
+            // Email needs an address and a password needs typing, so both go through the menu;
+            // so does a method this instance no longer offers, or none remembered.
+            const emailFirst = method === 'email' && config.login.email;
+            action = (
+                <button type="button" className={`${styles.channelBtn} ${styles.sessionNoteAction}`} onClick={() => onOpenMenu(emailFirst)}>
+                    {emailFirst && <MailIcon />} {label}
+                </button>
+            );
+        }
+    }
+
+    return (
+        <div className={styles.sessionNote} role="status">
+            <p className={styles.sessionNoteText}>
+                {t(claimed ? 'login.sessionEnded.message' : 'login.sessionEnded.sandboxMessage')}
+            </p>
+            {action}
+            <button type="button" className={styles.sessionNoteDismiss} onClick={onDismiss} aria-label={t('login.sessionEnded.dismiss')}>✕</button>
+        </div>
+    );
+}
+
+function LastUsedBadge() {
+    const { t } = useTranslation();
+    return <span className={styles.lastUsed}>{t('login.modal.lastUsed')}</span>;
+}
+
 function LoginModal({
     config,
     busy,
     error,
     next,
+    lastUsed,
+    initialEmailMode,
     onDevLogin,
     onClose,
 }: {
@@ -241,11 +325,13 @@ function LoginModal({
     busy: boolean;
     error: string | null;
     next?: string;
+    lastUsed: LoginMethod | null;
+    initialEmailMode: boolean;
     onDevLogin: () => void;
     onClose: () => void;
 }) {
     const { t } = useTranslation();
-    const [emailMode, setEmailMode] = useState(false);
+    const [emailMode, setEmailMode] = useState(initialEmailMode);
     const [email, setEmail] = useState('');
     const [emailSent, setEmailSent] = useState(false);
     const [emailBusy, setEmailBusy] = useState(false);
@@ -328,6 +414,7 @@ function LoginModal({
                             className={styles.channelBtn}
                         >
                             <GoogleIcon /> {t('login.modal.google')}
+                            {lastUsed === 'google' && <LastUsedBadge />}
                         </a>
                     )}
 
@@ -337,6 +424,7 @@ function LoginModal({
                             className={styles.channelBtn}
                         >
                             <TelegramIcon /> {t('login.modal.telegram')}
+                            {lastUsed === 'telegram' && <LastUsedBadge />}
                         </a>
                     )}
 
@@ -377,6 +465,7 @@ function LoginModal({
                             onClick={() => setEmailMode(true)}
                         >
                             <MailIcon /> {t('login.modal.continueEmail')}
+                            {lastUsed === 'email' && <LastUsedBadge />}
                         </button>
                     )}
                 </div>

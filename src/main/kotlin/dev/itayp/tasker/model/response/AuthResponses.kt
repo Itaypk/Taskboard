@@ -2,6 +2,7 @@ package dev.itayp.tasker.model.response
 
 import dev.itayp.tasker.crypto.UserCryptoService
 import dev.itayp.tasker.jpa.UserEntity
+import dev.itayp.tasker.security.LoginMethod
 
 data class MeResponse(
     val id: String,
@@ -20,6 +21,11 @@ data class MeResponse(
     /** Stored UI-language preference tag (e.g. `en-US`, `he`). Lets the SPA set its i18n locale on
      * boot without a second settings fetch (docs/I18N.md, D3). */
     val preferredLanguage: String,
+    /**
+     * How this session was signed in ([LoginMethod.wire]), or null for a session from before this
+     * was recorded. The SPA remembers it to offer the same method again once the session ends.
+     */
+    val loginMethod: String? = null,
 )
 
 /** One linked login method for the "connected accounts" settings screen. Provider-agnostic. */
@@ -47,7 +53,11 @@ data class ActiveSessionResponse(
 /** Result of "sign out everywhere else". */
 data class RevokeSessionsResponse(val revoked: Int)
 
-fun UserEntity.toMeResponse(crypto: UserCryptoService, preferredLanguage: String): MeResponse {
+fun UserEntity.toMeResponse(
+    crypto: UserCryptoService,
+    preferredLanguage: String,
+    loginMethod: LoginMethod? = null,
+): MeResponse {
     val ownerId = id ?: error("UserEntity must have an id")
     return MeResponse(
         id = ownerId.toString(),
@@ -59,6 +69,7 @@ fun UserEntity.toMeResponse(crypto: UserCryptoService, preferredLanguage: String
         email = crypto.decrypt(ownerId, email),
         claimed = claimed,
         preferredLanguage = preferredLanguage,
+        loginMethod = loginMethod?.wire,
     )
 }
 
