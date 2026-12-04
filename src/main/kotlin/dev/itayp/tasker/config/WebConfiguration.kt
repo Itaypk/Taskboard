@@ -7,6 +7,7 @@ import dev.itayp.tasker.interceptor.RateLimitInterceptor
 import dev.itayp.tasker.ratelimit.InMemoryRateLimiter
 import dev.itayp.tasker.ratelimit.RateLimiter
 import dev.itayp.tasker.security.AbsoluteSessionLifetimeFilter
+import dev.itayp.tasker.security.SessionCookieRefreshFilter
 import dev.itayp.tasker.service.ActivityTracker
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
@@ -15,6 +16,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.web.servlet.FilterRegistrationBean
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.session.web.http.CookieSerializer
 import org.springframework.web.filter.ShallowEtagHeaderFilter
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
@@ -150,6 +152,19 @@ class WebConfiguration(
         )
         registration.order = SECURITY_FILTER_ORDER - 1
         logger.info("Registering AbsoluteSessionLifetimeFilter (max lifetime {})", sessionProperties.maxLifetime)
+        return registration
+    }
+
+    // Right behind the security chain: the lifetime filter above has already dropped an over-age
+    // session by then, so only a session that is still good gets its cookie extended.
+    @Bean
+    @ConditionalOnBean(Clock::class)
+    fun sessionCookieRefreshFilter(
+        clock: Clock,
+        cookieSerializer: CookieSerializer,
+    ): FilterRegistrationBean<SessionCookieRefreshFilter> {
+        val registration = FilterRegistrationBean(SessionCookieRefreshFilter(clock, cookieSerializer))
+        registration.order = SECURITY_FILTER_ORDER + 1
         return registration
     }
 
