@@ -32,7 +32,9 @@ class HiddenContentPagesIntegrationTest(@Autowired val rest: TestRestTemplate) {
     fun `a hidden page is a 404 that still renders the SPA`() {
         val response = getHtml("/faq")
         assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
-        assertThat(response.body).contains("""<div id="root"></div>""").doesNotContain("<h2>")
+        // The plain SPA document (its landing fallback), not the FAQ's own rendering.
+        assertThat(response.body).contains("""<div id="root"></div>""", "prerendered-landing")
+            .doesNotContain("<title>Frequently asked questions")
     }
 
     @Test
