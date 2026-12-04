@@ -64,6 +64,43 @@ class SessionCookieRefreshFilterTest {
     }
 
     @Test
+    fun `a session whose id changed during the request is left to Spring Session`() {
+        // A login rotates the id; Spring Session writes the new cookie, and a second one with the
+        // old id would contradict it.
+        val request = requestWith(MockHttpSession())
+        val response = MockHttpServletResponse()
+
+        filter.doFilter(request, response) { req, _ -> (req as MockHttpServletRequest).changeSessionId() }
+
+        assertThat(response.getHeaders(HttpHeaders.SET_COOKIE)).isEmpty()
+    }
+
+    @Test
+    fun `a session invalidated during the request is not refreshed`() {
+        val session = MockHttpSession()
+        val response = MockHttpServletResponse()
+
+        filter.doFilter(requestWith(session), response) { _, _ -> session.invalidate() }
+
+        assertThat(response.getHeaders(HttpHeaders.SET_COOKIE)).isEmpty()
+    }
+
+    @Test
+    fun `the cookie is added before a body that fills its Content-Length commits the response`() {
+        // Static files and ETagged API responses set Content-Length; writing that many bytes
+        // commits the response, after which a header would be dropped silently.
+        val response = MockHttpServletResponse()
+
+        filter.doFilter(requestWith(MockHttpSession()), response) { _, res ->
+            res.setContentLength(2)
+            res.outputStream.write("{}".toByteArray())
+            res.flushBuffer()
+        }
+
+        assertThat(response.getHeaders(HttpHeaders.SET_COOKIE)).anyMatch { it.startsWith("SESSION=") }
+    }
+
+    @Test
     fun `the chain is always invoked`() {
         val chain = mock<FilterChain>()
         filter.doFilter(requestWith(MockHttpSession()), MockHttpServletResponse(), chain)
