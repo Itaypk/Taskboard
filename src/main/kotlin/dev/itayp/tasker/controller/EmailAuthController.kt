@@ -5,6 +5,7 @@ import dev.itayp.tasker.metrics.LoginOutcome
 import dev.itayp.tasker.metrics.LoginProvider
 import dev.itayp.tasker.model.request.EmailLoginRequest
 import dev.itayp.tasker.model.request.TokenRequest
+import dev.itayp.tasker.security.LoginMethod
 import dev.itayp.tasker.security.SessionAuthenticator
 import dev.itayp.tasker.security.TaskerPrincipal
 import dev.itayp.tasker.service.EmailLoginResult
@@ -89,7 +90,7 @@ class EmailAuthController(
         }
         val outcome = when (result) {
             is EmailLoginResult.Success -> {
-                sessionAuthenticator.authenticate(TaskerPrincipal(result.user.id!!), request, response)
+                sessionAuthenticator.authenticate(TaskerPrincipal(result.user.id!!), LoginMethod.EMAIL, request, response)
                 "success"
             }
             EmailLoginResult.UnverifiedConflict -> "unverified"

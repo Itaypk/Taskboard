@@ -92,6 +92,57 @@
 }
 .navLink:hover { color: var(--cb-ink); }
 
+/* ─── "Your session ended" note (#363) ────────────────────
+   A pinned sticky note between the nav and the hero, for a visitor whose session ended without
+   them signing out. In the page flow, not fixed: the toast stack owns the fixed layer. */
+.sessionNote {
+  position: relative;
+  z-index: 4;
+  box-sizing: border-box;
+  width: min(600px, calc(100% - 32px));
+  margin: 4px auto 0;
+  padding-block: 14px;
+  padding-inline: 18px 44px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  background: #fff6c9;
+  border-radius: 3px;
+  box-shadow: 0 6px 16px -6px rgba(40,25,8,0.45);
+  transform: rotate(-0.6deg);
+}
+.sessionNoteText {
+  flex: 1 1 260px;
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--cb-ink);
+}
+.sessionNote .sessionNoteAction {
+  /* Scoped to beat .channelBtn, which comes later in this file and is full-width. */
+  width: auto;
+  flex: 0 0 auto;
+  padding: 8px 18px;
+  font-size: 15px;
+  gap: 8px;
+}
+.sessionNoteDismiss {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--cb-ink-mute);
+  font-size: 14px;
+  cursor: pointer;
+}
+.sessionNoteDismiss:hover { background: rgba(60,40,15,0.08); color: var(--cb-ink); }
+
 /* ─── Stage / composition ────────────────────────────────── */
 .stage {
   position: relative;
@@ -400,6 +451,23 @@
 .channelSubmit,
 .channelSubmit:hover:not(:disabled) { background: var(--cb-ink); color: #fdf7e2; border-color: var(--cb-ink); }
 .channelBtn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Tab on the top edge of the method the visitor signed in with last time (#363). */
+.lastUsed {
+  position: absolute;
+  top: -9px;
+  inset-inline-end: 22px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e7f0e1;
+  border: 1px solid #b9d3ad;
+  color: #2f5a26;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
 
 .notice {
   text-align: center;

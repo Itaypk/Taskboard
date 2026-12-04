@@ -10,6 +10,7 @@ import {
 import { UNAUTHENTICATED_EVENT } from '../api';
 import { applyLocale } from '../i18n';
 import { type AuthUser, fetchMe, logout as logoutCall } from './authApi';
+import { forgetSignIn, rememberSignIn } from './lastSignIn';
 
 type AuthState =
     | { status: 'loading' }
@@ -33,6 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const user = await fetchMe();
             if (user) {
                 void applyLocale(user.preferredLanguage);
+                rememberSignIn(user);
                 setState({ status: 'authenticated', user });
             } else {
                 setState({ status: 'unauthenticated' });
@@ -47,7 +49,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         fetchMe()
             .then(user => {
                 if (!mounted) return;
-                if (user) void applyLocale(user.preferredLanguage);
+                if (user) {
+                    void applyLocale(user.preferredLanguage);
+                    rememberSignIn(user);
+                }
                 setState(user ? { status: 'authenticated', user } : { status: 'unauthenticated' });
             })
             .catch(() => { if (mounted) setState({ status: 'unauthenticated' }); });
@@ -60,6 +65,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const signOut = useCallback(async () => {
+        // A deliberate sign-out (or account deletion, which ends here too) is not a session that
+        // ended on its own: the landing page should greet whoever comes next as a new visitor.
+        forgetSignIn();
         try {
             await logoutCall();
         } catch {
@@ -70,6 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const setUser = useCallback((user: AuthUser) => {
         void applyLocale(user.preferredLanguage);
+        rememberSignIn(user);
         setState({ status: 'authenticated', user });
     }, []);
 

@@ -6,6 +6,7 @@ import dev.itayp.tasker.metrics.LoginOutcome
 import dev.itayp.tasker.metrics.LoginProvider
 import dev.itayp.tasker.model.response.MeResponse
 import dev.itayp.tasker.model.response.toMeResponse
+import dev.itayp.tasker.security.LoginMethod
 import dev.itayp.tasker.security.SessionAuthenticator
 import dev.itayp.tasker.security.TaskerPrincipal
 import dev.itayp.tasker.service.RegistrationClosedException
@@ -56,8 +57,8 @@ class DemoAuthController(
             loginMetrics.record(LoginProvider.DEMO, LoginOutcome.REJECTED)
             throw e
         }
-        sessionAuthenticator.authenticate(TaskerPrincipal(user.id!!), request, response)
+        sessionAuthenticator.authenticate(TaskerPrincipal(user.id!!), LoginMethod.DEMO, request, response)
         loginMetrics.record(LoginProvider.DEMO, LoginOutcome.SUCCESS)
-        return ResponseEntity.ok(user.toMeResponse(userCrypto, userSettingsService.getPreferredLanguage(user.id!!)))
+        return ResponseEntity.ok(user.toMeResponse(userCrypto, userSettingsService.getPreferredLanguage(user.id!!), LoginMethod.DEMO))
     }
 }

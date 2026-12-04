@@ -1,6 +1,9 @@
 import { request } from '../api';
 import { getActiveLocale } from '../i18n/format';
 
+/** How a session was signed in, as `GET /api/auth/me` reports it (`LoginMethod.wire` on the server). */
+export type LoginMethod = 'telegram' | 'google' | 'email' | 'password' | 'demo' | 'dev';
+
 export interface AuthUser {
     id: string;
     telegramId: number | null;
@@ -17,6 +20,8 @@ export interface AuthUser {
     claimed: boolean;
     /** Stored UI-language preference (e.g. `en-US`, `he`); drives the i18n locale on boot (docs/I18N.md). */
     preferredLanguage: string;
+    /** How this session was signed in; null for sessions from before the server recorded it. */
+    loginMethod?: LoginMethod | null;
 }
 
 export const fetchMe = (): Promise<AuthUser | null> =>

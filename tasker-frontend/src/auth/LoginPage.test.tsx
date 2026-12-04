@@ -58,6 +58,7 @@ beforeEach(() => {
 });
 afterEach(() => {
     cleanup();
+    localStorage.clear();
     document.getElementById('app-config')?.remove();
     vi.restoreAllMocks();
 });
@@ -214,5 +215,70 @@ describe('LoginPage', () => {
 
         expect(screen.getByRole('button', { name: /no sign-up/ })).toBeInTheDocument();
         expect(screen.getByText('Backlog.fyi')).toBeInTheDocument();
+    });
+
+    describe('after a session ended on its own', () => {
+        const hosted: PublicConfig = {
+            ...selfHosted,
+            login: { telegram: true, google: true, email: true, password: false, demo: true },
+            registrationOpen: true,
+        };
+        const remember = (value: object) => localStorage.setItem('backlog.lastSignIn', JSON.stringify(value));
+
+        it('greets a first-time visitor without the note', () => {
+            withInlineConfig(hosted);
+            renderPage();
+            expect(screen.queryByText(/your session ended/i)).toBeNull();
+        });
+
+        it('offers the method used last as a one-click way back in', () => {
+            withInlineConfig(hosted);
+            remember({ method: 'google', claimed: true });
+            renderPage();
+
+            expect(screen.getByText(/signed out because your session ended/i)).toBeInTheDocument();
+            const again = screen.getByRole('link', { name: /sign in again/i });
+            expect(again.getAttribute('href')).toMatch(/^\/api\/auth\/google\/start\?/);
+        });
+
+        it('marks the method used last in the sign-in menu', async () => {
+            withInlineConfig(hosted);
+            remember({ method: 'telegram', claimed: true });
+            renderPage();
+            fireEvent.click(screen.getByRole('button', { name: /^Log in/i }));
+
+            const telegram = await screen.findByRole('link', { name: /Telegram/ });
+            expect(telegram).toHaveTextContent(/last used/i);
+            expect(screen.getByRole('link', { name: /Google/ })).not.toHaveTextContent(/last used/i);
+        });
+
+        it('opens the menu at the email form for an email sign-in', async () => {
+            withInlineConfig(hosted);
+            remember({ method: 'email', claimed: true });
+            renderPage();
+            fireEvent.click(screen.getByRole('button', { name: /sign in again/i }));
+
+            expect(await screen.findByRole('textbox', { name: /email address/i })).toBeInTheDocument();
+        });
+
+        it('tells a sandbox user there is no way back, without a sign-in button', () => {
+            withInlineConfig(hosted);
+            remember({ method: 'demo', claimed: false });
+            renderPage();
+
+            expect(screen.getByText(/sandbox session ended/i)).toBeInTheDocument();
+            expect(screen.queryByRole('link', { name: /sign in again/i })).toBeNull();
+            expect(screen.queryByRole('button', { name: /sign in again/i })).toBeNull();
+        });
+
+        it('forgets the visitor once the note is dismissed', () => {
+            withInlineConfig(hosted);
+            remember({ method: 'google', claimed: true });
+            renderPage();
+            fireEvent.click(screen.getByRole('button', { name: /dismiss/i }));
+
+            expect(screen.queryByText(/your session ended/i)).toBeNull();
+            expect(localStorage.getItem('backlog.lastSignIn')).toBeNull();
+        });
     });
 });

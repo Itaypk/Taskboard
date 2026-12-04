@@ -5,6 +5,7 @@ import dev.itayp.tasker.metrics.LoginMetrics
 import dev.itayp.tasker.metrics.LoginMode
 import dev.itayp.tasker.metrics.LoginOutcome
 import dev.itayp.tasker.metrics.LoginProvider
+import dev.itayp.tasker.security.LoginMethod
 import dev.itayp.tasker.security.SessionAuthenticator
 import dev.itayp.tasker.security.TaskerPrincipal
 import dev.itayp.tasker.security.google.GoogleAuthException
@@ -135,7 +136,7 @@ class GoogleOidcController(
         }
         return when (outcome) {
             is GoogleLoginOutcome.Success -> {
-                sessionAuthenticator.authenticate(TaskerPrincipal(outcome.user.id!!), request, response)
+                sessionAuthenticator.authenticate(TaskerPrincipal(outcome.user.id!!), LoginMethod.GOOGLE, request, response)
                 count(LoginOutcome.SUCCESS)
                 redirect(localRedirect(pending.next))
             }
