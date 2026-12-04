@@ -52,11 +52,12 @@
 .labelShort { display: none; }
 
 /* On narrow screens, the filter row wraps to its own line below the
-   logo + header buttons. */
+   logo + header buttons, centered on that line. */
 @media (max-width: 820px) {
   .row {
     flex-basis: 100%;
     order: 1;
+    justify-content: center;
   }
   .chip {
     font-size: 10px;
