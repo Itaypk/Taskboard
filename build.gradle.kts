@@ -65,8 +65,8 @@ dependencies {
     // it over the JDK client for every RestTemplate/RestClient in the app.
     implementation("org.mnode.ical4j:ical4j:4.4.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
-    implementation("org.telegram:telegrambots-springboot-longpolling-starter:10.3.0")
-    implementation("org.telegram:telegrambots-client:10.3.0")
+    implementation("org.telegram:telegrambots-springboot-longpolling-starter:10.4.0")
+    implementation("org.telegram:telegrambots-client:10.4.0")
     runtimeOnly("com.h2database:h2")
     runtimeOnly("org.postgresql:postgresql")
     // Required for the Telegram library
