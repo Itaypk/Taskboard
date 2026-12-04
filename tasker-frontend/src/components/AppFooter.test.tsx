@@ -2,6 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import AppFooter from './AppFooter';
+import { resetPublicConfigForTests } from '../publicConfig';
 
 const EXPECTED: [string, string][] = [
   ['About', '/about'],
@@ -21,7 +22,11 @@ function stubViewport(compact: boolean) {
   }));
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  document.getElementById('app-config')?.remove();
+  resetPublicConfigForTests();
+});
 
 describe('AppFooter', () => {
   it('links to every static content page and the source repository on wide screens', () => {
@@ -55,5 +60,21 @@ describe('AppFooter', () => {
     // Signed in, language lives in Settings instead — where it is stored on the account.
     render(<MemoryRouter><AppFooter /></MemoryRouter>);
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  });
+
+  it('leaves out the pages the instance turned off', () => {
+    stubViewport(false);
+    const script = document.createElement('script');
+    script.id = 'app-config';
+    script.type = 'application/json';
+    script.textContent = JSON.stringify({ contentPages: ['terms', 'privacy'] });
+    document.head.appendChild(script);
+    resetPublicConfigForTests();
+
+    render(<MemoryRouter><AppFooter /></MemoryRouter>);
+
+    expect(screen.getByRole('link', { name: 'Terms' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'About' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'FAQ' })).not.toBeInTheDocument();
   });
 });

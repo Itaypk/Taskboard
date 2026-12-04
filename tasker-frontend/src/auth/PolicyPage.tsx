@@ -1,8 +1,8 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { fetchContentPage, type ContentPageSlug } from '../api';
-import { usePublicConfig } from '../publicConfig';
+import { fetchContentPage } from '../api';
+import { usePublicConfig, type ContentPageSlug } from '../publicConfig';
 import { prerenderedBody } from '../prerendered';
 import { Arrow } from '../components/Arrow';
 import styles from './PolicyPage.module.css';

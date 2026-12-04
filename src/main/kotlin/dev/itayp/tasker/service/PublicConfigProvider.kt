@@ -4,6 +4,7 @@ import dev.itayp.tasker.ai.AiProperties
 import dev.itayp.tasker.calendar.source.CalendarSourceProperties
 import dev.itayp.tasker.config.AppProperties
 import dev.itayp.tasker.config.InboundMailProperties
+import dev.itayp.tasker.controller.ContentPages
 import dev.itayp.tasker.model.response.BrandingResponse
 import dev.itayp.tasker.model.response.LoginMethodsResponse
 import dev.itayp.tasker.model.response.PublicConfigResponse
@@ -22,6 +23,7 @@ class PublicConfigProvider(
     private val aiProperties: AiProperties,
     private val inboundMailProperties: InboundMailProperties,
     private val calendarSourceProperties: CalendarSourceProperties,
+    private val contentPages: ContentPages,
 ) {
     fun config(): PublicConfigResponse = PublicConfigResponse(
         login = LoginMethodsResponse(
@@ -43,5 +45,6 @@ class PublicConfigProvider(
         // Only the planner reads these calendars, so they're offered only where it exists.
         calendarSources = calendarSourceProperties.enabled && aiProperties.enabled,
         holidayCalendars = calendarSourceProperties.holidaysEnabled && aiProperties.enabled,
+        contentPages = contentPages.shown.map { it.slug },
     )
 }

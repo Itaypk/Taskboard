@@ -24,6 +24,11 @@ class AppProperties(
      * surge, not to constrain normal usage.
      */
     val unclaimedAccountCap: Int = 1000,
+    /**
+     * Content pages this instance doesn't serve, by name (`terms`, `privacy`, `about`, `faq`); checked
+     * by [dev.itayp.tasker.controller.ContentPages].
+     */
+    val hiddenPages: List<String> = emptyList(),
 ) {
     /**
      * The public URL, always without a trailing slash, so `"$baseUrl/path"` is safe everywhere. An

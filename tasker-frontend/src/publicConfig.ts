@@ -34,6 +34,15 @@ export interface PublicConfig {
     calendarSources: boolean;
     /** Users can add public holiday calendars for the planner (`TASKER_HOLIDAY_CALENDARS_ENABLED`); needs AI. */
     holidayCalendars: boolean;
+    /** The content pages this instance serves (`TASKER_HIDDEN_PAGES` turns pages off); a hidden one is a 404. */
+    contentPages: ContentPageSlug[];
+}
+
+export type ContentPageSlug = 'terms' | 'privacy' | 'about' | 'faq';
+
+/** Whether this instance serves the content page at `slug`. */
+export function isContentPageShown(slug: ContentPageSlug): boolean {
+    return getPublicConfig().contentPages.includes(slug);
 }
 
 export const DEFAULT_PUBLIC_CONFIG: PublicConfig = {
@@ -49,6 +58,7 @@ export const DEFAULT_PUBLIC_CONFIG: PublicConfig = {
     inboundMail: false,
     calendarSources: true,
     holidayCalendars: true,
+    contentPages: ['terms', 'privacy', 'about', 'faq'],
 };
 
 let cached: PublicConfig | null = null;

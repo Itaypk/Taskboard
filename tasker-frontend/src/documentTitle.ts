@@ -2,22 +2,30 @@ import type { TFunction } from 'i18next';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
-import { useBranding } from './publicConfig';
+import { isContentPageShown, useBranding, type ContentPageSlug } from './publicConfig';
 
 /** Routes with a title of their own; every other route shares the home title. */
-const PAGE_TITLE_KEYS: Record<string, string> = {
-    '/terms': 'policyPage.termsTitle',
-    '/privacy': 'policyPage.privacyTitle',
-    '/about': 'policyPage.aboutTitle',
-    '/faq': 'policyPage.faqTitle',
+const PAGE_TITLE_KEYS: Record<ContentPageSlug, string> = {
+    terms: 'policyPage.termsTitle',
+    privacy: 'policyPage.privacyTitle',
+    about: 'policyPage.aboutTitle',
+    faq: 'policyPage.faqTitle',
 };
+
+/** The title key of the content page at `pathname`, unless this instance turned that page off (a 404). */
+function pageTitleKey(pathname: string): string | undefined {
+    const slug = (pathname.replace(/\/+$/, '') || '/').slice(1);
+    return Object.hasOwn(PAGE_TITLE_KEYS, slug) && isContentPageShown(slug as ContentPageSlug)
+        ? PAGE_TITLE_KEYS[slug as ContentPageSlug]
+        : undefined;
+}
 
 /**
  * The document title for a route, in the current UI language. The English strings mirror the
  * server-rendered `<title>` in `index.html` (and `ContentPage`), so English visitors see no change.
  */
 export function documentTitle(pathname: string, t: TFunction, appName: string): string {
-    const key = PAGE_TITLE_KEYS[pathname.replace(/\/+$/, '') || '/'];
+    const key = pageTitleKey(pathname);
     return key ? `${t(key)} — ${appName}` : t('app.documentTitle', { appName });
 }
 

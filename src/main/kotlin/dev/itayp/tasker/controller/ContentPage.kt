@@ -2,7 +2,9 @@ package dev.itayp.tasker.controller
 
 import dev.itayp.tasker.ai.AiProperties
 import dev.itayp.tasker.config.AppProperties
+import org.commonmark.node.AbstractVisitor
 import org.commonmark.node.Link
+import org.commonmark.node.Node
 import org.commonmark.parser.Parser
 import org.commonmark.renderer.html.AttributeProvider
 import org.commonmark.renderer.html.HtmlRenderer
@@ -49,6 +51,28 @@ enum class ContentPage(val path: String, val file: String, val title: String, va
     }
 }
 
+/**
+ * The content pages this instance serves: all of them but those the operator hid with
+ * `TASKER_HIDDEN_PAGES`. A hidden page answers 404 everywhere ([IndexHtmlController],
+ * [ContentPageController]) and the SPA leaves it out of its routes and footer (`contentPages` in the
+ * public config). Links to it from the other pages are rendered as plain text ([ContentPageRenderer]).
+ */
+@Component
+class ContentPages(appProperties: AppProperties) {
+
+    val shown: List<ContentPage>
+
+    init {
+        val hidden = appProperties.hiddenPages.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+        val known = ContentPage.entries.map { it.slug }
+        val unknown = hidden - known.toSet()
+        require(unknown.isEmpty()) { "TASKER_HIDDEN_PAGES: unknown pages $unknown; the pages are ${known.joinToString()}" }
+        shown = ContentPage.entries.filter { it.slug !in hidden }
+    }
+
+    fun isShown(page: ContentPage): Boolean = page in shown
+}
+
 /** The privacy policy's sentence about AI data retention, present only while it's true. */
 const val AI_RETENTION_NOTE =
     "Requests to AI providers are only routed to endpoints with a zero-data-retention policy: the " +
@@ -62,7 +86,10 @@ const val AI_RETENTION_NOTE =
 class ContentPageRenderer(
     private val appProperties: AppProperties,
     private val aiProperties: AiProperties,
+    contentPages: ContentPages,
 ) {
+
+    private val hiddenPaths: Set<String> = ContentPage.entries.filterNot(contentPages::isShown).map { it.path }.toSet()
 
     private val parser = Parser.builder().build()
 
@@ -82,7 +109,26 @@ class ContentPageRenderer(
 
     /** Renders afresh; [body] is the cached form. */
     fun renderBody(page: ContentPage): String? =
-        readMarkdown(page)?.let { renderer.render(parser.parse(fillPlaceholders(it))) }
+        readMarkdown(page)?.let { markdown ->
+            renderer.render(parser.parse(fillPlaceholders(markdown)).also(::unlinkHiddenPages))
+        }
+
+    /** A link to a page this instance doesn't serve would be a 404: keep its text, drop the link. */
+    private fun unlinkHiddenPages(document: Node) {
+        if (hiddenPaths.isEmpty()) return
+        document.accept(object : AbstractVisitor() {
+            override fun visit(link: Link) {
+                if (link.destination !in hiddenPaths) return visitChildren(link)
+                var child = link.firstChild
+                while (child != null) {
+                    val next = child.next
+                    link.insertBefore(child)
+                    child = next
+                }
+                link.unlink()
+            }
+        })
+    }
 
     fun fillPlaceholders(text: String): String =
         text.replace("{{APP_NAME}}", appProperties.name)
@@ -95,7 +141,7 @@ class ContentPageRenderer(
      * A link out of the app opens in a new tab, like links in task notes (the SPA's `MarkdownRenderer`).
      * Root-relative links (`/privacy`) are our own pages and stay in the tab, as do `mailto:` links.
      */
-    private fun openLinksElsewhere(node: org.commonmark.node.Node, attributes: MutableMap<String, String>) {
+    private fun openLinksElsewhere(node: Node, attributes: MutableMap<String, String>) {
         val href = (node as? Link)?.destination ?: return
         val internal = href.startsWith("/") && !href.startsWith("//")
         if (internal || href.startsWith("mailto:")) return

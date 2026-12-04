@@ -1,4 +1,5 @@
 import i18n from './i18n';
+import type { ContentPageSlug } from './publicConfig';
 import type { Task, Category, Tag, UserSettings, SettingsOptions, CurrentPlan, OneOffEvent, TimeSlot, Stats, AiUsage } from './types';
 
 const BASE = '/api/v1';
@@ -210,8 +211,6 @@ function jsonBody(body: unknown): RequestInit {
 }
 
 // --- Static content pages (/terms, /privacy, /about, /faq) ---
-
-export type ContentPageSlug = 'terms' | 'privacy' | 'about' | 'faq';
 
 export interface ContentPageBody {
     /** The page text, rendered by the server from its markdown. */

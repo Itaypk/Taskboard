@@ -15,10 +15,10 @@ import java.util.HexFormat
  * can't drift, and the page needs no markdown library in the browser.
  */
 @RestController
-class ContentPageController(private val renderer: ContentPageRenderer) {
+class ContentPageController(private val renderer: ContentPageRenderer, private val contentPages: ContentPages) {
 
     private val responses: Map<ContentPage, Pair<ContentPageResponse, String>> by lazy {
-        ContentPage.entries.mapNotNull { page ->
+        contentPages.shown.mapNotNull { page ->
             renderer.body(page)?.let { html -> page to (ContentPageResponse(html) to etagOf(html)) }
         }.toMap()
     }

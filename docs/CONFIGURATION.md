@@ -22,6 +22,11 @@ name/default/provenance reference.
   contact in `/.well-known/security.txt` (default `hello@backlog.fyi`).
 - `TASKER_ABUSE_EMAIL` — abuse-report address referenced from the policy pages (default
   `abuse@backlog.fyi`).
+- `TASKER_HIDDEN_PAGES` — comma-separated content pages this instance doesn't serve: any of `terms`,
+  `privacy`, `about`, `faq` (default none; an unknown name stops startup). A hidden page answers 404,
+  drops out of the footer, and links to it from the other pages render as plain text. Without both
+  `terms` and `privacy`, the sign-in dialog shows no "you agree to our Terms" line. The bundled text
+  describes the hosted instance, so a public instance should hide or replace what doesn't apply to it.
 
 No rebuild is needed for any of them. The server renders the built `index.html` (a Handlebars
 template) and `manifest.json` with the name and base URL — title, description, canonical/OG/Twitter
