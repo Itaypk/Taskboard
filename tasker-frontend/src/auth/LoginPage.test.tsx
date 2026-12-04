@@ -31,6 +31,7 @@ const selfHosted: PublicConfig = {
     inboundMail: false,
     calendarSources: false,
     holidayCalendars: false,
+    contentPages: ['terms', 'privacy', 'about', 'faq'],
 };
 
 /** What IndexHtmlController inlines into the served page. */
@@ -62,6 +63,15 @@ afterEach(() => {
 });
 
 describe('LoginPage', () => {
+    it('drops the fine print when the instance publishes no terms or privacy policy', async () => {
+        withInlineConfig({ ...selfHosted, contentPages: ['terms', 'about'] });
+        renderPage();
+        fireEvent.click(await screen.findByRole('button', { name: /^Sign in/ }));
+
+        expect(screen.getByLabelText('Username')).toBeInTheDocument();
+        expect(screen.queryByText(/you agree to our/)).not.toBeInTheDocument();
+    });
+
     it('shows only the methods the instance offers', async () => {
         withInlineConfig(selfHosted);
         renderPage();
@@ -78,6 +88,7 @@ describe('LoginPage', () => {
         expect(screen.queryByRole('link', { name: /Google/ })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Continue with email/ })).not.toBeInTheDocument();
         expect(screen.getByText('Sign in with an existing account.')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy');
     });
 
     it('offers Google sign-in when configured, carrying the registration hints', async () => {

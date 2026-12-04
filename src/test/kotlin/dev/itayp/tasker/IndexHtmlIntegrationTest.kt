@@ -135,6 +135,31 @@ class IndexHtmlIntegrationTest(@Autowired val rest: TestRestTemplate) {
         assertThat(repeat.statusCode).isEqualTo(HttpStatus.NOT_MODIFIED)
     }
 
+    @ParameterizedTest
+    @EnumSource(ContentPage::class)
+    fun `the content API serves anonymous visitors the same body as the document`(page: ContentPage) {
+        val response = rest.getForEntity("/api/public/content/${page.slug}", Map::class.java)
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        val html = response.body?.get("html") as String
+        assertThat(html).contains("<h2>", "Acme Tasks").doesNotContain("{{")
+        assertThat(getHtml(page.path).body).contains("""<div class="markdown-content">$html</div>""")
+    }
+
+    @Test
+    fun `the content API answers 404 for an unknown page and 304 for a repeat request`() {
+        assertThat(rest.getForEntity("/api/public/content/settings", String::class.java).statusCode)
+            .isEqualTo(HttpStatus.NOT_FOUND)
+
+        val etag = rest.getForEntity("/api/public/content/terms", String::class.java).headers.eTag
+        assertThat(etag).isNotBlank()
+        val repeat = rest.exchange(
+            "/api/public/content/terms", HttpMethod.GET,
+            HttpEntity<Void>(HttpHeaders().apply { ifNoneMatch = listOf(etag!!) }),
+            String::class.java,
+        )
+        assertThat(repeat.statusCode).isEqualTo(HttpStatus.NOT_MODIFIED)
+    }
+
     @Test
     fun `the web manifest uses the instance's name`() {
         val response = rest.getForEntity("/manifest.json", String::class.java)

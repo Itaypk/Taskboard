@@ -4,6 +4,7 @@ import dev.itayp.tasker.ai.AiProperties
 import dev.itayp.tasker.ai.OpenRouterAiProperties
 import dev.itayp.tasker.config.AppProperties
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
@@ -17,7 +18,7 @@ class ContentPageRendererTest {
         abuseEmail = "abuse@acme.test",
     )
 
-    private val renderer = ContentPageRenderer(appProperties, AiProperties(apiKey = "key", openrouter = OpenRouterAiProperties(zeroDataRetention = true)))
+    private val renderer = ContentPageRenderer(appProperties, AiProperties(apiKey = "key", openrouter = OpenRouterAiProperties(zeroDataRetention = true)), ContentPages(appProperties))
 
     @Test
     fun `fills in the instance's name, URL and contact addresses`() {
@@ -38,15 +39,54 @@ class ContentPageRendererTest {
     fun `the privacy policy promises zero data retention only while it is enforced`() {
         assertThat(renderer.renderBody(ContentPage.PRIVACY)).contains(AI_RETENTION_NOTE)
 
-        val withoutZdr = ContentPageRenderer(appProperties, AiProperties(apiKey = "key", openrouter = OpenRouterAiProperties(zeroDataRetention = false)))
-        val withoutAi = ContentPageRenderer(appProperties, AiProperties(apiKey = "", openrouter = OpenRouterAiProperties(zeroDataRetention = true)))
+        val withoutZdr = ContentPageRenderer(appProperties, AiProperties(apiKey = "key", openrouter = OpenRouterAiProperties(zeroDataRetention = false)), ContentPages(appProperties))
+        val withoutAi = ContentPageRenderer(appProperties, AiProperties(apiKey = "", openrouter = OpenRouterAiProperties(zeroDataRetention = true)), ContentPages(appProperties))
         assertThat(withoutZdr.renderBody(ContentPage.PRIVACY)).doesNotContain("zero-data-retention", "{{")
         assertThat(withoutAi.renderBody(ContentPage.PRIVACY)).doesNotContain("zero-data-retention", "{{")
     }
 
     @Test
+    fun `links out of the app open in a new tab, our own pages and mail links don't`() {
+        assertThat(renderer.renderBody(ContentPage.ABOUT)).contains(
+            """<a href="https://github.com/Itaypk/Taskboard" target="_blank" rel="noopener noreferrer">""",
+            """<a href="/privacy">""",
+            """<a href="mailto:help@acme.test">""",
+        )
+    }
+
+    @Test
+    fun `the cached body is the rendered body`() {
+        ContentPage.entries.forEach { assertThat(renderer.body(it)).isEqualTo(renderer.renderBody(it)) }
+    }
+
+    @Test
+    fun `a link to a hidden page keeps its text but not the link`() {
+        val hiding = AppProperties(hiddenPages = listOf("privacy"))
+        val about = ContentPageRenderer(hiding, AiProperties(apiKey = ""), ContentPages(hiding)).renderBody(ContentPage.ABOUT)
+
+        assertThat(about).contains("the Privacy Policy for the details", """<a href="/terms">""")
+            .doesNotContain("""href="/privacy"""")
+    }
+
+    @Test
+    fun `hidden pages are matched by name, ignoring case and spaces`() {
+        val pages = ContentPages(AppProperties(hiddenPages = listOf(" About", "FAQ ", "")))
+        assertThat(pages.shown).containsExactly(ContentPage.TERMS, ContentPage.PRIVACY)
+        assertThat(ContentPages(appProperties).shown).containsExactlyElementsOf(ContentPage.entries)
+    }
+
+    @Test
+    fun `an unknown page name stops startup`() {
+        assertThatThrownBy { ContentPages(AppProperties(hiddenPages = listOf("faq", "blog"))) }
+            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessageContaining("blog")
+    }
+
+    @Test
     fun `every page path is unique and resolves back to its page`() {
         ContentPage.entries.forEach { assertThat(ContentPage.forPath(it.path)).isEqualTo(it) }
+        ContentPage.entries.forEach { assertThat(ContentPage.forSlug(it.slug)).isEqualTo(it) }
         assertThat(ContentPage.forPath("/settings")).isNull()
+        assertThat(ContentPage.forSlug("settings")).isNull()
     }
 }

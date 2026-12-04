@@ -387,12 +387,15 @@ function LoginModal({
 
                 {/* <p className={styles.moreNote}>{t('login.modal.moreWays')}</p> */}
 
-                <p className={styles.fine}>
-                    <Trans
-                        i18nKey="login.modal.fine"
-                        components={{ terms: <Link to="/terms" />, privacy: <Link to="/privacy" /> }}
-                    />
-                </p>
+                {/* Agreeing to terms that aren't published makes no sense: an instance without either page has no fine print. */}
+                {config.contentPages.includes('terms') && config.contentPages.includes('privacy') && (
+                    <p className={styles.fine}>
+                        <Trans
+                            i18nKey="login.modal.fine"
+                            components={{ terms: <Link to="/terms" />, privacy: <Link to="/privacy" /> }}
+                        />
+                    </p>
+                )}
 
                 {import.meta.env.DEV && (
                     <button type="button" className={styles.devBtn} onClick={onDevLogin} disabled={busy}>

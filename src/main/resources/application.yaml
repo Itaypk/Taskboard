@@ -74,6 +74,8 @@ tasker:
     # Hard cap on simultaneously unclaimed accounts — a surge safety valve, separate from the
     # inactivity-based cleanup sweep. Deliberately generous.
     unclaimed-account-cap: ${TASKER_UNCLAIMED_ACCOUNT_CAP:1000}
+    # Comma-separated content pages not to serve: any of terms, privacy, about, faq.
+    hidden-pages: ${TASKER_HIDDEN_PAGES:}
   # Count caps that stop runaway growth (a looping script, repeated imports or board copies); far above
   # real use. Open = to-do. "Account" counts every board the user is a member of. See UsageLimitProperties.
   limits:

@@ -19,6 +19,8 @@ data class PublicConfigResponse(
     val calendarSources: Boolean,
     /** True when users can pick public holiday calendars for the planner (`tasker.calendar-sources.holidays-enabled`, needs AI). */
     val holidayCalendars: Boolean,
+    /** The content pages this instance serves, by name (`terms`, `privacy`, `about`, `faq`); see `ContentPages`. */
+    val contentPages: List<String>,
 )
 
 /** What the instance calls itself, and where users can reach whoever runs it. */

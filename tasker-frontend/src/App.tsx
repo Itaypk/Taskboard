@@ -14,7 +14,7 @@ import AppFooter from './components/AppFooter';
 import { lazyComponent, useLazyComponent } from './lazyComponent';
 import { notifyToast } from './toast';
 import './App.css';
-import { useBranding } from './publicConfig';
+import { isContentPageShown, useBranding } from './publicConfig';
 import { useDocumentTitle } from './documentTitle';
 import { prerenderedHtml } from './prerendered';
 
@@ -68,10 +68,11 @@ export default function App() {
   return (
     <>
       <Routes>
-        <Route path="/terms" element={<LazyContentPage><TermsPage /></LazyContentPage>} />
-        <Route path="/privacy" element={<LazyContentPage><PrivacyPage /></LazyContentPage>} />
-        <Route path="/about" element={<LazyContentPage><AboutPage /></LazyContentPage>} />
-        <Route path="/faq" element={<LazyContentPage><FaqPage /></LazyContentPage>} />
+        {/* A page the instance turned off falls through to the 404 route, like the server's 404 for it. */}
+        {isContentPageShown('terms') && <Route path="/terms" element={<LazyContentPage><TermsPage /></LazyContentPage>} />}
+        {isContentPageShown('privacy') && <Route path="/privacy" element={<LazyContentPage><PrivacyPage /></LazyContentPage>} />}
+        {isContentPageShown('about') && <Route path="/about" element={<LazyContentPage><AboutPage /></LazyContentPage>} />}
+        {isContentPageShown('faq') && <Route path="/faq" element={<LazyContentPage><FaqPage /></LazyContentPage>} />}
         <Route path="/email-login" element={<Lazy><EmailLoginConfirmPage /></Lazy>} />
         <Route path="/email-verify" element={<Lazy><EmailVerifyConfirmPage /></Lazy>} />
         <Route path="/invite" element={<Lazy><InvitePage /></Lazy>} />

@@ -2,14 +2,11 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import LanguageSelector from './LanguageSelector';
+import { isContentPageShown } from '../publicConfig';
 import styles from './AppFooter.module.css';
 
-const LINKS = [
-    { to: '/about', key: 'about' },
-    { to: '/faq', key: 'faq' },
-    { to: '/terms', key: 'terms' },
-    { to: '/privacy', key: 'privacy' },
-] as const;
+/** The content pages, in footer order. */
+const PAGES = ['about', 'faq', 'terms', 'privacy'] as const;
 
 /** Public source repository (AGPL-3.0). Update here if the repository is renamed or moved. */
 const SOURCE_URL = 'https://github.com/Itaypk/Taskboard';
@@ -41,6 +38,8 @@ export default function AppFooter({ showLanguage = false }: { showLanguage?: boo
     const { t } = useTranslation();
     const compact = useSyncExternalStore(subscribeToCompact, isCompact, () => false);
     const [open, setOpen] = useState(false);
+    // Pages this instance turned off are left out.
+    const links = PAGES.filter(isContentPageShown).map(key => ({ to: `/${key}`, key }));
     const wrapRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -60,7 +59,7 @@ export default function AppFooter({ showLanguage = false }: { showLanguage?: boo
     if (!compact) {
         return (
             <footer className={styles.footer}>
-                {LINKS.map(({ to, key }) => (
+                {links.map(({ to, key }) => (
                     <Link key={to} to={to} className={styles.link}>{t(`footer.${key}`)}</Link>
                 ))}
                 <a href={SOURCE_URL} className={styles.link} target="_blank" rel="noopener noreferrer">
@@ -86,7 +85,7 @@ export default function AppFooter({ showLanguage = false }: { showLanguage?: boo
                 </button>
                 {open && (
                     <ul className={styles.menu} role="menu">
-                        {LINKS.map(({ to, key }) => (
+                        {links.map(({ to, key }) => (
                             <li key={to} role="none">
                                 <Link role="menuitem" to={to} className={styles.menuItem} onClick={() => setOpen(false)}>
                                     {t(`footer.${key}`)}

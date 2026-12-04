@@ -118,6 +118,8 @@ A public instance must use its own name, logo and icons rather than Backlog.fyi'
 
 - `TASKER_APP_NAME`, `TASKER_SUPPORT_EMAIL`, `TASKER_ABUSE_EMAIL` in `.env` change the name and the
   contact addresses everywhere: page titles and link previews, emails, the bot, the assistant.
+- The About, FAQ, Terms and Privacy pages describe the hosted instance (backlog.fyi), its operator and
+  its legal terms. `TASKER_HIDDEN_PAGES` (e.g. `about,faq,terms,privacy`) turns any of them off.
 - Icons: put replacement files (`favicon.ico`, `favicon-16x16.png`, `favicon-32x32.png`, `favicon-48x48.png`,
   `apple-touch-icon.png`, `icon-192x192.png`, `icon-512x512.png`, `og-image.png`) in a directory,
   mount it into the `app` service and list it ahead of the bundled files:
