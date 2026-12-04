@@ -573,7 +573,8 @@
     "backHome": "חזרה ל‑{{appName}}",
     "aboutTitle": "אודות",
     "faqTitle": "שאלות נפוצות",
-    "englishOnly": "דף זה זמין באנגלית בלבד."
+    "englishOnly": "דף זה זמין באנגלית בלבד.",
+    "loadFailed": "לא ניתן לטעון את הדף. כדאי לבדוק את החיבור ולנסות שוב."
   },
   "boardFilter": {
     "todo": "לביצוע",

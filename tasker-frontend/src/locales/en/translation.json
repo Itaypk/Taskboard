@@ -555,7 +555,8 @@
     "backHome": "Back to {{appName}}",
     "aboutTitle": "About",
     "faqTitle": "Frequently asked questions",
-    "englishOnly": "This page is available in English only."
+    "englishOnly": "This page is available in English only.",
+    "loadFailed": "Couldn't load this page. Check your connection and try again."
   },
   "boardFilter": {
     "todo": "To do",

@@ -45,8 +45,24 @@ class ContentPageRendererTest {
     }
 
     @Test
+    fun `links out of the app open in a new tab, our own pages and mail links don't`() {
+        assertThat(renderer.renderBody(ContentPage.ABOUT)).contains(
+            """<a href="https://github.com/Itaypk/Taskboard" target="_blank" rel="noopener noreferrer">""",
+            """<a href="/privacy">""",
+            """<a href="mailto:help@acme.test">""",
+        )
+    }
+
+    @Test
+    fun `the cached body is the rendered body`() {
+        ContentPage.entries.forEach { assertThat(renderer.body(it)).isEqualTo(renderer.renderBody(it)) }
+    }
+
+    @Test
     fun `every page path is unique and resolves back to its page`() {
         ContentPage.entries.forEach { assertThat(ContentPage.forPath(it.path)).isEqualTo(it) }
+        ContentPage.entries.forEach { assertThat(ContentPage.forSlug(it.slug)).isEqualTo(it) }
         assertThat(ContentPage.forPath("/settings")).isNull()
+        assertThat(ContentPage.forSlug("settings")).isNull()
     }
 }

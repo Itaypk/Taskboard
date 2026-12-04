@@ -265,6 +265,8 @@ class SecurityConfiguration(
                 authorize(HttpMethod.GET, "/api/version", permitAll)
                 // Login options for the anonymous login page (see PublicConfigController).
                 authorize(HttpMethod.GET, "/api/public/config", permitAll)
+                // The static content pages' text, for the SPA's client-side navigation (see ContentPageController).
+                authorize(HttpMethod.GET, "/api/public/content/*", permitAll)
                 // Emailed digest unsubscribe (#426): the token in the query is the credential, and
                 // mail providers' one-click POST carries no session or CSRF token.
                 authorize("/api/digest/unsubscribe", permitAll)

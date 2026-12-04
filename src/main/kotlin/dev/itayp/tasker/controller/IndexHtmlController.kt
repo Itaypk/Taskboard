@@ -50,7 +50,7 @@ class IndexHtmlController(
     private val contentPages: Map<ContentPage, Rendered> by lazy {
         val template = indexTemplate ?: return@lazy emptyMap()
         ContentPage.entries.mapNotNull { page ->
-            contentPageRenderer.renderBody(page)?.let { body -> page to Rendered(renderIndex(template, page, body)) }
+            contentPageRenderer.body(page)?.let { body -> page to Rendered(renderIndex(template, page, body)) }
         }.toMap()
     }
 

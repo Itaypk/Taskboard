@@ -209,6 +209,19 @@ function jsonBody(body: unknown): RequestInit {
     };
 }
 
+// --- Static content pages (/terms, /privacy, /about, /faq) ---
+
+export type ContentPageSlug = 'terms' | 'privacy' | 'about' | 'faq';
+
+export interface ContentPageBody {
+    /** The page text, rendered by the server from its markdown. */
+    html: string;
+}
+
+/** Public. The page shows its own error, so no toast. */
+export const fetchContentPage = (slug: ContentPageSlug): Promise<ContentPageBody> =>
+    request<ContentPageBody>(`/api/public/content/${slug}`, {}, { emitErrors: false });
+
 // --- Boards ---
 
 export interface Board {
