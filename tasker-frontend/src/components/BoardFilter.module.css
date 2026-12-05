@@ -65,7 +65,32 @@
   }
 }
 
+/* Phones (#238): tighter chips keep the row on one line in every launched
+   language on a 360px screen (Russian was the one that wrapped). On anything
+   narrower the row scrolls sideways instead of wrapping. The auto margins on
+   the first and last chip center the row while it fits; unlike
+   `justify-content: center`, they don't push the first chip out of reach once
+   it overflows. The block padding leaves room for the selected chip's shadow,
+   which the scroll container would otherwise clip. */
 @media (max-width: 600px) {
   .labelFull { display: none; }
   .labelShort { display: inline; }
+  .row {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-block: 2px 12px;
+    margin-block: -2px -12px;
+  }
+  .row::-webkit-scrollbar { display: none; }
+  .chip {
+    flex-shrink: 0;
+    white-space: nowrap;
+    letter-spacing: 0.06em;
+    padding: 6px 8px;
+  }
+  .chip:first-child { margin-inline-start: auto; }
+  .chip:last-child { margin-inline-end: auto; }
 }
