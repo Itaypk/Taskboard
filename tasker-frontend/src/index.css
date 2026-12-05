@@ -3,6 +3,12 @@
 /* ─── Reset ────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+/* Arabic is a cursive script: tracking pulls its joined letters apart, so the
+   letter-spacing the small-caps labels and chips use (tuned for Latin
+   uppercase) is switched off wherever the text is Arabic. `!important` because
+   it must beat every component's own letter-spacing. */
+:lang(ar) { letter-spacing: normal !important; }
+
 /* ─── Design tokens ────────────────────────────────────── */
 :root {
   /* Wall */
