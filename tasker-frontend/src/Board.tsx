@@ -48,6 +48,7 @@ import { DEFAULT_SETTINGS } from './data';
 import { fetchBoards, createBoard, duplicateBoard, fetchTasks, fetchCategories, fetchUserSettings, fetchTags, updateTag, fetchCurrentPlan, fetchSync, createTask, updateTask, deleteTask, duplicateTask, moveTaskToBoard, reorderTask, removeTaskFromPlan, clearTutorialTasks, addTaskToPlan, changeTaskSlot, notifyError, fetchMembers, setTaskAssignee, type TaskStatusFilter, type Board, type BoardMember } from './api';
 import { notifyToast } from './toast';
 import { formatDate } from './i18n/format';
+import { useOfflineNotice } from './offline/useOfflineNotice';
 import type { Task, UserSettings, Tag, CurrentPlan, TaskFilter, ViewMode } from './types';
 import { sortTasks, isSortMode, type SortMode } from './sort';
 import { toggleChecklistItem } from './checklist';
@@ -219,6 +220,12 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
   );
 
+  // Bumped when the network comes back after the board was painted (partly) from the offline copy,
+  // so every load below runs again against the live server.
+  const [reloadKey, setReloadKey] = useState(0);
+  const reloadAll = useCallback(() => setReloadKey(k => k + 1), []);
+  useOfflineNotice(reloadAll);
+
   // User-scoped bootstrap: the board list plus settings and the (per-user) current plan. Picks the
   // active board from a `?board=` link, else the last-used one in localStorage, else the default board.
   useEffect(() => {
@@ -246,7 +253,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
         setLoading(false);
       }
     })();
-  }, []);
+  }, [reloadKey]);
 
   // Board-scoped reference data (categories live on the board, tags too) reloads on each switch.
   useEffect(() => {
@@ -260,7 +267,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
       })
       .catch(e => console.error('Failed to load board reference data', e));
     return () => { cancelled = true; };
-  }, [activeBoardId]);
+  }, [activeBoardId, reloadKey]);
 
   // Members back the assignee chips/picker and claim actions; only fetched for shared boards
   // (>1 member) so single-member boards make no extra request and look exactly like before.
@@ -274,7 +281,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
       .then(m => { if (!cancelled) setMemberData({ boardId: activeBoardId, members: m }); })
       .catch(e => console.error('Failed to load members', e));
     return () => { cancelled = true; };
-  }, [activeBoardId, boards]);
+  }, [activeBoardId, boards, reloadKey]);
 
   // Tasks reload when the board or the status filter changes. 'plan' reuses the open-tasks fetch
   // and applies plan-membership client-side; 'recurring' needs the full list, since the open-tasks
@@ -288,7 +295,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
       .catch(e => console.error('Failed to load tasks', e))
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [activeBoardId, fetchStatus]);
+  }, [activeBoardId, fetchStatus, reloadKey]);
 
   const drawerOpen   = selectedId !== null || isCreating;
 
