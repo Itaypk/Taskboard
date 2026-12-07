@@ -1,0 +1,36 @@
+# Single-jar mode: `java -jar <jar> --spring.profiles.active=standalone` runs a private instance with
+# no configuration at all. Data lives in an H2 file database under the data directory, next to the
+# encryption key and the sign-in users file that StandaloneEnvironmentPostProcessor creates on first
+# start. Meant for one machine (localhost): the session cookie isn't `Secure` outside `prod`, so an
+# instance others reach over the network belongs behind HTTPS (see docs/SELF-HOSTING.md).
+
+spring:
+  datasource:
+    url: jdbc:h2:file:${tasker.standalone.data-dir}/backlog
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+logging:
+  level:
+    dev.itayp.tasker: INFO
+
+tasker:
+  standalone:
+    data-dir: ${TASKER_DATA_DIR:./backlog-data}
+  app:
+    base-url: ${TASKER_APP_BASE_URL:http://localhost:${server.port:8080}}
+  auth:
+    # A private instance: the generated user (or TASKER_LOCAL_USERS) signs in, nobody signs up.
+    registration: ${TASKER_REGISTRATION:closed}
+    demo-enabled: ${TASKER_DEMO_ENABLED:false}
+  telegram:
+    # As in prod: the bot starts once a token is set.
+    enabled: ${TASKER_TELEGRAM_ENABLED:true}
+  prometheus:
+    # Both blank = /actuator/prometheus is closed.
+    username: ${TASKER_PROMETHEUS_USERNAME:}
+    password: ${TASKER_PROMETHEUS_PASSWORD:}
+  encryption:
+    # Blank = read (or generate on first start) <data-dir>/kek. Never the checked-in dev key.
+    kek: ${TASKER_DATA_KEK:}

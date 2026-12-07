@@ -1,10 +1,54 @@
 # Self-hosting
 
-Run your own instance of Backlog.fyi with Docker Compose: the app, PostgreSQL, and optionally Caddy
-for automatic HTTPS. Everything lives in [`deploy/`](../deploy). The full list of settings is
-[`CONFIGURATION.md`](CONFIGURATION.md); this guide covers what a typical instance needs.
+There are two ways to run your own instance of Backlog.fyi:
 
-## What you need
+- **A single jar** on your own computer, with no configuration: the quickest way to try it, or to
+  keep a private backlog on one machine.
+- **Docker Compose**: the app, PostgreSQL, and optionally Caddy for automatic HTTPS. Everything
+  lives in [`deploy/`](../deploy). Use this for an instance other people reach over the network.
+
+The full list of settings is [`CONFIGURATION.md`](CONFIGURATION.md); this guide covers what a
+typical instance needs.
+
+## Single jar
+
+You need Java 25 (`java -version`), for example from [Adoptium](https://adoptium.net). Download the
+jar from the [latest release](https://github.com/Itaypk/Taskboard/releases/latest) and start it:
+
+```bash
+curl -LO https://github.com/Itaypk/Taskboard/releases/latest/download/Taskboard-0.0.1-SNAPSHOT.jar
+java -jar Taskboard-0.0.1-SNAPSHOT.jar --spring.profiles.active=standalone
+```
+
+On the first start the log shows a username (`admin`) and a generated password, once. Open
+<http://localhost:8080> and sign in with them.
+
+Everything is kept in `backlog-data/`, next to where you ran the command (`TASKER_DATA_DIR` changes
+that):
+
+- `backlog.mv.db`: the database (H2).
+- `kek`: the key that encrypts task contents and other personal data. **Without it the database
+  can't be read by anyone, including you.** If you copy your backups somewhere else, keep a copy of
+  this key apart from them.
+- `users`: the sign-in users, one `username:bcrypt-hash` per line, as described in
+  [Signing in](#signing-in). Delete it and restart to get a new `admin` password.
+
+To back up, stop the app and copy the directory. Before upgrading to a newer jar, back up first:
+an upgrade can come with a newer H2 version that can't open the old file. Going back to the
+previous jar with the backup gets you running again, and **Settings → Export my data** gives you a
+file you can import into the new version.
+
+Every setting in [`CONFIGURATION.md`](CONFIGURATION.md) still works, as environment variables or
+`--name=value` arguments, so you can add an AI key, email or Telegram later
+(`TASKER_AI_API_KEY=… java -jar …`). `--server.port=9090` changes the port.
+
+This mode is meant for `localhost`. The session cookie isn't restricted to HTTPS here, so for an
+instance others reach over the network, use Docker Compose (or put the jar behind an HTTPS proxy and
+set `TASKER_APP_BASE_URL`).
+
+## Docker Compose
+
+What you need:
 
 - A Linux host with Docker and the Compose plugin (`docker compose version`). Images are published
   for `amd64` and `arm64`.
