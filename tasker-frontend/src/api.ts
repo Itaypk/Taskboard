@@ -394,6 +394,10 @@ export const fetchPlans = (): Promise<PlanSummary[]> =>
 export const createTask = (boardId: string, payload: Omit<Task, 'id' | 'createdAt' | 'sortKey'>, config?: RequestConfig): Promise<Task> =>
     apiRequest(`/boards/${boardId}/tasks`, { method: 'POST', ...jsonBody(payload) }, config);
 
+export const fetchTask = (boardId: string, id: string, config?: RequestConfig): Promise<Task> =>
+    apiRequest(`/boards/${boardId}/tasks/${id}`, {}, config);
+
+/** Full replace. Send the `version` the payload was built from; a stale one fails with a 409 (see `taskConflict.ts`). */
 export const updateTask = (boardId: string, id: string, payload: Omit<Task, 'id' | 'createdAt' | 'sortKey'>, config?: RequestConfig): Promise<Task> =>
     apiRequest(`/boards/${boardId}/tasks/${id}`, { method: 'PUT', ...jsonBody(payload) }, config);
 

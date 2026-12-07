@@ -135,6 +135,21 @@ curl -sX PATCH "$BACKLOG_URL/api/external/v1/tasks/$ID" \
 `tags` is the one field that replaces rather than merges: sending `{"tags":["a"]}` leaves the task
 with exactly one tag. Omit it to leave tags alone; `{"clear":["tags"]}` removes them all.
 
+When your change builds on what you read (rewriting the description, ticking a checklist item,
+adding a tag to the ones it has), make it conditional: every task carries a `version` (also the
+`ETag` header on single-task responses), and `If-Match` refuses the write if someone changed the
+task since you read it.
+
+```bash
+curl -sX PATCH "$BACKLOG_URL/api/external/v1/tasks/$ID" \
+  -H "Authorization: Bearer $BACKLOG_TOKEN" -H 'Content-Type: application/json' \
+  -H 'If-Match: "7"' \
+  -d '{"description":"- [x] book venue\n- [ ] send invites"}'
+```
+
+A 412 means the task changed since you read it and nothing was saved: GET it again and redo your
+change on the fresh copy. A 409 without `If-Match` means it changed mid-update; just resend.
+
 Clearable: `description`, `url`, `priority`, `deadline`, `estimatedMinutes`, `relevantFrom`, `tags`.
 
 ### Completing

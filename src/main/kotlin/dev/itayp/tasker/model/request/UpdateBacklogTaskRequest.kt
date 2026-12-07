@@ -35,4 +35,11 @@ data class UpdateBacklogTaskRequest(
      * request from a task must carry the current rule forward or recurrence is silently switched off.
      */
     @field:Valid val recurrence: RecurrenceInput? = null,
+    /**
+     * The task's `version` as the caller last saw it (#450). A mismatch means someone else changed
+     * the task in between, and the update is refused rather than overwriting their change. Null skips
+     * the check: server-side callers rebuild the request from the row they just read, and a browser
+     * tab still running a bundle from before this field existed doesn't send it.
+     */
+    val version: Long? = null,
 )

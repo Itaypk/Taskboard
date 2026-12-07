@@ -76,4 +76,6 @@ data class BacklogTask(
     val lastCompletedOn: LocalDate? = null,
     /** Set on a completed-occurrence copy: the recurring original it was saved from. */
     val recurrenceSourceId: UUID? = null,
+    /** Optimistic-lock version (#450): echoed back on an edit so a stale copy can't overwrite a newer one. */
+    val version: Long = 0,
 )

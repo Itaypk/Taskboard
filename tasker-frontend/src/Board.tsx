@@ -45,7 +45,8 @@ import { SaveAccountModal } from './components/SaveAccountModal';
 import { QuickAddModal } from './components/QuickAddModal';
 import { BoardSettingsModal } from './components/BoardSettingsModal';
 import { DEFAULT_SETTINGS } from './data';
-import { fetchBoards, createBoard, duplicateBoard, fetchTasks, fetchCategories, fetchUserSettings, fetchTags, updateTag, fetchCurrentPlan, fetchSync, createTask, updateTask, deleteTask, duplicateTask, moveTaskToBoard, reorderTask, removeTaskFromPlan, clearTutorialTasks, addTaskToPlan, changeTaskSlot, notifyError, fetchMembers, setTaskAssignee, type TaskStatusFilter, type Board, type BoardMember } from './api';
+import { fetchBoards, createBoard, duplicateBoard, fetchTasks, fetchCategories, fetchUserSettings, fetchTags, updateTag, fetchCurrentPlan, fetchSync, createTask, deleteTask, duplicateTask, moveTaskToBoard, reorderTask, removeTaskFromPlan, clearTutorialTasks, addTaskToPlan, changeTaskSlot, notifyError, fetchMembers, setTaskAssignee, type TaskStatusFilter, type Board, type BoardMember } from './api';
+import { payloadOf, saveTaskEdit, TaskEditConflictError } from './taskConflict';
 import { notifyToast } from './toast';
 import { formatDate } from './i18n/format';
 import { useOfflineNotice } from './offline/useOfflineNotice';
@@ -459,7 +460,17 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
         saved = await createTask(activeBoardId, payload, { emitErrors: false });
         setTasks(prev => [...prev, saved]);
       } else {
-        saved = await updateTask(activeBoardId, updated.id, payload, { emitErrors: false });
+        // `updated.version` is the copy the drawer's form was built from; the rest of `base` is what
+        // a conflict is measured against.
+        const original = tasks.find(t => t.id === updated.id);
+        const base = { ...(original ?? { ...updated, sortKey: '' }), version: updated.version };
+        try {
+          saved = await saveTaskEdit(activeBoardId, base, () => payload, 'ask', { emitErrors: false });
+        } catch (e) {
+          // Show the drawer the latest copy, so "save mine anyway" builds on its version.
+          if (e instanceof TaskEditConflictError) setTasks(prev => prev.map(t => t.id === e.latest.id ? e.latest : t));
+          throw e;
+        }
         setTasks(prev => prev.map(t => t.id === saved.id ? saved : t));
       }
 
@@ -563,13 +574,12 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
   const handleMarkTodo = useCallback((id: string, latest?: Task) => {
     const task = latest ?? tasks.find(t => t.id === id) ?? archivedTasks.find(t => t.id === id);
     if (!task || !activeBoardId) return;
-    const { id: _id, createdAt: _ca, sortKey: _sk, ...payload } = task;
-    updateTask(activeBoardId, id, { ...payload, status: 'todo' }).then(() => {
+    saveTaskEdit(activeBoardId, task, from => ({ ...payloadOf(from), status: 'todo' }), 'reapply').then(saved => {
       setTasks(prev => {
         const existing = prev.find(t => t.id === id);
         return existing
-          ? prev.map(t => t.id === id ? { ...task, status: 'todo' } : t)
-          : [...prev, { ...task, status: 'todo' }];
+          ? prev.map(t => t.id === id ? saved : t)
+          : [...prev, saved];
       });
       setArchivedTasks(prev => prev.filter(t => t.id !== id));
     }).catch(e => {
@@ -607,8 +617,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
     // Fires for recurring tasks too — the row stays put, but the occurrence was still completed.
     // Capped so a burst of completions doesn't fill the screen with balloons.
     setCelebrations(prev => [...prev, ++celebrationSeq.current].slice(-3));
-    const { id: _id, createdAt: _ca, sortKey: _sk, ...payload } = task;
-    updateTask(activeBoardId, id, { ...payload, status: 'done' }).then(saved => {
+    saveTaskEdit(activeBoardId, task, from => ({ ...payloadOf(from), status: 'done' }), 'reapply').then(saved => {
       announceCompletion(saved);
       setTimeout(() => {
         // Trust the response: a recurring task comes back `todo` with its next relevantFrom/deadline.
@@ -638,20 +647,27 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
     const setDescription = (value: string) =>
       setTasks(prev => prev.map(t => t.id === id ? { ...t, description: value } : t));
     setDescription(description);
-    const { id: _id, createdAt: _ca, sortKey: _sk, ...payload } = task;
-    updateTask(activeBoardId, id, { ...payload, description }).catch(e => {
+    // `ask`, not `reapply`: the item is picked by position, which means nothing in a note someone
+    // else has since rewritten.
+    saveTaskEdit(activeBoardId, task, from => ({ ...payloadOf(from), description }), 'ask').then(saved => {
+      setTasks(prev => prev.map(t => t.id === id ? saved : t));
+    }).catch(e => {
+      if (e instanceof TaskEditConflictError) {
+        setTasks(prev => prev.map(t => t.id === id ? e.latest : t));
+        notifyToast({ key: 'task-edit-conflict', message: t('toast.checklistConflict') });
+        return;
+      }
       console.error('Failed to toggle checklist item', e);
       setDescription(task.description!);
     });
-  }, [tasks, activeBoardId]);
+  }, [tasks, activeBoardId, t]);
 
   /** Brings a waiting recurring task back now (e.g. after an accidental "done"). The server re-derives the deadline. */
   const handleDoItNow = useCallback(async (id: string) => {
     const task = tasks.find(t => t.id === id);
     if (!task || !activeBoardId) return;
-    const { id: _id, createdAt: _ca, sortKey: _sk, ...payload } = task;
     try {
-      const saved = await updateTask(activeBoardId, id, { ...payload, relevantFrom: todayIso() });
+      const saved = await saveTaskEdit(activeBoardId, task, from => ({ ...payloadOf(from), relevantFrom: todayIso() }), 'reapply');
       setTasks(prev => prev.map(t => t.id === id ? saved : t));
     } catch (e) {
       console.error('Failed to bring recurring task forward', e);

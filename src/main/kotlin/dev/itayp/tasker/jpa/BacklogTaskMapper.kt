@@ -31,6 +31,7 @@ fun BacklogTaskEntity.toDomain(crypto: BoardCryptoService): BacklogTask {
         recurrence = recurrence,
         lastCompletedOn = lastCompletedOn,
         recurrenceSourceId = recurrenceSourceId,
+        version = version ?: 0,
     )
 }
 

@@ -110,6 +110,15 @@ class BacklogTaskEntity {
     @Column(name = "recurrence_source_id")
     var recurrenceSourceId: UUID? = null
 
+    /**
+     * Optimistic-lock counter (#450), incremented by Hibernate on every write through the entity.
+     * Null only before the first persist, which is also how Spring Data tells a new task from a
+     * loaded one. Bulk JPQL updates in [dev.itayp.tasker.repository.BacklogTaskRepository] bypass it.
+     */
+    @Version
+    @Column(name = "version", nullable = false)
+    var version: Long? = null
+
     var recurrence: TaskRecurrence?
         get() = recurrenceKind?.let { TaskRecurrence(it, recurrenceEvery, recurrenceDay, recurrenceMonth, dueWithinDays) }
         set(value) {

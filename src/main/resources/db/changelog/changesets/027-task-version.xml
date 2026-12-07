@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Optimistic concurrency for tasks (GitHub issue #450). Hibernate increments `version` on every
+        write through the entity; an edit made from a copy whose version is behind is refused with a
+        409 instead of silently overwriting the newer change. Existing rows start at 0.
+    -->
+    <changeSet id="027-1-task-version" author="tasker">
+        <addColumn tableName="backlog_task">
+            <column name="version" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

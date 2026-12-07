@@ -166,6 +166,8 @@ data class TaskResponse(
     val lastCompletedOn: String?,
     /** Read-only. Non-null marks a completed-occurrence copy, pointing at its recurring original. */
     val recurrenceSourceId: String?,
+    /** Echo it in `PUT` so an edit made from a stale copy is refused with a 409 rather than overwriting (#450). */
+    val version: Long,
 )
 
 data class RecurrenceResponse(
@@ -232,6 +234,7 @@ fun BacklogTask.toResponse() = TaskResponse(
     recurrence = recurrence?.toResponse(),
     lastCompletedOn = lastCompletedOn?.toString(),
     recurrenceSourceId = recurrenceSourceId?.toString(),
+    version = version,
 )
 
 fun BacklogTaskCategory.toResponse() = CategoryResponse(
