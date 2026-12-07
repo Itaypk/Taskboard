@@ -7,6 +7,8 @@ import dev.itayp.tasker.config.AppProperties
 import dev.itayp.tasker.crypto.UserCryptoService
 import dev.itayp.tasker.jpa.AuthIdentityEntity
 import dev.itayp.tasker.jpa.AuthProvider
+import dev.itayp.tasker.metrics.AccountConflictMetrics
+import dev.itayp.tasker.metrics.LoginProvider
 import dev.itayp.tasker.ratelimit.RateLimiter
 import dev.itayp.tasker.repository.AuthIdentityRepository
 import dev.itayp.tasker.repository.UserRepository
@@ -39,6 +41,7 @@ class EmailVerificationService(
     private val userCrypto: UserCryptoService,
     private val emailDomainBlocklistService: EmailDomainBlocklistService,
     @Qualifier("emailVerificationRateLimiter") private val rateLimiter: RateLimiter,
+    private val conflictMetrics: AccountConflictMetrics,
 ) {
 
     private val log = LoggerFactory.getLogger(EmailVerificationService::class.java)
@@ -53,10 +56,13 @@ class EmailVerificationService(
         // An address can back at most one account (unique email_hash). Refuse rather than let the
         // unique constraint surface as a 500 — and don't let one user claim another's address.
         val owner = userRepository.findByEmailHash(emailHash)
+        val user = userRepository.findById(userId).orElseThrow { NoSuchElementException("User not found") }
         if (owner != null && owner.id != userId) {
+            // The user just found out they have a second account; counted as merge demand (#252).
+            conflictMetrics.record(LoginProvider.EMAIL, user.claimed)
+            log.info("Email verification refused: address belongs to account {} (claimed={})", owner.id, user.claimed)
             throw EmailAlreadyLinkedException()
         }
-        val user = userRepository.findById(userId).orElseThrow { NoSuchElementException("User not found") }
 
         val now = clock.instant()
         val token = CapabilityTokens.generate()

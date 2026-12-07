@@ -5,9 +5,11 @@ import dev.itayp.tasker.crypto.newTestUserCryptoService
 import dev.itayp.tasker.jpa.AuthIdentityEntity
 import dev.itayp.tasker.jpa.AuthProvider
 import dev.itayp.tasker.jpa.UserEntity
+import dev.itayp.tasker.metrics.AccountConflictMetrics
 import dev.itayp.tasker.repository.AuthIdentityRepository
 import dev.itayp.tasker.repository.UserRepository
 import dev.itayp.tasker.security.google.GoogleAuthData
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -32,10 +34,15 @@ class AccountLinkServiceTest {
     private val fixedNow = Instant.parse("2026-04-21T12:00:00Z")
     private val clock = Clock.fixed(fixedNow, ZoneOffset.UTC)
     private val crypto = newTestUserCryptoService()
+    private val meterRegistry = SimpleMeterRegistry()
+    private val conflictMetrics = AccountConflictMetrics(meterRegistry)
 
     private val service by lazy {
-        AccountLinkService(userRepository, authIdentityRepository, crypto, userSettingsService, eventPublisher, clock)
+        AccountLinkService(userRepository, authIdentityRepository, crypto, userSettingsService, eventPublisher, conflictMetrics, clock)
     }
+
+    private fun conflicts(provider: String, account: String): Double? =
+        meterRegistry.find(AccountConflictMetrics.NAME).tags("provider", provider, "account", account).counter()?.count()
 
     private val userId = UUID.fromString("00000000-0000-0000-0000-0000000000a1")
 
@@ -87,6 +94,7 @@ class AccountLinkServiceTest {
         assertThat(result).isEqualTo(LinkResult.ConflictOwnedByAnother)
         verify(userRepository, never()).save(any<UserEntity>())
         verify(userSettingsService, never()).upgradeToStandardOnClaim(any())
+        assertThat(conflicts("telegram", "unclaimed")).isEqualTo(1.0)
     }
 
     @Test
@@ -218,9 +226,12 @@ class AccountLinkServiceTest {
     fun `linkGoogle refuses a Google account owned by someone else`() {
         whenever(authIdentityRepository.findByProviderAndProviderUserId(AuthProvider.GOOGLE, "g-1"))
             .thenReturn(AuthIdentityEntity().apply { this.userId = UUID.randomUUID() })
+        whenever(userRepository.findById(userId)).thenReturn(Optional.of(UserEntity().apply { id = userId; claimed = true }))
 
         assertThat(service.linkGoogle(userId, googleData())).isEqualTo(LinkResult.ConflictOwnedByAnother)
         verify(authIdentityRepository, never()).save(any<AuthIdentityEntity>())
+        assertThat(conflicts("google", "claimed")).isEqualTo(1.0)
+        assertThat(conflicts("google", "unclaimed")).isNull()
     }
 
     @Test

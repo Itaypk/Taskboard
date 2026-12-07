@@ -4,6 +4,8 @@ import dev.itayp.nescioquid.telegram.TelegramAuthData
 import dev.itayp.tasker.crypto.UserCryptoService
 import dev.itayp.tasker.jpa.AuthIdentityEntity
 import dev.itayp.tasker.jpa.AuthProvider
+import dev.itayp.tasker.metrics.AccountConflictMetrics
+import dev.itayp.tasker.metrics.LoginProvider
 import dev.itayp.tasker.repository.AuthIdentityRepository
 import dev.itayp.tasker.repository.UserRepository
 import dev.itayp.tasker.security.google.GoogleAuthData
@@ -32,6 +34,7 @@ class AccountLinkService(
     private val userCrypto: UserCryptoService,
     private val userSettingsService: UserSettingsService,
     private val eventPublisher: ApplicationEventPublisher,
+    private val conflictMetrics: AccountConflictMetrics,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(AccountLinkService::class.java)
@@ -45,7 +48,7 @@ class AccountLinkService(
         val key = data.telegramId.toString()
         val existing = authIdentityRepository.findByProviderAndProviderUserId(AuthProvider.TELEGRAM, key)
         if (existing != null) {
-            return if (existing.userId == userId) LinkResult.AlreadyLinked else LinkResult.ConflictOwnedByAnother
+            return if (existing.userId == userId) LinkResult.AlreadyLinked else conflict(userId, existing.userId, LoginProvider.TELEGRAM)
         }
         val user = userRepository.findById(userId).orElseThrow { NoSuchElementException("User not found") }
         // users.telegram_id is single-valued, so a user holds at most one Telegram account.
@@ -88,7 +91,7 @@ class AccountLinkService(
     fun linkGoogle(userId: UUID, data: GoogleAuthData): LinkResult {
         val existing = authIdentityRepository.findByProviderAndProviderUserId(AuthProvider.GOOGLE, data.subject)
         if (existing != null) {
-            return if (existing.userId == userId) LinkResult.AlreadyLinked else LinkResult.ConflictOwnedByAnother
+            return if (existing.userId == userId) LinkResult.AlreadyLinked else conflict(userId, existing.userId, LoginProvider.GOOGLE)
         }
         val identities = authIdentityRepository.findAllByUserId(userId)
         if (identities.any { it.provider == AuthProvider.GOOGLE }) return LinkResult.AlreadyHasProvider
@@ -115,6 +118,14 @@ class AccountLinkService(
         userSettingsService.upgradeToStandardOnClaim(userId)
         log.info("Linked google identity to user {}", userId)
         return LinkResult.Success
+    }
+
+    /** The user just found out they have a second account; counted as merge demand (#252). */
+    private fun conflict(userId: UUID, ownerId: UUID?, provider: LoginProvider): LinkResult {
+        val claimed = userRepository.findById(userId).map { it.claimed }.orElse(false)
+        conflictMetrics.record(provider, claimed)
+        log.info("Link refused: {} identity belongs to account {} (claimed={})", provider.name.lowercase(), ownerId, claimed)
+        return LinkResult.ConflictOwnedByAnother
     }
 
     private fun newIdentity(userId: UUID, provider: String, providerUserId: String, now: Instant) =
