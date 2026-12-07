@@ -60,7 +60,10 @@ counter — one final outcome per email, after the scheduling sender's retries;
 channel}` counter, via `QuickAddMetrics`), and `dev.itayp.tasker.metrics.LoginMetrics` (`tasker.auth.login{provider,
 mode, outcome}` — one count per sign-in attempt; `outcome="error"` means the
 provider exchange or verification failed, e.g. Telegram's token endpoint or JWKS,
-and is the one worth alerting on). They are scraped from `/actuator/prometheus` (HTTP Basic auth — see
+and is the one worth alerting on), and `dev.itayp.tasker.metrics.AccountConflictMetrics`
+(`tasker.auth.account.conflict{provider, account}` — a signed-in user tried to link a login
+method or verify an address that belongs to another account; the demand signal for account
+merging, see `docs/ACCOUNT-MERGE.md`). They are scraped from `/actuator/prometheus` (HTTP Basic auth — see
 `PrometheusAuthProperties`). The recent-log-lines panel instead queries
 structured logs directly via LogQL, independent of the Prometheus scrape.
 

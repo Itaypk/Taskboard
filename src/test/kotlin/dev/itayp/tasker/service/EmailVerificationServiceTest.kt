@@ -7,10 +7,13 @@ import dev.itayp.tasker.config.AppProperties
 import dev.itayp.tasker.crypto.newTestUserCryptoService
 import dev.itayp.tasker.jpa.AuthProvider
 import dev.itayp.tasker.jpa.UserEntity
+import dev.itayp.tasker.metrics.AccountConflictMetrics
 import dev.itayp.tasker.ratelimit.InMemoryRateLimiter
 import dev.itayp.tasker.repository.AuthIdentityRepository
 import dev.itayp.tasker.repository.UserRepository
 import dev.itayp.tasker.util.CapabilityTokens
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
@@ -43,11 +46,13 @@ class EmailVerificationServiceTest {
     private val userSettingsService: UserSettingsService = mock()
     private val messageSource: MessageSource = mock()
     private val blocklist = EmailDomainBlocklistService(EmailProperties(blockedDomains = setOf("blocked.example")))
+    private val meterRegistry = SimpleMeterRegistry()
+    private val conflictMetrics = AccountConflictMetrics(meterRegistry)
     private val rateLimiter = InMemoryRateLimiter(limit = 5, windowMillis = Duration.ofHours(1).toMillis())
 
     private val service = EmailVerificationService(
         userRepository, authIdentityRepository, outboundChannel, AppProperties(baseUrl = "https://test.local"),
-        clock, emailTemplateEngine, userSettingsService, messageSource, crypto, blocklist, rateLimiter,
+        clock, emailTemplateEngine, userSettingsService, messageSource, crypto, blocklist, rateLimiter, conflictMetrics,
     )
 
     private fun primeSendingMocks() {
@@ -62,6 +67,22 @@ class EmailVerificationServiceTest {
             service.requestVerification(UUID.randomUUID(), "user@blocked.example")
         }
         verifyNoInteractions(userRepository, outboundChannel)
+    }
+
+    @Test
+    fun `requestVerification refuses an address owned by another account and counts the conflict`() {
+        val userId = UUID.randomUUID()
+        val user = UserEntity().apply { id = userId; claimed = false }
+        whenever(userRepository.findById(userId)).thenReturn(Optional.of(user))
+        whenever(userRepository.findByEmailHash(any())).thenReturn(UserEntity().apply { id = UUID.randomUUID() })
+
+        assertThrows<EmailAlreadyLinkedException> { service.requestVerification(userId, "taken@example.com") }
+
+        verify(userRepository, never()).save(any<UserEntity>())
+        verifyNoInteractions(outboundChannel)
+        assertThat(
+            meterRegistry.find(AccountConflictMetrics.NAME).tags("provider", "email", "account", "unclaimed").counter()?.count(),
+        ).isEqualTo(1.0)
     }
 
     @Test
