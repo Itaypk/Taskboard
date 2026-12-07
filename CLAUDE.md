@@ -122,6 +122,18 @@ rule doesn't hide them).
   an agent can self-correct.
 - Remember to clear new user-owned tables in `AccountService.deleteUserData` (`api_token` already is).
 
+## Edit conflicts on tasks
+
+Tasks carry an optimistic-lock `version` (`@Version`, GitHub issue #450). A `PUT` that sends an
+older one is refused with 409 `TASK_EDIT_CONFLICT` (the external API: `If-Match` → 412), and so is
+a write that loses a race at flush (`ObjectOptimisticLockingFailureException`). A missing version
+skips the check, which is what server-side callers (planner, Telegram, recurrence) rely on: they
+read and write in one transaction. The SPA goes through `saveTaskEdit` (`src/taskConflict.ts`):
+one-field actions are redone on the latest copy, edits built on what the user saw are retried only
+when nothing editable changed, otherwise the drawer asks. Every write bumps the version, including
+reorder and plan stamps, which is why that "nothing editable changed" retry exists. Bulk JPQL
+updates (`BacklogTaskRepository`'s `@Modifying` queries) don't bump it.
+
 ## Messaging channels (WhatsApp)
 
 Chat apps as quick-add sources, reactive-only: the bot only ever replies, so no WhatsApp message

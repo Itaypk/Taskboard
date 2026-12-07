@@ -46,6 +46,18 @@ class BacklogTaskController(
         )
     }
 
+    /** One task as it is now; the editor re-reads it after a 409 edit conflict (#450). */
+    @GetMapping("/{id}")
+    fun getBacklogTask(
+        @AuthenticationPrincipal principal: TaskerPrincipal,
+        @PathVariable boardId: UUID,
+        @PathVariable id: UUID,
+    ): ResponseEntity<TaskResponse> {
+        val task = backlogTaskService.getTaskById(principal.userId, boardId, id)
+            ?: return ResponseEntity.notFound().build()
+        return ResponseEntity.ok(task.toResponse())
+    }
+
     /**
      * `null` value with `null` wrapped means "all"; non-null wrapped value means filter to that status.
      * Outer `null` means the param was malformed.

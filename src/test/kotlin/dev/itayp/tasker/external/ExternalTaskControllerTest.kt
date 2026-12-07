@@ -21,12 +21,14 @@ import dev.itayp.tasker.service.BacklogTaskService
 import dev.itayp.tasker.service.BoardMembershipService
 import dev.itayp.tasker.service.BoardService
 import dev.itayp.tasker.service.SortKeyGenerator
+import dev.itayp.tasker.service.TaskEditConflictException
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
@@ -41,6 +43,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.time.Instant
@@ -315,6 +318,86 @@ class ExternalTaskControllerTest(@Autowired val mockMvc: MockMvc) {
         assertThat(sent.categoryId).isEqualTo(categoryId.toString())
         assertThat(sent.tags).hasSize(1)
         assertThat(sent.tags[0].label).isEqualTo("errands")
+    }
+
+    @Test
+    fun `GET one task carries its version as an ETag`() {
+        stubBoards()
+        whenever(backlogTaskService.findTask(userId, taskId)).thenReturn(aTask().copy(version = 7))
+
+        mockMvc.perform(get("$basePath/$taskId").with(authentication(auth)))
+            .andExpect(status().isOk)
+            .andExpect(header().string("ETag", "\"7\""))
+            .andExpect(jsonPath("$.version").value(7))
+    }
+
+    @Test
+    fun `PATCH with a stale If-Match is a 412 and saves nothing`() {
+        whenever(backlogTaskService.findTask(userId, taskId)).thenReturn(aTask().copy(version = 7))
+
+        mockMvc.perform(
+            patch("$basePath/$taskId")
+                .with(authentication(auth))
+                .header("If-Match", "\"6\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"priority":"high"}""")
+        )
+            .andExpect(status().isPreconditionFailed)
+            .andExpect(jsonPath("$.detail", containsString("version 7")))
+
+        verify(backlogTaskService, never()).updateTask(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `PATCH with a matching If-Match pins the write to that version`() {
+        stubBoards()
+        whenever(backlogTaskService.findTask(userId, taskId)).thenReturn(aTask().copy(version = 7))
+        whenever(backlogTaskService.updateTask(eq(userId), eq(boardId), eq(taskId), any()))
+            .thenReturn(aTask(priority = TaskPriority.HIGH).copy(version = 8))
+
+        mockMvc.perform(
+            patch("$basePath/$taskId")
+                .with(authentication(auth))
+                .header("If-Match", "\"7\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"priority":"high"}""")
+        )
+            .andExpect(status().isOk)
+            .andExpect(header().string("ETag", "\"8\""))
+
+        val captor = argumentCaptor<UpdateBacklogTaskRequest>()
+        verify(backlogTaskService).updateTask(eq(userId), eq(boardId), eq(taskId), captor.capture())
+        assertThat(captor.firstValue.version).isEqualTo(7)
+    }
+
+    @Test
+    fun `PATCH with a malformed If-Match is a 400 that shows the expected shape`() {
+        mockMvc.perform(
+            patch("$basePath/$taskId")
+                .with(authentication(auth))
+                .header("If-Match", "W/\"7\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"priority":"high"}""")
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.detail", containsString("If-Match")))
+    }
+
+    @Test
+    fun `PATCH without If-Match that loses a race is a retryable 409`() {
+        whenever(backlogTaskService.findTask(userId, taskId)).thenReturn(aTask().copy(version = 7))
+        whenever(categoryService.getCategories(userId, boardId)).thenReturn(emptyList())
+        whenever(backlogTaskService.updateTask(eq(userId), eq(boardId), eq(taskId), any()))
+            .thenThrow(TaskEditConflictException(taskId))
+
+        mockMvc.perform(
+            patch("$basePath/$taskId")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"priority":"high"}""")
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.detail", containsString("send the same PATCH again")))
     }
 
     @Test

@@ -171,6 +171,8 @@ paths:
       responses:
         "200":
           description: OK
+          headers:
+            ETag: { $ref: "#/components/headers/TaskETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Task" }
@@ -184,6 +186,16 @@ paths:
         Only the fields present in the body change; everything else is left alone. Unsetting a
         field is a separate, explicit operation — name it in `clear`. Requires a write-scoped
         token.
+
+        Send `If-Match` with the `ETag` (or `version`) you read to make the write conditional: if
+        someone changed the task since, nothing is saved and the answer is 412. Recommended whenever
+        your change depends on the task's current content, e.g. editing its description.
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          description: The task's `ETag`, e.g. `"3"`. A bare `3` is accepted too; `*` skips the check.
+          schema: { type: string }
       requestBody:
         required: true
         content:
@@ -192,6 +204,8 @@ paths:
       responses:
         "200":
           description: OK
+          headers:
+            ETag: { $ref: "#/components/headers/TaskETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Task" }
@@ -199,6 +213,16 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: |
+            The task changed while this update was being applied (no `If-Match` was sent). Nothing
+            was saved; sending the same request again is safe.
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+        "412":
+          description: |
+            `If-Match` doesn't match the task's current version: it changed since you read it.
+            Nothing was saved. GET it again, check your change still applies, and retry with the new ETag.
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
         "422": { $ref: "#/components/responses/Unprocessable" }
 
   /api/external/v1/tasks/{id}/complete:
@@ -335,6 +359,11 @@ components:
         endpoints only; task changes need a write- or plan-scoped token, and plan changes a
         plan-scoped one.
 
+  headers:
+    TaskETag:
+      description: The task's `version` as a strong ETag, e.g. `"3"`. Send it back in `If-Match` on `PATCH`.
+      schema: { type: string }
+
   responses:
     BadRequest:
       description: |
@@ -423,7 +452,7 @@ components:
 
     Task:
       type: object
-      required: [id, boardId, boardName, title, status, categoryId, categoryLabel, tags, hiddenFromAssistant, createdAt]
+      required: [id, boardId, boardName, title, status, categoryId, categoryLabel, tags, hiddenFromAssistant, createdAt, version]
       properties:
         id: { type: string, format: uuid }
         boardId: { type: string, format: uuid }
@@ -449,6 +478,9 @@ components:
           description: When true the task is excluded from every AI read path, this API included.
         createdAt: { type: string, format: date-time }
         updatedAt: { type: [string, "null"], format: date-time }
+        version:
+          type: integer
+          description: Increases on every change to the task. Send it as `If-Match` on `PATCH` to refuse a stale write.
 
     TaskList:
       type: object

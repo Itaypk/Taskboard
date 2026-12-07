@@ -16,6 +16,7 @@ import dev.itayp.tasker.service.BacklogTaskCategoryService
 import dev.itayp.tasker.service.BacklogTaskService
 import dev.itayp.tasker.service.BoardMembershipService
 import dev.itayp.tasker.service.BoardService
+import dev.itayp.tasker.service.TaskEditConflictException
 import jakarta.validation.Valid
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -43,6 +45,7 @@ import java.util.UUID
  * - `complete` and `archive` are single-purpose actions rather than status writes
  * - free-text search via `q`
  * - no hard delete — archive is the reversible equivalent and the right default for a script
+ * - single-task responses carry an `ETag` (the task's `version`), and `PATCH` honors `If-Match`
  */
 @RestController
 @RequestMapping("/api/external/v1/tasks")
@@ -145,7 +148,7 @@ class ExternalTaskController(
                 "Task $id is hidden from assistants by the user. Pass includeHidden=true only if the user asked you to work with it.",
             )
         }
-        return ResponseEntity.ok(task.toExternalResponse(boardNames(principal.userId)[task.boardId] ?: ""))
+        return ok(task, principal.userId)
     }
 
     @PostMapping
@@ -210,6 +213,7 @@ class ExternalTaskController(
         )
         logger.info("External API created task {} on board {}", created.id, boardId)
         return ResponseEntity.status(HttpStatus.CREATED)
+            .eTag(eTagOf(created))
             .body(created.toExternalResponse(boardNames(userId)[created.boardId] ?: ""))
     }
 
@@ -218,15 +222,30 @@ class ExternalTaskController(
      * complete request to `updateTask` — the same read-merge-write shape
      * `BacklogTaskService.markDone` already uses internally, so the full-replace service contract
      * stays untouched.
+     *
+     * `If-Match` (optional) makes the write conditional on the version the caller read (#450):
+     * a mismatch answers 412 and changes nothing. Without it the merge is still pinned to the version
+     * read here, so a change landing between that read and the write answers 409 (safe to retry)
+     * instead of being overwritten with the stale values this method merged in.
      */
     @PatchMapping("/{id}")
     fun updateTask(
         @AuthenticationPrincipal principal: TaskerPrincipal,
         @PathVariable id: UUID,
+        @RequestHeader(name = "If-Match", required = false) ifMatch: String?,
         @Valid @RequestBody request: ExternalUpdateTaskRequest,
     ): ResponseEntity<*> {
         val userId = principal.userId
+        // `If-Match: *` only asks that the task exist, which the 404 below covers: same as no header.
+        val expectedVersion = ifMatch?.trim()?.takeIf { it != "*" }?.let {
+            parseIfMatch(it) ?: return badRequest(
+                "If-Match must be a task's ETag as returned by GET, for example \"3\" (or * to skip the check).",
+            )
+        }
         val current = backlogTaskService.findTask(userId, id) ?: return taskNotFound(id)
+        if (expectedVersion != null && expectedVersion != current.version) {
+            return staleVersion(id, current.version)
+        }
 
         val clear = request.clear.orEmpty().map { it.trim() }.toSet()
         val unknownClear = clear - ExternalUpdateTaskRequest.CLEARABLE_FIELDS
@@ -284,11 +303,21 @@ class ExternalTaskController(
                 request.recurrence != null -> request.recurrence
                 else -> current.recurrence?.toInput()
             },
+            version = current.version,
         )
 
-        val updated = backlogTaskService.updateTask(userId, current.boardId, id, merged)
+        val updated = try {
+            backlogTaskService.updateTask(userId, current.boardId, id, merged)
+        } catch (_: TaskEditConflictException) {
+            val latest = backlogTaskService.findTask(userId, id)?.version
+            return if (expectedVersion != null) {
+                staleVersion(id, latest)
+            } else {
+                problem(HttpStatus.CONFLICT, "Task $id changed while this update was being applied. Nothing was saved; send the same PATCH again.")
+            }
+        }
         logger.info("External API updated task {}", id)
-        return ResponseEntity.ok(updated.toExternalResponse(boardNames(userId)[updated.boardId] ?: ""))
+        return ok(updated, userId)
     }
 
     /** Idempotent: completing an already-done task succeeds and returns it unchanged. */
@@ -300,7 +329,7 @@ class ExternalTaskController(
         val task = backlogTaskService.markDone(principal.userId, id)
             ?: return taskNotFound(id)
         logger.info("External API completed task {}", id)
-        return ResponseEntity.ok(task.toExternalResponse(boardNames(principal.userId)[task.boardId] ?: ""))
+        return ok(task, principal.userId)
     }
 
     /** The reversible delete. There is no hard-delete on this API by design. */
@@ -312,8 +341,32 @@ class ExternalTaskController(
         val task = backlogTaskService.archive(principal.userId, id)
             ?: return taskNotFound(id)
         logger.info("External API archived task {}", id)
-        return ResponseEntity.ok(task.toExternalResponse(boardNames(principal.userId)[task.boardId] ?: ""))
+        return ok(task, principal.userId)
     }
+
+    /** A single task, with its version as a strong `ETag` so a follow-up `PATCH` can send it as `If-Match`. */
+    private fun ok(task: BacklogTask, userId: UUID): ResponseEntity<ExternalTaskResponse> =
+        ResponseEntity.ok()
+            .eTag(eTagOf(task))
+            .body(task.toExternalResponse(boardNames(userId)[task.boardId] ?: ""))
+
+    private fun eTagOf(task: BacklogTask): String = "\"${task.version}\""
+
+    /**
+     * The task's version from an `If-Match` value: `"3"` (the `ETag` this API sends), or a bare `3`
+     * for callers that copied the `version` field. Lists of ETags and weak validators aren't something
+     * this API ever hands out, so they're rejected rather than half-supported.
+     */
+    private fun parseIfMatch(value: String): Long? =
+        value.removeSurrounding("\"").toLongOrNull()?.takeIf { it >= 0 }
+
+    private fun staleVersion(id: UUID, currentVersion: Long?): ResponseEntity<ProblemDetail> =
+        problem(
+            HttpStatus.PRECONDITION_FAILED,
+            "Task $id has changed since you read it (now at version ${currentVersion ?: "unknown"}). " +
+                "Nothing was saved. GET the task again, check whether your change still applies, and retry " +
+                "with the new ETag in If-Match.",
+        )
 
     private fun boardNames(userId: UUID): Map<UUID, String> =
         boardService.listBoardsForUser(userId).associate { it.id to it.name }

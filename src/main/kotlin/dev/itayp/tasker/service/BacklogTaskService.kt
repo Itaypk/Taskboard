@@ -327,6 +327,10 @@ class BacklogTaskService(
         boardMembershipService.requireMember(userId, boardId)
         val entity = backlogTaskRepository.findByIdAndBoardId(id, boardId)
             ?: throw NoSuchElementException("Task $id not found")
+        if (request.version != null && request.version != entity.version) {
+            log.info("Refused a stale edit of task {} (version {}, current {})", id, request.version, entity.version)
+            throw TaskEditConflictException(id)
+        }
         if (!TaskUrl.isAcceptable(request.url, entity.url)) throw InvalidTaskUrlException()
 
         val categoryId = UUID.fromString(request.categoryId)
@@ -399,6 +403,9 @@ class BacklogTaskService(
         }
 
         val saved = backlogTaskRepository.save(entity)
+        // Hibernate bumps the version at flush, which would otherwise come after the response is built:
+        // the caller would get the old version back and its next edit would be taken for a stale one.
+        backlogTaskRepository.flush()
         // recordStatusChange is a no-op when the status is unchanged; the watermark must still
         // bump so field edits (title/description/tags/…) surface to a polling board tab.
         taskChangeService.recordStatusChange(boardId, userId, saved.id!!, request.title, previousStatus, saved.status!!)
@@ -745,6 +752,13 @@ class InvalidRecurrenceException(message: String) : RuntimeException(message)
  * `ApiExceptionHandler`, which attributes it to the `url` field so the editor can show it inline.
  */
 class InvalidTaskUrlException : RuntimeException(TaskUrl.REQUIREMENT_MESSAGE)
+
+/**
+ * Raised when an update carries a task `version` older than the stored one: the caller edited a stale
+ * copy (#450). The session API answers 409 (`ApiExceptionHandler`), the external API 412, since there
+ * the version arrives as an `If-Match` precondition.
+ */
+class TaskEditConflictException(val taskId: UUID) : RuntimeException("Task $taskId was changed since it was read")
 
 /** Raised when a move targets the board the task already lives on. Maps to HTTP 400. */
 @ResponseStatus(HttpStatus.BAD_REQUEST)

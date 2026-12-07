@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import type { Task } from '../types';
+import { TaskEditConflictError } from '../taskConflict';
 import { TaskDrawer } from './TaskDrawer';
 
 const rent: Task = {
@@ -243,5 +244,45 @@ describe('TaskDrawer quick add', () => {
 
     expect(screen.getByRole('button', { name: i18n.t('taskDrawer.timeCustom') })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByLabelText(i18n.t('taskDrawer.timeMinutesPlaceholder'))).toHaveValue(90);
+  });
+});
+
+describe('TaskDrawer edit conflicts', () => {
+  afterEach(cleanup);
+
+  const latest: Task = { ...rent, title: 'Pay rent (landlord)', version: 8 };
+
+  it('sends the version it was opened with', async () => {
+    const onSave = renderDrawer({ ...rent, version: 7 });
+    fireEvent.change(screen.getByPlaceholderText(i18n.t('taskDrawer.titlePlaceholder')), { target: { value: 'Pay the rent' } });
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('taskDrawer.save') }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect((onSave.mock.calls[0][0] as Task).version).toBe(7);
+  });
+
+  it('offers to load the latest copy, keeping the drawer open', async () => {
+    const onSave = renderDrawer({ ...rent, version: 7 }, vi.fn().mockRejectedValue(new TaskEditConflictError(latest)));
+    const title = screen.getByPlaceholderText(i18n.t('taskDrawer.titlePlaceholder'));
+    fireEvent.change(title, { target: { value: 'Mine' } });
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('taskDrawer.save') }));
+
+    await screen.findByText(i18n.t('taskDrawer.conflict.message'));
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('taskDrawer.conflict.loadLatest') }));
+
+    expect(title).toHaveValue('Pay rent (landlord)');
+    expect(screen.queryByText(i18n.t('taskDrawer.conflict.message'))).toBeNull();
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves the form again when keeping mine', async () => {
+    const onSave = renderDrawer({ ...rent, version: 7 }, vi.fn()
+      .mockRejectedValueOnce(new TaskEditConflictError(latest))
+      .mockResolvedValueOnce(undefined));
+    fireEvent.change(screen.getByPlaceholderText(i18n.t('taskDrawer.titlePlaceholder')), { target: { value: 'Mine' } });
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('taskDrawer.save') }));
+
+    fireEvent.click(await screen.findByRole('button', { name: i18n.t('taskDrawer.conflict.keepMine') }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+    expect((onSave.mock.calls[1][0] as Task).title).toBe('Mine');
   });
 });

@@ -255,3 +255,16 @@
 }
 .newTag:hover { color: var(--ink); border-color: var(--ink-soft); background: rgba(255, 255, 255, 0.6); }
 .newTag:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* ─── Edit conflict (#450): someone else saved this task first ─ */
+.conflict {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.conflictText { margin: 0; }
+.conflictActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

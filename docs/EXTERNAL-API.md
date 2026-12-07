@@ -108,6 +108,19 @@ week and replaces it.
   (`WeeklyPlanningOrchestrator.hasLiveConversation`), or it would later overwrite the external plan.
 - Not built: optimistic concurrency (`If-Match`) on a plan, and creating one-off events.
 
+## Conditional task updates (issue #450)
+
+Every task has a `version` (a Hibernate `@Version` column), which is in the task body and, on
+single-task responses, the `ETag` (`"7"`). `PATCH` takes an optional `If-Match` with that value:
+a mismatch is a **412** and saves nothing, so an agent that edits from what it read (a description,
+a checklist) can't overwrite a change it never saw. It stays optional so existing scripts keep
+working. Without it the merge is still pinned to the version the controller read, so a change that
+lands between that read and the write is a retryable **409**, never a silent overwrite of the
+merged-in fields. `If-Match: *` is accepted and means the same as no header.
+
+The SPA uses the same `version`, sent in the `PUT` body rather than a header, and gets a 409
+`TASK_EDIT_CONFLICT` on a mismatch (`tasker-frontend/src/taskConflict.ts`).
+
 ## Discoverability
 
 The contract and the skill are served from `/external-api/` (that prefix, not `/api/...`, so the

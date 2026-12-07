@@ -11,7 +11,9 @@ import dev.itayp.tasker.security.TaskerPrincipal
 import dev.itayp.tasker.service.AssigneeNotMemberException
 import dev.itayp.tasker.service.BacklogTaskService
 import dev.itayp.tasker.service.BoardAccessDeniedException
+import dev.itayp.tasker.jpa.BacklogTaskEntity
 import dev.itayp.tasker.service.InvalidTaskUrlException
+import dev.itayp.tasker.service.TaskEditConflictException
 import dev.itayp.tasker.service.SameBoardMoveException
 import dev.itayp.tasker.service.SortKeyGenerator
 import org.junit.jupiter.api.Test
@@ -27,6 +29,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
+import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
@@ -207,6 +210,56 @@ class BacklogTaskControllerTest(@Autowired val mockMvc: MockMvc) {
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.detail").value("Link must start with http:// or https://"))
             .andExpect(jsonPath("$.errors[0].field").value("url"))
+    }
+
+    @Test
+    fun `PUT from a stale copy answers 409 with a code the SPA can key off`() {
+        whenever(backlogTaskService.updateTask(eq(userId), eq(boardId), eq(taskId), any()))
+            .thenThrow(TaskEditConflictException(taskId))
+
+        mockMvc.perform(
+            put("$basePath/$taskId")
+                .with(authentication(auth))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"title":"Task","status":"todo","categoryId":"$categoryId","tags":[],"version":3}""")
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value("TASK_EDIT_CONFLICT"))
+    }
+
+    @Test
+    fun `PUT that loses a race to a concurrent write also answers 409`() {
+        whenever(backlogTaskService.updateTask(eq(userId), eq(boardId), eq(taskId), any()))
+            .thenThrow(ObjectOptimisticLockingFailureException(BacklogTaskEntity::class.java, taskId))
+
+        mockMvc.perform(
+            put("$basePath/$taskId")
+                .with(authentication(auth))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"title":"Task","status":"todo","categoryId":"$categoryId","tags":[]}""")
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value("TASK_EDIT_CONFLICT"))
+    }
+
+    @Test
+    fun `GET one task returns it with its version`() {
+        whenever(backlogTaskService.getTaskById(userId, boardId, taskId)).thenReturn(aTask().copy(version = 5))
+
+        mockMvc.perform(get("$basePath/$taskId").with(authentication(auth)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.id").value(taskId.toString()))
+            .andExpect(jsonPath("$.version").value(5))
+    }
+
+    @Test
+    fun `GET one task that isn't on the board returns 404`() {
+        whenever(backlogTaskService.getTaskById(userId, boardId, taskId)).thenReturn(null)
+
+        mockMvc.perform(get("$basePath/$taskId").with(authentication(auth)))
+            .andExpect(status().isNotFound)
     }
 
     @Test

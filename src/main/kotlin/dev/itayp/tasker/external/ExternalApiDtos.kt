@@ -41,6 +41,8 @@ data class ExternalTaskResponse(
     val lastCompletedOn: String?,
     /** Non-null marks the saved record of one completed occurrence, pointing at its recurring task. */
     val recurrenceSourceId: String?,
+    /** Increases on every change. Send it back as `If-Match: "<version>"` on `PATCH` to refuse a stale write. */
+    val version: Long,
 )
 
 data class ExternalTagResponse(
@@ -172,6 +174,7 @@ fun BacklogTask.toExternalResponse(boardName: String) = ExternalTaskResponse(
     recurrence = recurrence?.toResponse(),
     lastCompletedOn = lastCompletedOn?.toString(),
     recurrenceSourceId = recurrenceSourceId?.toString(),
+    version = version,
 )
 
 fun BacklogTaskTag.toExternalResponse() = ExternalTagResponse(

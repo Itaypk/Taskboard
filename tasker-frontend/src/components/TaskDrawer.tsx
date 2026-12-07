@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { Task, Tag, TagColorId, Category } from '../types';
 import { TAG_PALETTE, PAPER_SWATCHES } from '../types';
 import { ApiError, type BoardMember } from '../api';
+import { TaskEditConflictError } from '../taskConflict';
 import { WashiTape } from './WashiTape';
 import { TagEditModal } from './TagEditModal';
 import { Autocomplete } from './Autocomplete';
@@ -170,6 +171,8 @@ export function TaskDrawer({
   const [formKey, setFormKey] = useState<string | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  /** The task as someone else just saved it, while this form holds edits to an older copy (#450). */
+  const [conflict, setConflict] = useState<Task | null>(null);
   // The rarely-used fields fold away; a repeating task opens with them shown, since its schedule lives there.
   const [moreOpen, setMoreOpen] = useState(false);
   const [customTime, setCustomTime] = useState(false);
@@ -184,6 +187,7 @@ export function TaskDrawer({
     setFormKey(targetKey);
     setErrors({});
     setFormError(null);
+    setConflict(null);
     if (targetKey !== null) {
       setMoreOpen(!isNew && task?.recurrence != null);
       setCustomTime(!isNew && isCustomTime(task?.estimatedMinutes));
@@ -228,6 +232,7 @@ export function TaskDrawer({
   const handleSave = async (): Promise<Task | void | false> => {
     if (!form.categoryId) return false;
     setFormError(null);
+    setConflict(null);
     const found = validate(form, task?.url);
     if (found.title || found.url || found.description || found.recurrence) {
       setErrors(found);
@@ -243,8 +248,15 @@ export function TaskDrawer({
         id: task?.id ?? generateId(),
         createdAt: task?.createdAt ?? now,
         ...toPayload(form),
+        // The copy this form was built from. After a conflict the board hands the drawer the latest
+        // task, so saving again ("keep mine") builds on that one.
+        version: task?.version,
       });
     } catch (e) {
+      if (e instanceof TaskEditConflictError) {
+        setConflict(e.latest);
+        return false;
+      }
       // The drawer owns error display here (the save call opts out of the global toast). Server-side
       // field reasons go inline; anything else shows as a form-level banner. The drawer stays open.
       const mapped = serverFieldErrors(e);
@@ -413,6 +425,23 @@ export function TaskDrawer({
         <div className="drawer__body">
           {formError && (
             <div className="drawer__error" role="alert">{formError}</div>
+          )}
+          {conflict && (
+            <div className={`drawer__error ${styles.conflict}`} role="alert">
+              <p className={styles.conflictText}>{t('taskDrawer.conflict.message')}</p>
+              <div className={styles.conflictActions}>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={() => { setForm(formFromTask(conflict)); setConflict(null); }}
+                >
+                  {t('taskDrawer.conflict.loadLatest')}
+                </button>
+                <button type="button" className="btn btn--primary btn--sm" onClick={() => void handleSave()}>
+                  {t('taskDrawer.conflict.keepMine')}
+                </button>
+              </div>
+            </div>
           )}
           {readOnly && (
             <p className="drawer__readonly-hint">{t('taskDrawer.tutorialHint')}</p>

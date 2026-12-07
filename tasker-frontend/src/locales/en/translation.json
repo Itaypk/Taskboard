@@ -90,7 +90,8 @@
     "undo": "Undo",
     "taskDone": "Marked as done",
     "recurringDone": "Marked as done — next on {{date}}",
-    "taskDeleted": "Task deleted"
+    "taskDeleted": "Task deleted",
+    "checklistConflict": "This task was changed elsewhere, so that tick wasn't saved. It now shows the latest version."
   },
   "api": {
     "errors": {
@@ -881,7 +882,12 @@
     "markDone": "Mark done",
     "delete": "Delete",
     "pinItUp": "Pin it up",
-    "save": "Save"
+    "save": "Save",
+    "conflict": {
+      "message": "This task was changed elsewhere while you were editing it.",
+      "loadLatest": "Load latest",
+      "keepMine": "Save mine anyway"
+    }
   },
   "recurrence": {
     "repeats": "Repeats",

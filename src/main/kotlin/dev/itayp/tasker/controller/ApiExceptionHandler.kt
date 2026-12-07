@@ -8,10 +8,12 @@ import dev.itayp.tasker.service.BlockedEmailDomainException
 import dev.itayp.tasker.service.InvalidRecurrenceException
 import dev.itayp.tasker.service.InvalidTaskUrlException
 import dev.itayp.tasker.service.RegistrationClosedException
+import dev.itayp.tasker.service.TaskEditConflictException
 import dev.itayp.tasker.service.UnclaimedAccountCapExceededException
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
+import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
@@ -128,6 +130,25 @@ class ApiExceptionHandler {
             title = "Validation failed"
             setProperty("errors", listOf(FieldError("url", ex.message!!)))
         }
+
+    /**
+     * An edit made from a stale copy of a task (#450): either the request's `version` was behind, or
+     * another transaction wrote the same row between our read and our write (Hibernate's `@Version`
+     * check). Either way nothing was saved. The SPA keys off `code`, re-reads the task and lets the
+     * user choose; the body carries no task because the second case has none at hand.
+     */
+    @ExceptionHandler(TaskEditConflictException::class, ObjectOptimisticLockingFailureException::class)
+    fun handleEditConflict(ex: RuntimeException): ProblemDetail {
+        if (ex is ObjectOptimisticLockingFailureException) {
+            logger.info("Concurrent write to {} {} refused", ex.persistentClassName, ex.identifier)
+        }
+        return ProblemDetail.forStatusAndDetail(
+            HttpStatus.CONFLICT, "This task was changed elsewhere. Reload it and try again.",
+        ).apply {
+            title = "Edit conflict"
+            setProperty("code", "TASK_EDIT_CONFLICT")
+        }
+    }
 
     /**
      * Bad client input that reaches a service as an [IllegalArgumentException] — most visibly

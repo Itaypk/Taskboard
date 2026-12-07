@@ -86,6 +86,11 @@ export interface Task {
   lastCompletedOn?: string | null;
   /** Read-only: set on the DONE record of one occurrence, pointing at its recurring task. */
   recurrenceSourceId?: string | null;
+  /**
+   * Bumped by the server on every change. Sent back on save, so an edit made from a stale copy is
+   * refused (409) instead of overwriting someone else's change (#450). See `taskConflict.ts`.
+   */
+  version?: number;
 }
 
 export interface TimeSlot {

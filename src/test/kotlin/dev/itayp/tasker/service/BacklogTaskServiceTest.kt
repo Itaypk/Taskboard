@@ -410,6 +410,43 @@ class BacklogTaskServiceTest {
     }
 
     @Test
+    fun `updateTask refuses an edit made from an older version and saves nothing`() {
+        val taskId = UUID.randomUUID()
+        val existingEntity = taskEntity(categoryEntity(), id = taskId, title = "Theirs").apply { version = 4 }
+        whenever(backlogTaskRepository.findByIdAndBoardId(taskId, boardId)).thenReturn(existingEntity)
+
+        assertFailsWith<TaskEditConflictException> {
+            service.updateTask(userId, boardId, taskId, UpdateBacklogTaskRequest(
+                title = "Mine",
+                categoryId = UUID.randomUUID().toString(),
+                version = 3,
+            ))
+        }
+
+        assertEquals("Theirs", existingEntity.title?.toString(Charsets.UTF_8))
+        verify(backlogTaskRepository, never()).save(any<BacklogTaskEntity>())
+    }
+
+    @Test
+    fun `updateTask accepts the current version`() {
+        val taskId = UUID.randomUUID()
+        val catId = UUID.randomUUID()
+        val existingEntity = taskEntity(categoryEntity(), id = taskId, title = "Old").apply { version = 4 }
+        whenever(backlogTaskRepository.findByIdAndBoardId(taskId, boardId)).thenReturn(existingEntity)
+        whenever(categoryRepository.findByIdAndBoardId(catId, boardId)).thenReturn(categoryEntity(id = catId))
+        whenever(tagRepository.findAllByBoardId(boardId)).thenReturn(emptyList())
+        stubSaveTask(existingEntity)
+
+        service.updateTask(userId, boardId, taskId, UpdateBacklogTaskRequest(
+            title = "New",
+            categoryId = catId.toString(),
+            version = 4,
+        ))
+
+        assertEquals("New", existingEntity.title?.toString(Charsets.UTF_8))
+    }
+
+    @Test
     fun `updateTask records no edit when only the status changes`() {
         val taskId = UUID.randomUUID()
         val catId = UUID.randomUUID()
