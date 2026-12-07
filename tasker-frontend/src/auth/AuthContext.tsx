@@ -11,6 +11,7 @@ import { UNAUTHENTICATED_EVENT } from '../api';
 import { applyLocale } from '../i18n';
 import { type AuthUser, fetchMe, logout as logoutCall } from './authApi';
 import { forgetSignIn, rememberSignIn } from './lastSignIn';
+import { disableOfflineAccess, enableOfflineAccess } from '../offline/offline';
 
 type AuthState =
     | { status: 'loading' }
@@ -35,8 +36,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (user) {
                 void applyLocale(user.preferredLanguage);
                 rememberSignIn(user);
+                enableOfflineAccess();
                 setState({ status: 'authenticated', user });
             } else {
+                void disableOfflineAccess();
                 setState({ status: 'unauthenticated' });
             }
         } catch {
@@ -49,14 +52,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         fetchMe()
             .then(user => {
                 if (!mounted) return;
+                // Offline access follows the session: on once it's known to be signed in, gone (with
+                // its copies) once it's known not to be. A network failure says neither, so it's left.
                 if (user) {
                     void applyLocale(user.preferredLanguage);
                     rememberSignIn(user);
+                    enableOfflineAccess();
+                } else {
+                    void disableOfflineAccess();
                 }
                 setState(user ? { status: 'authenticated', user } : { status: 'unauthenticated' });
             })
             .catch(() => { if (mounted) setState({ status: 'unauthenticated' }); });
-        const onUnauth = () => setState({ status: 'unauthenticated' });
+        const onUnauth = () => {
+            void disableOfflineAccess();
+            setState({ status: 'unauthenticated' });
+        };
         window.addEventListener(UNAUTHENTICATED_EVENT, onUnauth);
         return () => {
             mounted = false;
@@ -73,12 +84,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch {
             /* ignore — we're logging out anyway */
         }
+        await disableOfflineAccess();
         setState({ status: 'unauthenticated' });
     }, []);
 
     const setUser = useCallback((user: AuthUser) => {
         void applyLocale(user.preferredLanguage);
         rememberSignIn(user);
+        enableOfflineAccess();
         setState({ status: 'authenticated', user });
     }, []);
 

@@ -49,7 +49,7 @@ An AI-powered weekly planner that helps you actually get tasks done - not just w
 
 ### Non-Goals (for v1)
 - File attachments on tasks — URLs are sufficient for now
-- Offline support / PWA — a responsive web app is sufficient
+- Offline editing — the installable web app keeps a read-only copy of the task list for when the connection drops (#451), but changes need the server (#270)
 - Real-time calendar sync — one-directional: read availability, write events at planning time
 - Advanced collaboration features
 - Mobile app — responsive web covers this

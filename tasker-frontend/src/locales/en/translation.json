@@ -638,6 +638,10 @@
     "message": "A new version of {{appName}} is available.",
     "refresh": "Refresh"
   },
+  "offline": {
+    "snapshot": "You're offline. Showing your tasks as of {{time}}; changes can't be saved until you reconnect.",
+    "noConnection": "You're offline. Changes can't be saved until you reconnect."
+  },
   "displayMenu": {
     "label": "Display options",
     "layout": "Layout",

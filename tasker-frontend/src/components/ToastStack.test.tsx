@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ToastStack } from './ToastStack';
-import { notifyToast } from '../toast';
+import { dismissToast, notifyToast } from '../toast';
 import { notifyError } from '../api';
 
 /** Toasts arrive through window events, so every case dispatches rather than passing props. */
@@ -35,6 +35,17 @@ describe('ToastStack', () => {
 
     expect(screen.queryByText('first')).not.toBeInTheDocument();
     expect(screen.getByText('second')).toBeInTheDocument();
+  });
+
+  it('takes down a keyed toast on request and leaves the others', () => {
+    render(<ToastStack />);
+
+    emit(() => notifyToast({ key: 'offline', message: 'offline now', durationMs: 0 }));
+    emit(() => notifyToast({ message: 'unrelated' }));
+    emit(() => dismissToast('offline'));
+
+    expect(screen.queryByText('offline now')).not.toBeInTheDocument();
+    expect(screen.getByText('unrelated')).toBeInTheDocument();
   });
 
   it('collapses unkeyed duplicates of the same message', () => {

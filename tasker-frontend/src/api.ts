@@ -1,4 +1,5 @@
 import i18n from './i18n';
+import { noteNetworkFailure, noteResponse } from './offline/offline';
 import type { ContentPageSlug } from './publicConfig';
 import type { Task, Category, Tag, UserSettings, SettingsOptions, CurrentPlan, OneOffEvent, TimeSlot, Stats, AiUsage } from './types';
 
@@ -159,9 +160,12 @@ async function rawFetch(path: string, options: RequestInit = {}, emitErrors = tr
         if (xsrf) headers.set('X-XSRF-TOKEN', xsrf);
     }
     try {
-        return await fetch(path, { ...options, headers, credentials: 'include' });
+        const res = await fetch(path, { ...options, headers, credentials: 'include' });
+        noteResponse(res);
+        return res;
     } catch {
         // Network failure (offline, DNS, CORS preflight blocked, etc.)
+        noteNetworkFailure();
         const message = defaultMessageFor(0, 'Network error');
         if (emitErrors) emitError({ message, status: 0, path });
         throw new ApiError({ status: 0, statusText: 'Network error', path, userMessage: message });
@@ -328,8 +332,9 @@ export interface SyncSnapshot {
     appVersion: string;
 }
 
+/** A background poll: its caller swallows failures, so it raises no toast either (a blip, or offline). */
 export const fetchSync = (boardId: string): Promise<SyncSnapshot> =>
-    apiRequest(`/boards/${boardId}/sync`);
+    apiRequest(`/boards/${boardId}/sync`, {}, { emitErrors: false });
 
 // --- Current plan ---
 

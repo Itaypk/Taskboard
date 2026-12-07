@@ -7,6 +7,7 @@
  */
 
 export const TOAST_EVENT = 'app:toast';
+export const TOAST_DISMISS_EVENT = 'app:toast-dismiss';
 
 export type ToastKind = 'error' | 'success' | 'info';
 
@@ -32,4 +33,9 @@ export interface ToastRequest {
 
 export function notifyToast(toast: ToastRequest): void {
     window.dispatchEvent(new CustomEvent<ToastRequest>(TOAST_EVENT, { detail: toast }));
+}
+
+/** Takes down the toast raised with this `key`, if it's still up: for a status that has ended. */
+export function dismissToast(key: string): void {
+    window.dispatchEvent(new CustomEvent<string>(TOAST_DISMISS_EVENT, { detail: key }));
 }

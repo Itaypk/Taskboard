@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API_ERROR_EVENT, type ApiErrorDetail } from '../api';
-import { TOAST_EVENT, type ToastAction, type ToastKind, type ToastRequest } from '../toast';
+import { TOAST_DISMISS_EVENT, TOAST_EVENT, type ToastAction, type ToastKind, type ToastRequest } from '../toast';
 import styles from './ToastStack.module.css';
 
 interface Toast {
@@ -56,6 +56,19 @@ export function ToastStack() {
         if (duration > 0) timers.current.set(id, window.setTimeout(() => dismiss(id), duration));
     }, [dismiss]);
 
+    const dismissKey = useCallback((key: string) => {
+        setToasts(prev => {
+            prev.filter(toast => toast.key === key).forEach(toast => {
+                const timer = timers.current.get(toast.id);
+                if (timer !== undefined) {
+                    window.clearTimeout(timer);
+                    timers.current.delete(toast.id);
+                }
+            });
+            return prev.filter(toast => toast.key !== key);
+        });
+    }, []);
+
     useEffect(() => {
         const onToast = (e: Event) => {
             const detail = (e as CustomEvent<ToastRequest>).detail;
@@ -65,13 +78,19 @@ export function ToastStack() {
             const detail = (e as CustomEvent<ApiErrorDetail>).detail;
             if (detail?.message) show({ kind: 'error', message: detail.message });
         };
+        const onDismiss = (e: Event) => {
+            const key = (e as CustomEvent<string>).detail;
+            if (key) dismissKey(key);
+        };
         window.addEventListener(TOAST_EVENT, onToast);
         window.addEventListener(API_ERROR_EVENT, onError);
+        window.addEventListener(TOAST_DISMISS_EVENT, onDismiss);
         return () => {
             window.removeEventListener(TOAST_EVENT, onToast);
             window.removeEventListener(API_ERROR_EVENT, onError);
+            window.removeEventListener(TOAST_DISMISS_EVENT, onDismiss);
         };
-    }, [show]);
+    }, [show, dismissKey]);
 
     // Timers outlive a fast unmount (StrictMode's double mount, a route change) otherwise.
     useEffect(() => {
