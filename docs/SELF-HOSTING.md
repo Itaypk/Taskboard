@@ -1,18 +1,54 @@
 # Self-hosting
 
-Run your own instance of Backlog.fyi with Docker Compose: the app, PostgreSQL, and optionally Caddy
-for automatic HTTPS. Everything lives in [`deploy/`](../deploy). The full list of settings is
-[`CONFIGURATION.md`](CONFIGURATION.md); this guide covers what a typical instance needs.
+There are two ways to run your own instance of Backlog.fyi:
 
-## What you need
+- **A single jar** on your own computer, with no configuration (the [quick start](#quick-start)):
+  the quickest way to try it, or to keep a private backlog on one machine.
+- **Docker Compose**: the app, PostgreSQL, and optionally Caddy for automatic HTTPS. Everything
+  lives in [`deploy/`](../deploy). Use this for an instance other people reach over the network.
 
-- A Linux host with Docker and the Compose plugin (`docker compose version`). Images are published
-  for `amd64` and `arm64`.
-- About 1 GB of RAM for the app and the database.
-- For HTTPS through the bundled Caddy: a domain name pointing at the host, and ports 80 and 443
-  reachable from the internet (Let's Encrypt validates through them).
+The full list of settings is [`CONFIGURATION.md`](CONFIGURATION.md); this guide covers what a
+typical instance needs.
 
-Optional integrations, all off unless configured:
+## Quick start
+
+You need Java 25 (`java -version`), for example from [Adoptium](https://adoptium.net). Download the
+jar from the [latest release](https://github.com/Itaypk/Taskboard/releases/latest) and start it:
+
+```bash
+curl -LO https://github.com/Itaypk/Taskboard/releases/latest/download/Taskboard-0.0.1-SNAPSHOT.jar
+java -jar Taskboard-0.0.1-SNAPSHOT.jar --spring.profiles.active=standalone
+```
+
+On the first start the log shows a username (`admin`) and a generated password, once. Open
+<http://localhost:8080> and sign in with them.
+
+Everything is kept in `backlog-data/`, next to where you ran the command (`TASKER_DATA_DIR` changes
+that):
+
+- `backlog.mv.db`: the database (H2).
+- `kek`: the key that encrypts task contents and other personal data. **Without it the database
+  can't be read by anyone, including you.** If you copy your backups somewhere else, keep a copy of
+  this key apart from them.
+- `users`: the sign-in users, one `username:bcrypt-hash` per line, as described in
+  [Signing in](#signing-in). Delete it and restart to get a new `admin` password.
+
+To back up, stop the app and copy the directory. Before upgrading to a newer jar, back up first:
+an upgrade can come with a newer H2 version that can't open the old file. Going back to the
+previous jar with the backup gets you running again, and **Settings → Export my data** gives you a
+file you can import into the new version.
+
+Every setting in [`CONFIGURATION.md`](CONFIGURATION.md) still works, as environment variables or
+`--name=value` arguments, so you can add an AI key, email or Telegram later
+(`TASKER_AI_API_KEY=… java -jar …`). `--server.port=9090` changes the port.
+
+This mode is meant for `localhost`. The session cookie isn't restricted to HTTPS here, so for an
+instance others reach over the network, use Docker Compose (or put the jar behind an HTTPS proxy and
+set `TASKER_APP_BASE_URL`).
+
+## Optional integrations
+
+These work in both setups, and are all off unless configured:
 
 | Feature | Needs |
 |---|---|
@@ -21,9 +57,26 @@ Optional integrations, all off unless configured:
 | Telegram sign-in and bot | A bot from [@BotFather](https://t.me/BotFather) |
 | Quick-add from WhatsApp | A Meta app with WhatsApp Cloud API access and a business number (see `docs/CONFIGURATION.md`) |
 
-Without any of them you still get the backlog board, signing in with a username and password.
+Without any of them you still get the backlog board, signing in with a username and password. Their
+settings are in [`CONFIGURATION.md`](CONFIGURATION.md).
 
-## Quick start
+## Docker Compose
+
+For an instance other people reach over the network: the app, PostgreSQL, and optionally Caddy
+for automatic HTTPS, from [`deploy/`](../deploy).
+
+### What you need
+
+- A Linux host with Docker and the Compose plugin (`docker compose version`). Images are published
+  for `amd64` and `arm64`.
+- About 1 GB of RAM for the app and the database.
+- For HTTPS through the bundled Caddy: a domain name pointing at the host, and ports 80 and 443
+  reachable from the internet (Let's Encrypt validates through them).
+
+### Setup
+
+There's nothing to build: Compose pulls the published image, and the repository only provides the
+Compose file and its examples.
 
 ```bash
 git clone https://github.com/Itaypk/Taskboard.git
@@ -57,7 +110,7 @@ Once the app has started, the log shows a line like
 `Instance ready at https://tasks.example.com: sign-in=[password (1 user(s))], registration=closed, …`
 summarizing what's enabled. Open the URL and sign in.
 
-## Signing in
+### Signing in
 
 The example `.env` sets up a private instance: registration closed, the no-sign-up demo off, and
 sign-in with a username and password for the users you list.
@@ -86,7 +139,7 @@ Other ways in, which can be combined:
 - **Open registration** (`TASKER_REGISTRATION=open`, optionally `TASKER_DEMO_ENABLED=true`): for a
   public instance. Mind the AI costs: every account can use the assistant within its token budget.
 
-## The reverse proxy
+### The reverse proxy
 
 The app always sits behind a reverse proxy: its session cookie only travels over HTTPS, it takes
 the client address for rate limiting from `X-Forwarded-For`, and it leaves security headers and
@@ -111,6 +164,37 @@ Make sure it:
 If you'd rather put your own proxy on the Compose network instead of the host, remove the `ports:`
 section from the `app` service and proxy to `app:8080`.
 
+### Backups
+
+Two things to keep, stored apart from each other:
+
+1. **The database.** For example, nightly:
+
+   ```bash
+   docker compose exec -T db pg_dump -U taskboard -d taskboard --format=custom > taskboard-$(date +%F).dump
+   ```
+
+   Restore into an empty database with `pg_restore`.
+2. **`TASKER_DATA_KEK`**, once. It never changes, but without it the dumps are useless.
+
+### Upgrading
+
+Every build of the main branch is published as `ghcr.io/itaypk/taskboard:build-<number>`, and
+`latest` follows the newest one. For predictable upgrades, pin a version in `.env`:
+
+```bash
+TASKBOARD_VERSION=build-123
+```
+
+To upgrade: back up the database, change the version, then
+
+```bash
+docker compose pull app && docker compose up -d app
+```
+
+Database migrations run on startup and only go forward. Going back to an older version after
+upgrading isn't supported, so restore the backup if you need to roll back.
+
 ## Branding
 
 A public instance must use its own name, logo and icons rather than Backlog.fyi's
@@ -133,36 +217,8 @@ A public instance must use its own name, logo and icons rather than Backlog.fyi'
     SPRING_WEB_RESOURCES_STATIC_LOCATIONS: file:/branding/,classpath:/static/
   ```
 
-## Backups
-
-Two things to keep, stored apart from each other:
-
-1. **The database.** For example, nightly:
-
-   ```bash
-   docker compose exec -T db pg_dump -U taskboard -d taskboard --format=custom > taskboard-$(date +%F).dump
-   ```
-
-   Restore into an empty database with `pg_restore`.
-2. **`TASKER_DATA_KEK`**, once. It never changes, but without it the dumps are useless.
-
-## Upgrading
-
-Every build of the main branch is published as `ghcr.io/itaypk/taskboard:build-<number>`, and
-`latest` follows the newest one. For predictable upgrades, pin a version in `.env`:
-
-```bash
-TASKBOARD_VERSION=build-123
-```
-
-To upgrade: back up the database, change the version, then
-
-```bash
-docker compose pull app && docker compose up -d app
-```
-
-Database migrations run on startup and only go forward. Going back to an older version after
-upgrading isn't supported, so restore the backup if you need to roll back.
+  With the single jar, pass the same setting as an argument:
+  `--spring.web.resources.static-locations=file:./branding/,classpath:/static/`.
 
 ## Troubleshooting
 

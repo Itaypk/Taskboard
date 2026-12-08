@@ -174,13 +174,20 @@ What doesn't apply there:
 - `TASKER_DB_URL` — JDBC URL, e.g. `jdbc:postgresql://host:5432/taskboard`.
 - `TASKER_DB_USERNAME` / `TASKER_DB_PASSWORD` — Postgres credentials.
 
+Under the `standalone` profile (single jar, see `SELF-HOSTING.md`) none of these are read: the
+database is an H2 file in `TASKER_DATA_DIR` (default `./backlog-data`, relative to the working
+directory), which also holds the generated `kek` and `users` files described below.
+
 ## At-rest encryption (required in prod)
 
 - `TASKER_DATA_KEK` — base64-encoded 32-byte key wrapping the per-user DEKs that encrypt task
   titles, descriptions, LLM messages, user settings, etc. Generate with `openssl rand -base64 32`;
   store the prod value offline (e.g. a password manager). Dev/test fall back to a checked-in
   placeholder key — never reuse that for prod. **Losing this key permanently loses all encrypted
-  data** (see `CLAUDE.md`).
+  data** (see `CLAUDE.md`). Under `standalone`, a blank value means `<TASKER_DATA_DIR>/kek`,
+  generated on first start (`StandaloneEnvironmentPostProcessor`); with no `TASKER_LOCAL_USERS` /
+  `TASKER_LOCAL_USERS_FILE` it likewise creates `<TASKER_DATA_DIR>/users` with an `admin` user and
+  logs its password once.
 
 ## Metrics (`PrometheusAuthProperties`)
 
