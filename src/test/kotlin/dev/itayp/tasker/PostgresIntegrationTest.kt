@@ -14,6 +14,7 @@ import dev.itayp.tasker.jpa.UserEntity
 import dev.itayp.tasker.crypto.BoardCryptoService
 import dev.itayp.tasker.crypto.UserCryptoService
 import dev.itayp.tasker.model.CategoryColor
+import dev.itayp.tasker.model.TaskPriority
 import dev.itayp.tasker.model.TagColor
 import dev.itayp.tasker.model.TaskStatus
 import dev.itayp.tasker.model.response.AccountExportResponse
@@ -25,6 +26,7 @@ import dev.itayp.tasker.model.response.UserExport
 import dev.itayp.tasker.repository.BacklogTaskCategoryRepository
 import dev.itayp.tasker.repository.BacklogTaskRepository
 import dev.itayp.tasker.repository.BacklogTaskTagRepository
+import dev.itayp.tasker.repository.TaskListingCriteria
 import dev.itayp.tasker.repository.UserRepository
 import dev.itayp.tasker.planning.PlannedTaskRepository
 import dev.itayp.tasker.planning.PlannedTaskSlotRepository
@@ -49,6 +51,7 @@ import org.springframework.test.context.ContextConfiguration
 import tools.jackson.databind.ObjectMapper
 import java.nio.charset.StandardCharsets
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -460,10 +463,55 @@ class PostgresIntegrationTest(
         // Simulates being called from a Telegram bot handler (no HTTP request, so open-in-view
         // is inactive). Before @Transactional(readOnly=true) was added to the read path this
         // threw LazyInitializationException on category and tags.
-        val tasks = backlogTaskService.getTasksAcrossBoards(userId, null)
+        val tasks = backlogTaskService.listTasks(userId, null, null, null, includeHidden = false)
 
         assertThat(tasks).filteredOn { it.title == "Lazy-load regression task" }.singleElement().satisfies({ t ->
             assertThat(t.category.label).isEqualTo("Work")
         })
+    }
+
+    @Test
+    fun `findListing filters and pages in the database`() {
+        val userId = UUID.randomUUID()
+        userAuthService.ensureDevUser(userId, telegramId = System.nanoTime())
+        val boardId = boardMembershipService.resolveDefaultBoard(userId)
+        val category = categoryRepository.save(BacklogTaskCategoryEntity().apply {
+            this.boardId = boardId
+            label = "Listing"
+            swatchId = CategoryColor.SUNSHINE
+        })
+        fun task(key: String, configure: BacklogTaskEntity.() -> Unit = {}) = taskRepository.save(BacklogTaskEntity().apply {
+            this.boardId = boardId
+            title = boardCrypto.encrypt(boardId, key)
+            status = TaskStatus.TODO
+            this.category = category
+            sortKey = "zz$key"
+            createdAt = Instant.now()
+            configure()
+        })
+        task("1")
+        task("2") { priority = TaskPriority.HIGH }
+        task("3") { hiddenFromAssistant = true }
+        task("4") { relevantFrom = LocalDate.of(2030, 1, 1) }
+        task("5") { status = TaskStatus.ARCHIVED }
+        task("6") { status = TaskStatus.DONE }
+        task("7")
+
+        fun keys(criteria: TaskListingCriteria, offset: Int = 0, limit: Int? = null) =
+            taskRepository.findListing(criteria, offset, limit)
+                .map { boardCrypto.decrypt(boardId, it.title) }
+                .filter { it.length == 1 } // the dev user's tutorial tasks share the board
+
+        val all = TaskListingCriteria(listOf(boardId))
+        assertThat(keys(all)).containsExactly("1", "2", "3", "4", "6", "7")
+        assertThat(keys(all.copy(status = TaskStatus.TODO, includeHidden = false, relevantOn = LocalDate.of(2026, 12, 8))))
+            .containsExactly("1", "2", "7")
+        assertThat(keys(all.copy(priority = TaskPriority.HIGH))).containsExactly("2")
+        assertThat(keys(all.copy(status = TaskStatus.ARCHIVED))).containsExactly("5")
+
+        val todo = all.copy(status = TaskStatus.TODO)
+        val everyTodo = taskRepository.findListing(todo, 0, null).map { it.id }
+        assertThat(taskRepository.findListing(todo, 1, 2).map { it.id }).isEqualTo(everyTodo.subList(1, 3))
+        assertThat(taskRepository.findListing(all.copy(boardIds = emptyList()), 0, null)).isEmpty()
     }
 }

@@ -24,16 +24,19 @@ import dev.itayp.tasker.planning.TaskCompletionCancellationService
 import dev.itayp.tasker.repository.BacklogTaskCategoryRepository
 import dev.itayp.tasker.repository.BacklogTaskRepository
 import dev.itayp.tasker.repository.BacklogTaskTagRepository
+import dev.itayp.tasker.repository.TaskListingCriteria
 import dev.itayp.tasker.repository.UserRepository
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.isNull
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -107,34 +110,37 @@ class BacklogTaskServiceTest {
     }
 
     @Test
-    fun `getTasksAcrossBoards unions tasks over every board the user belongs to`() {
+    fun `listTasks without a board pages over every board the user belongs to`() {
         val otherBoardId = UUID.fromString("00000000-0000-0000-0000-0000000000b1")
         whenever(boardMembershipService.listBoardIds(userId)).thenReturn(listOf(boardId, otherBoardId))
-        whenever(backlogTaskRepository.findAllByBoardIdInAndStatusNotOrderBySortKeyAsc(
-            listOf(boardId, otherBoardId), TaskStatus.ARCHIVED,
-        )).thenReturn(listOf(
+        whenever(backlogTaskRepository.findListing(any(), eq(10), eq(5))).thenReturn(listOf(
             taskEntity(categoryEntity(), title = "On default"),
             taskEntity(categoryEntity(), title = "On other"),
         ))
 
-        val result = service.getTasksAcrossBoards(userId, null)
+        val result = service.listTasks(userId, null, null, TaskPriority.HIGH, includeHidden = false, offset = 10, limit = 5)
 
         assertEquals(listOf("On default", "On other"), result.map { it.title })
+        val criteria = argumentCaptor<TaskListingCriteria>()
+        verify(backlogTaskRepository).findListing(criteria.capture(), eq(10), eq(5))
+        assertEquals(
+            TaskListingCriteria(listOf(boardId, otherBoardId), null, TaskPriority.HIGH, includeHidden = false, relevantOn = null),
+            criteria.firstValue,
+        )
     }
 
     @Test
-    fun `getTasksAcrossBoards drops tasks hidden from the assistant`() {
-        whenever(boardMembershipService.listBoardIds(userId)).thenReturn(listOf(boardId))
-        whenever(backlogTaskRepository.findAllByBoardIdInAndStatusNotOrderBySortKeyAsc(
-            listOf(boardId), TaskStatus.ARCHIVED,
-        )).thenReturn(listOf(
-            taskEntity(categoryEntity(), title = "Visible"),
-            taskEntity(categoryEntity(), title = "Hidden", hiddenFromAssistant = true),
-        ))
+    fun `listTasks on a board checks membership and hides future-dated tasks from the todo view`() {
+        stubToday("2026-12-08T10:00:00Z")
+        whenever(backlogTaskRepository.findListing(any(), any(), anyOrNull())).thenReturn(emptyList())
 
-        val result = service.getTasksAcrossBoards(userId, null)
+        service.listTasks(userId, boardId, TaskStatus.TODO, null, includeHidden = true)
 
-        assertEquals(listOf("Visible"), result.map { it.title })
+        verify(boardMembershipService).requireMember(userId, boardId)
+        val criteria = argumentCaptor<TaskListingCriteria>()
+        verify(backlogTaskRepository).findListing(criteria.capture(), eq(0), isNull())
+        assertEquals(listOf(boardId), criteria.firstValue.boardIds)
+        assertEquals(LocalDate.parse("2026-12-08"), criteria.firstValue.relevantOn)
     }
 
     @Test

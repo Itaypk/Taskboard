@@ -28,6 +28,7 @@ import dev.itayp.tasker.planning.PlannedTaskService
 import dev.itayp.tasker.planning.TaskCompletionCancellationService
 import dev.itayp.tasker.repository.BacklogTaskCategoryRepository
 import dev.itayp.tasker.repository.BacklogTaskRepository
+import dev.itayp.tasker.repository.TaskListingCriteria
 import dev.itayp.tasker.repository.BacklogTaskTagRepository
 import dev.itayp.tasker.repository.UserRepository
 import dev.itayp.tasker.util.MarkdownChecklist
@@ -80,16 +81,37 @@ class BacklogTaskService(
     }
 
     /**
-     * Tasks across **every** board the user belongs to, minus tasks hidden from the assistant —
-     * the external API's cross-board listing. `status == null` means everything except archived.
-     * The future-dated filter applies to the TODO view exactly as in [getTasks].
-     *
-     * Not for prompts: a model must only see [getAssistantVisibleTasks], which also drops boards
-     * where a co-member has opted out of AI.
+     * One page of tasks for the external API's list (#453): on [boardId], or on every board the
+     * user belongs to when null, filtered and paged in the database so only the page is decrypted.
+     * Same rules as [getTasks]: `status == null` means everything except archived, and the TODO
+     * view drops future-dated tasks. Ordered by sort key across boards. [limit] null returns every
+     * match, for callers that still have to filter decrypted content.
      */
     @Transactional(readOnly = true)
-    fun getTasksAcrossBoards(userId: UUID, status: TaskStatus?): List<BacklogTask> =
-        tasksOnBoards(userId, boardMembershipService.listBoardIds(userId), status)
+    fun listTasks(
+        userId: UUID,
+        boardId: UUID?,
+        status: TaskStatus?,
+        priority: TaskPriority?,
+        includeHidden: Boolean,
+        offset: Int = 0,
+        limit: Int? = null,
+    ): List<BacklogTask> {
+        val boardIds = if (boardId != null) {
+            boardMembershipService.requireMember(userId, boardId)
+            listOf(boardId)
+        } else {
+            boardMembershipService.listBoardIds(userId)
+        }
+        val criteria = TaskListingCriteria(
+            boardIds = boardIds,
+            status = status,
+            priority = priority,
+            includeHidden = includeHidden,
+            relevantOn = if (status == TaskStatus.TODO) todayFor(userId) else null,
+        )
+        return backlogTaskRepository.findListing(criteria, offset, limit).map { it.toDomain(boardCrypto) }
+    }
 
     /**
      * The AI assistant's view of the backlog (backlog search, suggestion sampling): tasks on the

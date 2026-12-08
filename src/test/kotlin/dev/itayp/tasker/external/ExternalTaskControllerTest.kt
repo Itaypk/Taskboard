@@ -26,6 +26,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
@@ -142,10 +143,16 @@ class ExternalTaskControllerTest(@Autowired val mockMvc: MockMvc) {
 
     // --- Reads ---
 
+    private fun stubListing(tasks: List<BacklogTask>) {
+        whenever(
+            backlogTaskService.listTasks(eq(userId), anyOrNull(), anyOrNull(), anyOrNull(), any(), any(), anyOrNull())
+        ).thenReturn(tasks)
+    }
+
     @Test
     fun `GET tasks spans every board and reports the board name`() {
         stubBoards()
-        whenever(backlogTaskService.getTasksAcrossBoards(userId, TaskStatus.TODO)).thenReturn(listOf(aTask()))
+        stubListing(listOf(aTask()))
 
         mockMvc.perform(get(basePath).with(authentication(auth)))
             .andExpect(status().isOk)
@@ -160,7 +167,7 @@ class ExternalTaskControllerTest(@Autowired val mockMvc: MockMvc) {
     @Test
     fun `GET tasks filters by free-text query across title and description`() {
         stubBoards()
-        whenever(backlogTaskService.getTasksAcrossBoards(userId, TaskStatus.TODO)).thenReturn(
+        stubListing(
             listOf(aTask(title = "Renew passport"), aTask(title = "Buy milk", description = null))
         )
 
@@ -178,13 +185,40 @@ class ExternalTaskControllerTest(@Autowired val mockMvc: MockMvc) {
     @Test
     fun `GET tasks reports truncation so a caller knows to narrow the query`() {
         stubBoards()
-        whenever(backlogTaskService.getTasksAcrossBoards(userId, TaskStatus.TODO))
-            .thenReturn(listOf(aTask(), aTask(title = "Second")))
+        stubListing(listOf(aTask(), aTask(title = "Second")))
 
         mockMvc.perform(get("$basePath?limit=1").with(authentication(auth)))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.count").value(1))
             .andExpect(jsonPath("$.truncated").value(true))
+    }
+
+    @Test
+    fun `GET tasks pages in the database and asks for one extra row to detect truncation`() {
+        stubBoards()
+        val boardId = UUID.randomUUID()
+        stubListing(emptyList())
+
+        mockMvc.perform(
+            get("$basePath?board=$boardId&status=done&priority=high&includeHidden=true&offset=10&limit=5")
+                .with(authentication(auth))
+        ).andExpect(status().isOk)
+
+        verify(backlogTaskService).listTasks(userId, boardId, TaskStatus.DONE, TaskPriority.HIGH, true, 10, 6)
+    }
+
+    @Test
+    fun `GET tasks with a text query filters every match in memory, then pages`() {
+        stubBoards()
+        stubListing(listOf(aTask(title = "Passport one"), aTask(title = "Passport two"), aTask(title = "Milk", description = null)))
+
+        mockMvc.perform(get("$basePath?q=passport&offset=1&limit=1").with(authentication(auth)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.count").value(1))
+            .andExpect(jsonPath("$.tasks[0].title").value("Passport two"))
+            .andExpect(jsonPath("$.truncated").value(false))
+
+        verify(backlogTaskService).listTasks(userId, null, TaskStatus.TODO, null, false, 0, null)
     }
 
     @Test
@@ -601,7 +635,7 @@ class ExternalTaskControllerTest(@Autowired val mockMvc: MockMvc) {
     @Test
     fun `a read-scoped token may read`() {
         stubBoards()
-        whenever(backlogTaskService.getTasksAcrossBoards(userId, TaskStatus.TODO)).thenReturn(emptyList())
+        stubListing(emptyList())
 
         mockMvc.perform(get(basePath).with(authentication(readOnlyAuth)))
             .andExpect(status().isOk)

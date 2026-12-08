@@ -84,47 +84,48 @@ class ExternalTaskController(
             it.toUuidOrNull() ?: return badRequest("'board' is not a valid id.")
         }
 
+        val priorityFilter = priority?.let { TaskPriority.valueOf(it.uppercase()) }
+
         // Cross-board is the default: a caller asking "what's on my plate" shouldn't have to
-        // enumerate boards first. getTasksAcrossBoards additionally drops assistant-hidden tasks,
-        // which is exactly the semantics we want here — includeHidden opts back in via the
-        // board-scoped path.
-        var tasks: List<BacklogTask> = when {
-            boardId != null -> backlogTaskService.getTasks(userId, boardId, statusFilter)
-            includeHidden -> boardMembershipService.listBoardIds(userId)
-                .flatMap { backlogTaskService.getTasks(userId, it, statusFilter) }
-            else -> backlogTaskService.getTasksAcrossBoards(userId, statusFilter)
-        }
-        if (boardId != null && !includeHidden) {
-            tasks = tasks.filterNot { it.hiddenFromAssistant }
-        }
+        // enumerate boards first. Assistant-hidden tasks stay out unless includeHidden opts in.
+        fun fetch(offset: Int, limit: Int?) = backlogTaskService.listTasks(
+            userId, boardId, statusFilter, priorityFilter, includeHidden, offset, limit,
+        )
 
-        if (!q.isNullOrBlank()) {
-            // Titles and descriptions are encrypted at rest, so this cannot be pushed into SQL —
-            // the same reason the planner's backlog search filters in memory. Bounded by the
-            // caller's task count, which is small at current scale.
-            val needle = q.trim().lowercase()
-            tasks = tasks.filter { task ->
-                task.title.lowercase().contains(needle) ||
-                    task.description?.lowercase()?.contains(needle) == true
+        val page: List<BacklogTask>
+        val truncated: Boolean
+        if (q.isNullOrBlank() && tag.isNullOrBlank()) {
+            // Everything else is a plaintext column, so the database pages and only the page is
+            // decrypted. One extra row tells us whether there's more, without a count query.
+            val fetched = fetch(effectiveOffset, effectiveLimit + 1)
+            page = fetched.take(effectiveLimit)
+            truncated = fetched.size > effectiveLimit
+        } else {
+            // Titles, descriptions and tag labels are encrypted at rest, so these filters can't be
+            // pushed into SQL — the same reason the planner's backlog search filters in memory.
+            // Bounded by the per-board task limits (#431).
+            var tasks = fetch(0, null)
+            if (!q.isNullOrBlank()) {
+                val needle = q.trim().lowercase()
+                tasks = tasks.filter { task ->
+                    task.title.lowercase().contains(needle) ||
+                        task.description?.lowercase()?.contains(needle) == true
+                }
             }
-        }
-        if (!tag.isNullOrBlank()) {
-            val wanted = tag.trim().lowercase()
-            tasks = tasks.filter { task -> task.tags.any { it.label.lowercase() == wanted } }
-        }
-        if (priority != null) {
-            val wanted = TaskPriority.valueOf(priority.uppercase())
-            tasks = tasks.filter { it.priority == wanted }
+            if (!tag.isNullOrBlank()) {
+                val wanted = tag.trim().lowercase()
+                tasks = tasks.filter { task -> task.tags.any { it.label.lowercase() == wanted } }
+            }
+            page = tasks.drop(effectiveOffset).take(effectiveLimit)
+            truncated = effectiveOffset + page.size < tasks.size
         }
 
-        val total = tasks.size
-        val page = tasks.drop(effectiveOffset).take(effectiveLimit)
         val names = boardNames(userId)
         return ResponseEntity.ok(
             ExternalTaskListResponse(
                 tasks = page.map { it.toExternalResponse(names[it.boardId] ?: "") },
                 count = page.size,
-                truncated = effectiveOffset + page.size < total,
+                truncated = truncated,
             )
         )
     }

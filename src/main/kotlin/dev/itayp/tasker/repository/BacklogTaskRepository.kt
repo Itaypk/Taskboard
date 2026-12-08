@@ -12,7 +12,7 @@ import java.time.LocalDate
 import java.util.UUID
 
 @Repository
-interface BacklogTaskRepository : JpaRepository<BacklogTaskEntity, UUID> {
+interface BacklogTaskRepository : JpaRepository<BacklogTaskEntity, UUID>, BacklogTaskListingRepository {
 
     fun findAllByBoardIdOrderBySortKeyAsc(boardId: UUID): List<BacklogTaskEntity>
 
