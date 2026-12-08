@@ -463,7 +463,7 @@ class PostgresIntegrationTest(
         // Simulates being called from a Telegram bot handler (no HTTP request, so open-in-view
         // is inactive). Before @Transactional(readOnly=true) was added to the read path this
         // threw LazyInitializationException on category and tags.
-        val tasks = backlogTaskService.listTasks(userId, null, null, null, includeHidden = false)
+        val tasks = backlogTaskService.listTasks(userId, null, setOf(TaskStatus.TODO, TaskStatus.DONE), emptySet(), hideFutureDated = false, includeHidden = false)
 
         assertThat(tasks).filteredOn { it.title == "Lazy-load regression task" }.singleElement().satisfies({ t ->
             assertThat(t.category.label).isEqualTo("Work")
@@ -502,16 +502,18 @@ class PostgresIntegrationTest(
                 .mapNotNull { boardCrypto.decrypt(boardId, it.title) }
                 .filter { it.length == 1 } // the dev user's tutorial tasks share the board
 
-        val all = TaskListingCriteria(listOf(boardId))
-        assertThat(keys(all)).containsExactly("1", "2", "3", "4", "6", "7")
-        assertThat(keys(all.copy(status = TaskStatus.TODO, includeHidden = false, relevantOn = LocalDate.of(2026, 12, 8))))
+        val open = TaskListingCriteria(listOf(boardId), setOf(TaskStatus.TODO, TaskStatus.DONE))
+        assertThat(keys(open)).containsExactly("1", "2", "3", "4", "6", "7")
+        assertThat(keys(open.copy(statuses = setOf(TaskStatus.TODO), includeHidden = false, todoRelevantOn = LocalDate.of(2026, 12, 8))))
             .containsExactly("1", "2", "7")
-        assertThat(keys(all.copy(priority = TaskPriority.HIGH))).containsExactly("2")
-        assertThat(keys(all.copy(status = TaskStatus.ARCHIVED))).containsExactly("5")
+        // The future-dated rule only drops TODO rows.
+        assertThat(keys(open.copy(todoRelevantOn = LocalDate.of(2026, 12, 8)))).containsExactly("1", "2", "3", "6", "7")
+        assertThat(keys(open.copy(priorities = setOf(TaskPriority.HIGH, TaskPriority.LOW)))).containsExactly("2")
+        assertThat(keys(open.copy(statuses = setOf(TaskStatus.ARCHIVED, TaskStatus.DONE)))).containsExactly("5", "6")
 
-        val todo = all.copy(status = TaskStatus.TODO)
+        val todo = open.copy(statuses = setOf(TaskStatus.TODO))
         val everyTodo = taskRepository.findListing(todo, 0, null).map { it.id }
         assertThat(taskRepository.findListing(todo, 1, 2).map { it.id }).isEqualTo(everyTodo.subList(1, 3))
-        assertThat(taskRepository.findListing(all.copy(boardIds = emptyList()), 0, null)).isEmpty()
+        assertThat(taskRepository.findListing(open.copy(boardIds = emptyList()), 0, null)).isEmpty()
     }
 }

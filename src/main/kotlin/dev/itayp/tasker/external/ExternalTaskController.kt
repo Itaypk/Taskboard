@@ -60,23 +60,27 @@ class ExternalTaskController(
     fun listTasks(
         @AuthenticationPrincipal principal: TaskerPrincipal,
         @RequestParam(required = false) board: String?,
-        @RequestParam(required = false) status: String?,
+        @RequestParam(required = false) status: List<String>?,
         @RequestParam(required = false) q: String?,
         @RequestParam(required = false) tag: String?,
-        @RequestParam(required = false) priority: String?,
+        @RequestParam(required = false) priority: List<String>?,
         @RequestParam(required = false, defaultValue = "false") includeHidden: Boolean,
         @RequestParam(required = false, defaultValue = "50") limit: Int,
         @RequestParam(required = false, defaultValue = "0") offset: Int,
     ): ResponseEntity<*> {
         val userId = principal.userId
 
-        val statusFilter = (
-            parseStatusFilter(status)
-                ?: return badRequest("Unknown status '$status'. Allowed: todo, done, archived, all.")
-            ).value
-        if (priority != null && priority.lowercase() !in TaskPriority.allowedValues) {
-            return badRequest("Unknown priority '$priority'. Allowed: ${TaskPriority.allowedValues.joinToString()}.")
+        // Both take a comma-separated list or a repeated parameter; Spring splits either into a list.
+        val statusValues = listValues(status)
+        statusValues.firstOrNull { it !in STATUS_VALUES }?.let {
+            return badRequest("Unknown status '$it'. Allowed: ${STATUS_VALUES.joinToString()} (comma-separated for several).")
         }
+        val statusFilter = parseStatusFilter(statusValues)
+        val priorityValues = listValues(priority)
+        priorityValues.firstOrNull { it !in TaskPriority.allowedValues }?.let {
+            return badRequest("Unknown priority '$it'. Allowed: ${TaskPriority.allowedValues.joinToString()} (comma-separated for several).")
+        }
+        val priorityFilter = priorityValues.mapTo(mutableSetOf()) { TaskPriority.valueOf(it.uppercase()) }
         val effectiveLimit = limit.coerceIn(1, MAX_LIMIT)
         val effectiveOffset = offset.coerceAtLeast(0)
 
@@ -84,12 +88,16 @@ class ExternalTaskController(
             it.toUuidOrNull() ?: return badRequest("'board' is not a valid id.")
         }
 
-        val priorityFilter = priority?.let { TaskPriority.valueOf(it.uppercase()) }
-
         // Cross-board is the default: a caller asking "what's on my plate" shouldn't have to
         // enumerate boards first. Assistant-hidden tasks stay out unless includeHidden opts in.
         fun fetch(offset: Int, limit: Int?) = backlogTaskService.listTasks(
-            userId, boardId, statusFilter, priorityFilter, includeHidden, offset, limit,
+            userId, boardId,
+            statuses = statusFilter.statuses,
+            priorities = priorityFilter,
+            hideFutureDated = statusFilter.hideFutureDated,
+            includeHidden = includeHidden,
+            offset = offset,
+            limit = limit,
         )
 
         val page: List<BacklogTask>
@@ -398,18 +406,26 @@ class ExternalTaskController(
         return colors[index].name.lowercase()
     }
 
-    /**
-     * A null result means the value was malformed; a wrapped null means "all statuses except
-     * archived". Mirrors the wrapper `BacklogTaskController` uses for the same three-way outcome.
-     */
-    private data class StatusFilter(val value: TaskStatus?)
+    /** Which statuses a list request asked for, and whether the To Do view's future-dated rule applies. */
+    private data class StatusFilter(val statuses: Set<TaskStatus>, val hideFutureDated: Boolean)
 
-    private fun parseStatusFilter(raw: String?): StatusFilter? = when (raw?.lowercase()) {
-        null, "todo" -> StatusFilter(TaskStatus.TODO)
-        "done" -> StatusFilter(TaskStatus.DONE)
-        "archived" -> StatusFilter(TaskStatus.ARCHIVED)
-        "all" -> StatusFilter(null)
-        else -> null
+    private fun listValues(raw: List<String>?): List<String> =
+        raw.orEmpty().map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+
+    /**
+     * [values] are already checked against [STATUS_VALUES]. `todo` (the default) hides future-dated
+     * tasks, as the board's To Do column does; `all` means everything except archived and shows
+     * them, so it wins when both are listed.
+     */
+    private fun parseStatusFilter(values: List<String>): StatusFilter {
+        if (values.isEmpty()) return StatusFilter(setOf(TaskStatus.TODO), hideFutureDated = true)
+        val statuses = values.flatMapTo(mutableSetOf()) { value ->
+            when (value) {
+                "all" -> TaskStatus.entries.filter { it != TaskStatus.ARCHIVED }
+                else -> listOf(TaskStatus.valueOf(value.uppercase()))
+            }
+        }
+        return StatusFilter(statuses, hideFutureDated = "todo" in values && "all" !in values)
     }
 
     private fun parseTaskStatus(raw: String): TaskStatus? =
@@ -466,6 +482,7 @@ class ExternalTaskController(
     companion object {
         private val logger = LoggerFactory.getLogger(ExternalTaskController::class.java)
         private const val MAX_LIMIT = 200
+        private val STATUS_VALUES = listOf("todo", "done", "archived", "all")
         private val DATE_PATTERN = Regex("""^\d{4}-\d{2}-\d{2}$""")
     }
 }

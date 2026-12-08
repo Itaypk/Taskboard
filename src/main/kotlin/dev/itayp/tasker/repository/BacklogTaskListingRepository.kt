@@ -13,12 +13,13 @@ import java.util.UUID
  */
 data class TaskListingCriteria(
     val boardIds: Collection<UUID>,
-    /** null = every status except archived. */
-    val status: TaskStatus? = null,
-    val priority: TaskPriority? = null,
+    /** Must not be empty. */
+    val statuses: Set<TaskStatus>,
+    /** Empty = any priority. */
+    val priorities: Set<TaskPriority> = emptySet(),
     val includeHidden: Boolean = true,
-    /** When set, drops tasks whose `relevant_from` is after this day (the To Do view's rule). */
-    val relevantOn: LocalDate? = null,
+    /** When set, drops `TODO` tasks whose `relevant_from` is after this day (the To Do view's rule). */
+    val todoRelevantOn: LocalDate? = null,
 )
 
 /** Paged task listing for the external API (#453), as a repository fragment of [BacklogTaskRepository]. */
@@ -39,24 +40,18 @@ class BacklogTaskListingRepositoryImpl(
 ) : BacklogTaskListingRepository {
 
     override fun findListing(criteria: TaskListingCriteria, offset: Int, limit: Int?): List<BacklogTaskEntity> {
-        if (criteria.boardIds.isEmpty() || limit == 0) return emptyList()
+        if (criteria.boardIds.isEmpty() || criteria.statuses.isEmpty() || limit == 0) return emptyList()
 
-        val clauses = mutableListOf("t.boardId IN :boardIds")
-        val params = mutableMapOf<String, Any>("boardIds" to criteria.boardIds)
-        if (criteria.status == null) {
-            clauses += "t.status <> :archived"
-            params["archived"] = TaskStatus.ARCHIVED
-        } else {
-            clauses += "t.status = :status"
-            params["status"] = criteria.status
-        }
-        criteria.priority?.let {
-            clauses += "t.priority = :priority"
-            params["priority"] = it
+        val clauses = mutableListOf("t.boardId IN :boardIds", "t.status IN :statuses")
+        val params = mutableMapOf<String, Any>("boardIds" to criteria.boardIds, "statuses" to criteria.statuses)
+        if (criteria.priorities.isNotEmpty()) {
+            clauses += "t.priority IN :priorities"
+            params["priorities"] = criteria.priorities
         }
         if (!criteria.includeHidden) clauses += "t.hiddenFromAssistant = false"
-        criteria.relevantOn?.let {
-            clauses += "(t.relevantFrom IS NULL OR t.relevantFrom <= :relevantOn)"
+        criteria.todoRelevantOn?.let {
+            clauses += "(t.status <> :todo OR t.relevantFrom IS NULL OR t.relevantFrom <= :relevantOn)"
+            params["todo"] = TaskStatus.TODO
             params["relevantOn"] = it
         }
 

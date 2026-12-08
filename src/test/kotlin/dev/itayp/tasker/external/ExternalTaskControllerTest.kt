@@ -145,7 +145,7 @@ class ExternalTaskControllerTest(@Autowired val mockMvc: MockMvc) {
 
     private fun stubListing(tasks: List<BacklogTask>) {
         whenever(
-            backlogTaskService.listTasks(eq(userId), anyOrNull(), anyOrNull(), anyOrNull(), any(), any(), anyOrNull())
+            backlogTaskService.listTasks(eq(userId), anyOrNull(), any(), any(), any(), any(), any(), anyOrNull())
         ).thenReturn(tasks)
     }
 
@@ -204,7 +204,10 @@ class ExternalTaskControllerTest(@Autowired val mockMvc: MockMvc) {
                 .with(authentication(auth))
         ).andExpect(status().isOk)
 
-        verify(backlogTaskService).listTasks(userId, boardId, TaskStatus.DONE, TaskPriority.HIGH, true, 10, 6)
+        verify(backlogTaskService).listTasks(
+            userId, boardId, setOf(TaskStatus.DONE), setOf(TaskPriority.HIGH),
+            hideFutureDated = false, includeHidden = true, offset = 10, limit = 6,
+        )
     }
 
     @Test
@@ -218,7 +221,49 @@ class ExternalTaskControllerTest(@Autowired val mockMvc: MockMvc) {
             .andExpect(jsonPath("$.tasks[0].title").value("Passport two"))
             .andExpect(jsonPath("$.truncated").value(false))
 
-        verify(backlogTaskService).listTasks(userId, null, TaskStatus.TODO, null, false, 0, null)
+        verify(backlogTaskService).listTasks(
+            userId, null, setOf(TaskStatus.TODO), emptySet(),
+            hideFutureDated = true, includeHidden = false, offset = 0, limit = null,
+        )
+    }
+
+    @Test
+    fun `GET tasks takes several statuses and priorities, comma-separated or repeated`() {
+        stubBoards()
+        stubListing(emptyList())
+
+        mockMvc.perform(get("$basePath?status=todo,done&priority=high&priority=MEDIUM").with(authentication(auth)))
+            .andExpect(status().isOk)
+
+        verify(backlogTaskService).listTasks(
+            userId, null, setOf(TaskStatus.TODO, TaskStatus.DONE), setOf(TaskPriority.HIGH, TaskPriority.MEDIUM),
+            hideFutureDated = true, includeHidden = false, offset = 0, limit = 51,
+        )
+    }
+
+    @Test
+    fun `GET tasks with status all shows future-dated tasks even when todo is also listed`() {
+        stubBoards()
+        stubListing(emptyList())
+
+        mockMvc.perform(get("$basePath?status=all,todo,archived").with(authentication(auth)))
+            .andExpect(status().isOk)
+
+        verify(backlogTaskService).listTasks(
+            userId, null, setOf(TaskStatus.TODO, TaskStatus.DONE, TaskStatus.ARCHIVED), emptySet(),
+            hideFutureDated = false, includeHidden = false, offset = 0, limit = 51,
+        )
+    }
+
+    @Test
+    fun `an unknown value in a status or priority list is a 400 that names it`() {
+        mockMvc.perform(get("$basePath?status=todo,finished").with(authentication(auth)))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.detail").value(containsString("'finished'")))
+
+        mockMvc.perform(get("$basePath?priority=high,urgent").with(authentication(auth)))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.detail").value(containsString("'urgent'")))
     }
 
     @Test

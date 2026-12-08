@@ -83,16 +83,17 @@ class BacklogTaskService(
     /**
      * One page of tasks for the external API's list (#453): on [boardId], or on every board the
      * user belongs to when null, filtered and paged in the database so only the page is decrypted.
-     * Same rules as [getTasks]: `status == null` means everything except archived, and the TODO
-     * view drops future-dated tasks. Ordered by sort key across boards. [limit] null returns every
-     * match, for callers that still have to filter decrypted content.
+     * An empty [priorities] means any priority. [hideFutureDated] applies the To Do view's rule
+     * from [getTasks] to the `TODO` rows. Ordered by sort key across boards. [limit] null returns
+     * every match, for callers that still have to filter decrypted content.
      */
     @Transactional(readOnly = true)
     fun listTasks(
         userId: UUID,
         boardId: UUID?,
-        status: TaskStatus?,
-        priority: TaskPriority?,
+        statuses: Set<TaskStatus>,
+        priorities: Set<TaskPriority>,
+        hideFutureDated: Boolean,
         includeHidden: Boolean,
         offset: Int = 0,
         limit: Int? = null,
@@ -105,10 +106,10 @@ class BacklogTaskService(
         }
         val criteria = TaskListingCriteria(
             boardIds = boardIds,
-            status = status,
-            priority = priority,
+            statuses = statuses,
+            priorities = priorities,
             includeHidden = includeHidden,
-            relevantOn = if (status == TaskStatus.TODO) todayFor(userId) else null,
+            todoRelevantOn = if (hideFutureDated) todayFor(userId) else null,
         )
         return backlogTaskRepository.findListing(criteria, offset, limit).map { it.toDomain(boardCrypto) }
     }

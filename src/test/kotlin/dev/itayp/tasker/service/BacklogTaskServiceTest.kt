@@ -118,29 +118,35 @@ class BacklogTaskServiceTest {
             taskEntity(categoryEntity(), title = "On other"),
         ))
 
-        val result = service.listTasks(userId, null, null, TaskPriority.HIGH, includeHidden = false, offset = 10, limit = 5)
+        val result = service.listTasks(
+            userId, null, setOf(TaskStatus.TODO, TaskStatus.DONE), setOf(TaskPriority.HIGH),
+            hideFutureDated = false, includeHidden = false, offset = 10, limit = 5,
+        )
 
         assertEquals(listOf("On default", "On other"), result.map { it.title })
         val criteria = argumentCaptor<TaskListingCriteria>()
         verify(backlogTaskRepository).findListing(criteria.capture(), eq(10), eq(5))
         assertEquals(
-            TaskListingCriteria(listOf(boardId, otherBoardId), null, TaskPriority.HIGH, includeHidden = false, relevantOn = null),
+            TaskListingCriteria(
+                listOf(boardId, otherBoardId), setOf(TaskStatus.TODO, TaskStatus.DONE), setOf(TaskPriority.HIGH),
+                includeHidden = false, todoRelevantOn = null,
+            ),
             criteria.firstValue,
         )
     }
 
     @Test
-    fun `listTasks on a board checks membership and hides future-dated tasks from the todo view`() {
+    fun `listTasks on a board checks membership and can hide future-dated tasks`() {
         stubToday("2026-12-08T10:00:00Z")
         whenever(backlogTaskRepository.findListing(any(), any(), anyOrNull())).thenReturn(emptyList())
 
-        service.listTasks(userId, boardId, TaskStatus.TODO, null, includeHidden = true)
+        service.listTasks(userId, boardId, setOf(TaskStatus.TODO), emptySet(), hideFutureDated = true, includeHidden = true)
 
         verify(boardMembershipService).requireMember(userId, boardId)
         val criteria = argumentCaptor<TaskListingCriteria>()
         verify(backlogTaskRepository).findListing(criteria.capture(), eq(0), isNull())
         assertEquals(listOf(boardId), criteria.firstValue.boardIds)
-        assertEquals(LocalDate.parse("2026-12-08"), criteria.firstValue.relevantOn)
+        assertEquals(LocalDate.parse("2026-12-08"), criteria.firstValue.todoRelevantOn)
     }
 
     @Test
