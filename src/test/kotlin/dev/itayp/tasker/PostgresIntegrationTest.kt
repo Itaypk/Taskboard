@@ -497,9 +497,9 @@ class PostgresIntegrationTest(
         task("6") { status = TaskStatus.DONE }
         task("7")
 
-        fun keys(criteria: TaskListingCriteria, offset: Int = 0, limit: Int? = null) =
-            taskRepository.findListing(criteria, offset, limit)
-                .map { boardCrypto.decrypt(boardId, it.title) }
+        fun keys(criteria: TaskListingCriteria) =
+            taskRepository.findListing(criteria, 0, null)
+                .mapNotNull { boardCrypto.decrypt(boardId, it.title) }
                 .filter { it.length == 1 } // the dev user's tutorial tasks share the board
 
         val all = TaskListingCriteria(listOf(boardId))
