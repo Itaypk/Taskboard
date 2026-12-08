@@ -18,35 +18,45 @@ renew the thing before it expires.
 
 ## What's the fastest way to add something?
 
-Send it to the Telegram bot. Anything you forward or type — a message from someone else, a photo of
-a school notice, a voice note recorded on the way to the car — comes back as a draft you confirm
-with one tap. No command to remember, no app to open. If what you sent is a fixed appointment
-rather than a task, it becomes a calendar event and the invitation arrives by email.
+Send it from wherever you already are. Anything you forward or type — a message from someone else,
+a photo of a school notice, a PDF, a voice note recorded on the way to the car — comes back as a
+draft you confirm with one tap:
+
+* **Telegram or WhatsApp:** message the bot. Connect either one under Settings → Connections.
+* **Email:** forward or send it to your personal address (Settings → Connections → Email to tasks).
+  Attachments such as photos, PDFs and calendar invitations are read too.
+
+No command to remember, no app to open. If what you sent is a fixed appointment rather than a task,
+it becomes a calendar event instead.
 
 ## Do I have to use Telegram?
 
-No. You can sign in with an email magic link and use the web app on its own. Telegram is optional,
-and useful mainly for capturing tasks on the go and for the weekly planning conversation.
+No. You can sign in with Google or an email link and use the web app on its own, weekly planning
+included. Telegram and WhatsApp are optional, and mostly useful for capturing tasks on the go.
 
 ## Can I turn off the AI features?
 
-The AI assistant functionality can be entirely disabled through the settings menu (Settings → Assistant).
+The AI assistant functionality can be entirely disabled through the settings menu (Settings → AI assistant).
 You can still use the application as your todo list, without the weekly planning and quick-add features.
 
 ## Does it connect to my calendar?
 
-Partly. The tasks you commit to in planning can land in your calendar as real time blocks, in one of
-two ways (Settings › Calendar):
+Yes, both ways (Settings → Calendar).
 
-* **Subscribed calendar:** you subscribe once to a private link, and your planned blocks show up as a
-  calendar of their own in Google Calendar, Apple Calendar, Outlook or any app that takes an iCal
-  link. No emails; changes appear the next time your calendar app checks for updates, which is
-  usually within the hour.
+**Planning reads your calendar.** Add the secret iCal address of up to five calendars (Google,
+Apple, Outlook and most others have one), and the planner works around the meetings you already
+have. For each calendar you choose whether it sees event titles or only busy times. You can also
+pick up to three countries, and the planner takes their public holidays into account.
+
+**Your plan lands in your calendar.** The tasks you commit to in planning become real time blocks,
+in one of two ways:
+
+* **Subscribed calendar:** subscribe once to a private link, and your planned blocks show up as a
+  calendar of their own in any app that takes an iCal link. No emails. Changes appear the next time
+  your calendar app checks for updates: about hourly in Apple Calendar, every few hours in Google
+  Calendar.
 * **Email invitations:** each block arrives as an invitation to your verified email address, right
   away, and every change sends another one.
-
-Reading your calendar, so planning can work around the meetings you already have, is planned but
-not built yet.
 
 ## Can I share tasks with my family?
 
@@ -55,11 +65,36 @@ and you both see that board's tasks. You can keep several boards, so the shared 
 runs live on one while your own list stays private on another. A board with a single member is
 private; that's the whole difference.
 
-## Can I use it from scripts or an AI assistant?
+## Can I bring my tasks from another app?
 
-Yes. There's a token-authenticated HTTP API for reading and editing tasks. Create a token in the app
-under Settings → Integrations; the [usage guide]({{APP_URL}}/external-api/SKILL.md) and
-[OpenAPI description]({{APP_URL}}/external-api/openapi.yaml) describe the rest.
+Yes. Under Settings → Your data, you can import a Todoist CSV export, or a CSV file from any other
+app that exports in the same format. Each file becomes a board, sections become categories, and you
+see a summary of what will be imported before anything is saved. If your app exports something
+else, write to [{{SUPPORT_EMAIL}}](mailto:{{SUPPORT_EMAIL}}) — we're happy to add formats people
+actually need.
+
+## Can I connect it to my own automations?
+
+Yes. There's a token-authenticated HTTP API for reading and editing tasks and, if you allow it,
+setting your weekly plan. Create a token under Settings → Connections and choose what it may do;
+the [OpenAPI description]({{APP_URL}}/external-api/openapi.yaml) has the details.
+
+## Can my AI assistant use it?
+
+Yes. There's a ready-made [skill]({{APP_URL}}/external-api/SKILL.md) for AI assistants that can
+run commands, such as Claude Code or Codex: give it to your assistant along with a token from
+Settings → Connections, and it can look up your tasks, add new ones, mark them done, and even plan
+your week with you.
+
+## Can I run it myself?
+
+Yes. The [source code](https://github.com/Itaypk/Taskboard) is public under the AGPL-3.0 license.
+The quickest way is a single file: download the latest release and run it with Java, no setup
+needed. For an instance others reach over the network, there's a Docker Compose setup with
+PostgreSQL and automatic HTTPS. AI features are optional and work with OpenRouter or any
+OpenAI-compatible server, including one running on your own machine. The
+[self-hosting guide](https://github.com/Itaypk/Taskboard/blob/main/docs/SELF-HOSTING.md) has the
+details.
 
 ## What does it cost?
 
