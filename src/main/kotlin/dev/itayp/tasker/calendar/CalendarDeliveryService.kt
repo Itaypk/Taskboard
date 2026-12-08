@@ -9,6 +9,7 @@ import dev.itayp.tasker.planning.dto.AgreedPlan
 import dev.itayp.tasker.service.UserSettingsService
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import dev.itayp.tasker.config.InstanceCapabilities
 import java.time.Clock
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -35,6 +36,10 @@ data class CalendarDeliverySwitchPreview(
 class CalendarInvitesUnavailableException :
     IllegalStateException("Calendar invitations need email on this instance and a verified email address")
 
+/** The instance's base URL is loopback, so no calendar service could poll a subscription. */
+class CalendarFeedUnavailableException :
+    IllegalStateException("A subscribed calendar needs this instance to be reachable at a public address (TASKER_APP_BASE_URL)")
+
 /**
  * Owns the user's calendar delivery choice (GitHub issue #346) and what a switch does to the
  * blocks already on their calendar:
@@ -57,6 +62,7 @@ class CalendarDeliveryService(
     private val oneOffEventInviteDispatcher: OneOffEventInviteDispatcher,
     private val emailProperties: EmailProperties,
     private val iCalSequence: ICalSequence,
+    private val capabilities: InstanceCapabilities,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(CalendarDeliveryService::class.java)
@@ -86,6 +92,7 @@ class CalendarDeliveryService(
         if (current == target) return getState(userId)
         val emailTarget = inviteDeliveryResolver.resolveEmailTarget(userId)
         if (target == CalendarDelivery.EMAIL && emailTarget == null) throw CalendarInvitesUnavailableException()
+        if (target == CalendarDelivery.FEED && !capabilities.calendarFeed) throw CalendarFeedUnavailableException()
 
         userSettingsService.setCalendarDelivery(userId, target)
         if (target == CalendarDelivery.FEED) calendarFeedService.getOrCreateLink(userId)

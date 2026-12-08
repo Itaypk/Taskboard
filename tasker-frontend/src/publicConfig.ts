@@ -36,6 +36,18 @@ export interface PublicConfig {
     holidayCalendars: boolean;
     /** The content pages this instance serves (`TASKER_HIDDEN_PAGES` turns pages off); a hidden one is a 404. */
     contentPages: ContentPageSlug[];
+    /**
+     * What the instance can send users. Settings hides a channel the instance lacks (the user can't
+     * fix that), and keeps "connect / verify" hints for what the user can.
+     */
+    delivery: {
+        /** A Telegram bot runs: reminders and digests can go out on Telegram. */
+        telegramBot: boolean;
+        /** Email is configured: verification links, calendar invitations, email digests. */
+        email: boolean;
+        /** The instance isn't on a loopback address, so calendar services can poll a subscription. */
+        calendarFeed: boolean;
+    };
 }
 
 export type ContentPageSlug = 'terms' | 'privacy' | 'about' | 'faq';
@@ -59,6 +71,7 @@ export const DEFAULT_PUBLIC_CONFIG: PublicConfig = {
     calendarSources: true,
     holidayCalendars: true,
     contentPages: ['terms', 'privacy', 'about', 'faq'],
+    delivery: { telegramBot: true, email: true, calendarFeed: true },
 };
 
 let cached: PublicConfig | null = null;
@@ -67,8 +80,9 @@ function readInlineConfig(): PublicConfig {
     const text = document.getElementById('app-config')?.textContent;
     if (!text) return DEFAULT_PUBLIC_CONFIG;
     try {
-        const parsed = JSON.parse(text) as PublicConfig | null;
-        return parsed ?? DEFAULT_PUBLIC_CONFIG;
+        const parsed = JSON.parse(text) as Partial<PublicConfig> | null;
+        // A field the server didn't send (an older backend) keeps its default rather than reading as undefined.
+        return { ...DEFAULT_PUBLIC_CONFIG, ...parsed };
     } catch (e) {
         console.error('Unreadable instance config in index.html; showing defaults', e);
         return DEFAULT_PUBLIC_CONFIG;

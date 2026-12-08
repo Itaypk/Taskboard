@@ -119,7 +119,7 @@ export function ConnectedAccounts() {
     const hasGoogle = identities?.some(i => i.provider === 'google') ?? false;
 
     // Only worth a request once there is a chat to point at — an email-only account never needs it.
-    const needsBotHandle = justLinked || hasTelegram;
+    const needsBotHandle = config.delivery.telegramBot && (justLinked || hasTelegram);
     useEffect(() => {
         if (!needsBotHandle) return;
         let cancelled = false;
@@ -129,8 +129,8 @@ export function ConnectedAccounts() {
         return () => { cancelled = true; };
     }, [needsBotHandle]);
 
-    // Linked (or just now linking) but the bot can't write to them yet.
-    const needsChatOpened = (justLinked || hasTelegram) && !chatReady;
+    // Linked (or just now linking) but the bot can't write to them yet. Without a bot there's no chat to open.
+    const needsChatOpened = config.delivery.telegramBot && (justLinked || hasTelegram) && !chatReady;
     useEffect(() => {
         if (!needsChatOpened) return;
         const recheck = () => { void refreshUser(); };
@@ -197,7 +197,7 @@ export function ConnectedAccounts() {
                 )}
             </ul>
 
-            {!hasTelegram && !justLinked && (
+            {config.login.telegram && !hasTelegram && !justLinked && (
                 <a className="btn btn--ghost" href={TELEGRAM_LINK_URL}>
                     {t('connectedAccounts.linkTelegram')}
                 </a>

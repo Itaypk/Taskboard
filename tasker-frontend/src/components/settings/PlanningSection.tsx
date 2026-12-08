@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { usePublicConfig } from '../../publicConfig';
 import type { SettingsOptions } from '../../types';
 import { HelpTip } from '../HelpTip';
 import { Toggle } from '../Toggle';
@@ -19,6 +20,8 @@ interface Props {
 export function PlanningSection({ autosave, options, telegramChatReady, onOpenAi }: Props) {
   const { t } = useTranslation();
   const { form, update, save } = autosave;
+  // Scheduled sessions start on Telegram; without a bot the user starts one from the board instead.
+  const { telegramBot } = usePublicConfig().delivery;
   const planning = parsePlanningCron(form.planningCron);
   const planningEnabled = planning.day !== '';
 
@@ -36,34 +39,40 @@ export function PlanningSection({ autosave, options, telegramChatReady, onOpenAi
             {t('settingsModal.assistant.weeklyPlanning')}
             <HelpTip text={t('settingsModal.assistant.weeklyPlanningHelp')} />
           </label>
-          <Toggle
-            checked={planningEnabled}
-            onChange={next => update({ planningCron: next ? composePlanningCron('MON', planning.time) : null })}
-            label={t('settingsModal.assistant.weeklyPlanningToggle')}
-          />
-          {planningEnabled && (
-            <div className={styles.inlineRow}>
-              <select
-                aria-label={t('settingsModal.assistant.planningDay')}
-                className="field__input"
-                value={planning.day}
-                onChange={e => update({ planningCron: composePlanningCron(e.target.value, planning.time) })}
-              >
-                {DAY_VALUES.map(d => (
-                  <option key={d.value} value={d.cron}>{t(d.labelKey)}</option>
-                ))}
-              </select>
-              <input
-                aria-label={t('settingsModal.assistant.planningTime')}
-                type="time"
-                className="field__input"
-                value={planning.time}
-                onChange={e => e.target.value && update({ planningCron: composePlanningCron(planning.day, e.target.value) })}
+          {!telegramBot ? (
+            <p className="settings-hint">{t('settingsModal.assistant.weeklyPlanningNoBot')}</p>
+          ) : (
+            <>
+              <Toggle
+                checked={planningEnabled}
+                onChange={next => update({ planningCron: next ? composePlanningCron('MON', planning.time) : null })}
+                label={t('settingsModal.assistant.weeklyPlanningToggle')}
               />
-            </div>
-          )}
-          {planningEnabled && !telegramChatReady && (
-            <p className="settings-hint">{t('settingsModal.assistant.weeklyPlanningUnreachable')}</p>
+              {planningEnabled && (
+                <div className={styles.inlineRow}>
+                  <select
+                    aria-label={t('settingsModal.assistant.planningDay')}
+                    className="field__input"
+                    value={planning.day}
+                    onChange={e => update({ planningCron: composePlanningCron(e.target.value, planning.time) })}
+                  >
+                    {DAY_VALUES.map(d => (
+                      <option key={d.value} value={d.cron}>{t(d.labelKey)}</option>
+                    ))}
+                  </select>
+                  <input
+                    aria-label={t('settingsModal.assistant.planningTime')}
+                    type="time"
+                    className="field__input"
+                    value={planning.time}
+                    onChange={e => e.target.value && update({ planningCron: composePlanningCron(planning.day, e.target.value) })}
+                  />
+                </div>
+              )}
+              {planningEnabled && !telegramChatReady && (
+                <p className="settings-hint">{t('settingsModal.assistant.weeklyPlanningUnreachable')}</p>
+              )}
+            </>
           )}
         </div>
 

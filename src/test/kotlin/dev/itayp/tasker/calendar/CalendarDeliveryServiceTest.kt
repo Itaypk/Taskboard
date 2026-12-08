@@ -2,6 +2,8 @@ package dev.itayp.tasker.calendar
 
 import dev.itayp.tasker.channel.email.EmailProperties
 import dev.itayp.tasker.channel.email.invitation.ICalSequence
+import dev.itayp.tasker.config.AppProperties
+import dev.itayp.tasker.config.InstanceCapabilities
 import dev.itayp.tasker.model.UserSettings
 import dev.itayp.tasker.oneoff.OneOffEventInviteDispatcher
 import dev.itayp.tasker.planning.InviteDeliveryResolver
@@ -20,6 +22,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.springframework.mock.env.MockEnvironment
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -36,12 +39,16 @@ class CalendarDeliveryServiceTest {
     private val oneOffEventInviteDispatcher: OneOffEventInviteDispatcher = mock()
     private val now = Instant.parse("2026-11-12T12:00:00Z")
     private val clock = Clock.fixed(now, ZoneOffset.UTC)
+    private val emailProperties = EmailProperties(enabled = true, scheduling = EmailProperties.SenderConfig(from = "plans@example.com"))
     private val service = CalendarDeliveryService(
         userSettingsService, inviteDeliveryResolver, calendarFeedService, calendarFeedContent,
         planInviteDispatcher, oneOffEventInviteDispatcher,
-        EmailProperties(enabled = true, scheduling = EmailProperties.SenderConfig(from = "plans@example.com")),
-        ICalSequence(clock), clock,
+        emailProperties,
+        ICalSequence(clock), capabilities("https://tasks.example.com"), clock,
     )
+
+    private fun capabilities(baseUrl: String) =
+        InstanceCapabilities(emailProperties, AppProperties(baseUrl = baseUrl), MockEnvironment())
 
     private val userId = UUID.randomUUID()
     private val email = InviteDeliveryResolver.EmailContext("alice@example.com", Locale.ENGLISH)
@@ -109,6 +116,21 @@ class CalendarDeliveryServiceTest {
         assertThrows<CalendarInvitesUnavailableException> { service.change(userId, CalendarDelivery.EMAIL) }
 
         verify(userSettingsService, never()).setCalendarDelivery(any(), any())
+    }
+
+    @Test
+    fun `the feed is refused on a loopback instance and nothing changes`() {
+        currently(CalendarDelivery.NONE)
+        val local = CalendarDeliveryService(
+            userSettingsService, inviteDeliveryResolver, calendarFeedService, calendarFeedContent,
+            planInviteDispatcher, oneOffEventInviteDispatcher, emailProperties,
+            ICalSequence(clock), capabilities("http://localhost:8080"), clock,
+        )
+
+        assertThrows<CalendarFeedUnavailableException> { local.change(userId, CalendarDelivery.FEED) }
+
+        verify(userSettingsService, never()).setCalendarDelivery(any(), any())
+        verify(calendarFeedService, never()).getOrCreateLink(any())
     }
 
     @Test

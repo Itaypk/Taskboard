@@ -53,12 +53,24 @@ class EmailVerificationServiceTest {
     private val service = EmailVerificationService(
         userRepository, authIdentityRepository, outboundChannel, AppProperties(baseUrl = "https://test.local"),
         clock, emailTemplateEngine, userSettingsService, messageSource, crypto, blocklist, rateLimiter, conflictMetrics,
+        EmailProperties(enabled = true),
     )
 
     private fun primeSendingMocks() {
         whenever(userSettingsService.getLocale(any())).thenReturn(Locale.ENGLISH)
         whenever(emailTemplateEngine.render(any(), any(), any())).thenReturn("<html></html>")
         whenever(messageSource.getMessage(any(), anyOrNull(), any())).thenReturn("text")
+    }
+
+    @Test
+    fun `requestVerification refuses when the instance sends no email`() {
+        val noEmail = EmailVerificationService(
+            userRepository, authIdentityRepository, outboundChannel, AppProperties(baseUrl = "https://test.local"),
+            clock, emailTemplateEngine, userSettingsService, messageSource, crypto, blocklist, rateLimiter, conflictMetrics,
+            EmailProperties(enabled = false),
+        )
+        assertThrows<EmailUnavailableException> { noEmail.requestVerification(UUID.randomUUID(), "user@example.com") }
+        verifyNoInteractions(userRepository, outboundChannel)
     }
 
     @Test

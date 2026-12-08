@@ -18,6 +18,7 @@ import { GeneralSection } from './settings/GeneralSection';
 import { SignInSection } from './settings/SignInSection';
 import { PlanningSection } from './settings/PlanningSection';
 import { RemindersSection } from './settings/RemindersSection';
+import { instanceDigestDeliveries, offeredDeliveries } from './settings/deliveryOptions';
 import { AiSection } from './settings/AiSection';
 import { DataSection } from './settings/DataSection';
 import { SectionIcon } from './settings/SectionIcon';
@@ -77,7 +78,7 @@ export function SettingsModal(props: SettingsModalProps) {
 
 function SettingsDialog({ settings, open, section, onNavigate, onClose, onSave, onAccountDeleted }: SettingsModalProps) {
   const { t, i18n } = useTranslation();
-  const { inboundMail: inboundMailEnabled, ai: instanceAi, calendarSources: calendarSourcesEnabled, holidayCalendars: holidayCalendarsEnabled } = usePublicConfig();
+  const { inboundMail: inboundMailEnabled, ai: instanceAi, calendarSources: calendarSourcesEnabled, holidayCalendars: holidayCalendarsEnabled, delivery: instanceDelivery } = usePublicConfig();
   const { state: authState } = useAuth();
   // Telegram-delivered features need a chat the user has opened, not just a linked account.
   const telegramChatReady = authState.status === 'authenticated' && authState.user.telegramChatReady;
@@ -96,8 +97,16 @@ function SettingsDialog({ settings, open, section, onNavigate, onClose, onSave, 
   const autosave = useSettingsAutosave(settings, handleSaved);
   const { form, save, status } = autosave;
 
-  // Planning and the AI opt-out only mean something on an instance with AI.
-  const sections = SETTINGS_SECTIONS.filter(s => instanceAi || (s !== 'planning' && s !== 'ai'));
+  // A section with nothing the user could set or fix on this instance isn't listed: planning and the
+  // AI opt-out need AI, reminders and digests a bot or email, and the calendar a way to deliver
+  // blocks or calendars for the planner to read.
+  const hidden = new Set<SettingsSection>();
+  if (!instanceAi) { hidden.add('planning'); hidden.add('ai'); }
+  if (instanceDigestDeliveries(instanceDelivery).length === 1) hidden.add('reminders');
+  if (offeredDeliveries(instanceDelivery, 'NONE').length === 1 && !calendarSourcesEnabled && !holidayCalendarsEnabled) {
+    hidden.add('calendar');
+  }
+  const sections = SETTINGS_SECTIONS.filter(s => !hidden.has(s));
   const requested = section && sections.includes(section) ? section : null;
   const active: SettingsSection | null = requested ?? (phone ? null : 'general');
 
@@ -217,6 +226,7 @@ function SettingsDialog({ settings, open, section, onNavigate, onClose, onSave, 
                 <span className={styles.listSummary}>
                   {sectionSummary(s, form, {
                     t, language: i18n.language, options, providers, calendarDelivery, inboundMail: inboundMailEnabled,
+                    instance: instanceDelivery,
                   })}
                 </span>
               </span>

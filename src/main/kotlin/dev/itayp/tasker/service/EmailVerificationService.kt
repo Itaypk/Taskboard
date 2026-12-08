@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.http.HttpStatus
+import dev.itayp.tasker.channel.email.EmailProperties
 import org.springframework.stereotype.Service
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.context.MessageSource
@@ -42,11 +43,14 @@ class EmailVerificationService(
     private val emailDomainBlocklistService: EmailDomainBlocklistService,
     @Qualifier("emailVerificationRateLimiter") private val rateLimiter: RateLimiter,
     private val conflictMetrics: AccountConflictMetrics,
+    private val emailProperties: EmailProperties,
 ) {
 
     private val log = LoggerFactory.getLogger(EmailVerificationService::class.java)
 
     fun requestVerification(userId: UUID, email: String) {
+        // Without a sender the link would only reach a log line, and the user would wait for nothing.
+        if (!emailProperties.enabled) throw EmailUnavailableException()
         val normalised = email.trim().lowercase()
         emailDomainBlocklistService.requireAllowed(normalised)
         if (!rateLimiter.tryConsume(userId.toString())) {
@@ -140,4 +144,6 @@ class EmailAlreadyLinkedException : RuntimeException("Email already linked to an
 
 /** Thrown when verification-email requests exceed the rate limit. Maps to HTTP 429. */
 @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
+class EmailUnavailableException : RuntimeException("This instance doesn't send email")
+
 class EmailVerificationRateLimitException : RuntimeException("Too many verification emails sent; try again later")
