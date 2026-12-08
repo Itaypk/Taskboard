@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import type { SettingsSection } from '../../taskLink';
 import type { SettingsOptions, UserSettings } from '../../types';
 import { parseDigestCron } from '../digestCron';
+import { instanceDigestDeliveries } from './deliveryOptions';
 import { DAY_VALUES, formatClockTime, parsePlanningCron } from './schedule';
 
 export interface SummaryContext {
@@ -12,6 +13,8 @@ export interface SummaryContext {
   providers: string[] | null;
   calendarDelivery: UserSettings['calendarDelivery'];
   inboundMail: boolean;
+  /** What the instance can send; a reminder or digest it can't deliver reads as off. */
+  instance: { telegramBot: boolean; email: boolean };
 }
 
 const join = (parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(' · ');
@@ -41,9 +44,10 @@ export function sectionSummary(section: SettingsSection, form: UserSettings, ctx
     }
     case 'reminders': {
       const digest = parseDigestCron(form.dailyDigestCron);
+      const digestOn = form.dailyDigestEnabled && instanceDigestDeliveries(ctx.instance).includes(form.dailyDigestChannel);
       return join([
-        t(form.appReminders ? 'settingsModal.summary.remindersOn' : 'settingsModal.summary.remindersOff'),
-        form.dailyDigestEnabled
+        t(form.appReminders && ctx.instance.telegramBot ? 'settingsModal.summary.remindersOn' : 'settingsModal.summary.remindersOff'),
+        digestOn
           ? t('settingsModal.summary.digestOn', { time: formatClockTime(digest.time, ctx.language) })
           : t('settingsModal.summary.digestOff'),
       ]);

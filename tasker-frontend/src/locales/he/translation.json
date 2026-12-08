@@ -772,7 +772,8 @@
       "dailyDigestAt": "בשעה",
       "dailyDigestContents": "מה כלול",
       "dailyDigestPlanned": "המשימות המתוכננות להיום",
-      "dailyDigestAlways": "(תמיד)"
+      "dailyDigestAlways": "(תמיד)",
+      "dailyDigestNoInstanceChannel": "הסיכום היומי נשלח ב-Telegram או במייל, והמופע הזה לא מוגדר לאף אחד מהם."
     },
     "assistant": {
       "aiAccess": "גישת AI",
@@ -794,7 +795,8 @@
       "noPreference": "— ללא העדפה",
       "personalContext": "הקשר אישי",
       "personalContextHelp": "עובדות שמתכנן ה‑AI ייקח בחשבון בעת סידור השבוע — העדפות, מחויבויות קבועות, דפוסי אנרגיה.",
-      "personalContextPlaceholder": "למשל: עדיף לי לעבוד לעומק בבוקר…"
+      "personalContextPlaceholder": "למשל: עדיף לי לעבוד לעומק בבוקר…",
+      "weeklyPlanningNoBot": "שיחות תכנון מתוזמנות מתחילות ב-Telegram, והמופע הזה לא מוגדר לעבוד איתו. אפשר עדיין להתחיל שיחת תכנון מהלוח."
     },
     "sections": {
       "general": "כללי",
@@ -836,7 +838,8 @@
       "mutedPrompt": "הושתקו חלק מהן?",
       "sentOnTelegram": "נשלחת ב-Telegram.",
       "telegramUnreachable": "הבוט עדיין לא יכול לשלוח הודעות ב-Telegram, ולכן התזכורות לא יגיעו.",
-      "openSignIn": "אפשר להגדיר זאת בהתחברות ומכשירים"
+      "openSignIn": "אפשר להגדיר זאת בהתחברות ומכשירים",
+      "noTelegramBot": "התזכורות נשלחות ב-Telegram, והמופע הזה לא מוגדר לעבוד איתו."
     },
     "data": {
       "exportImport": "ייצוא וייבוא",
@@ -1152,7 +1155,8 @@
         "FEED": "חלונות הזמן נמצאים ביומן נפרד משלהם, בנפרד משאר האירועים. מוסיפים את הקישור ליומן פעם אחת, ומאז שינויים מופיעים בפעם הבאה שאפליקציית היומן בודקת עדכונים. יומן Apple בודק בערך פעם בשעה; יומן Google רק פעם בכמה שעות, ולפעמים עד יממה."
       },
       "emailUnavailable": "הזמנות במייל דורשות כתובת מייל מאומתת.",
-      "verifyEmail": "אימות כתובת המייל"
+      "verifyEmail": "אימות כתובת המייל",
+      "noneAvailable": "המופע הזה לא יכול להוסיף חלונות זמן ליומן: לשם כך צריך מייל, או כתובת ציבורית לסינכרון עם היומן."
     },
     "feed": {
       "google": "הוספה ליומן Google",

@@ -750,7 +750,8 @@
       "dailyDigestAt": "at",
       "dailyDigestContents": "What’s in it",
       "dailyDigestPlanned": "Today’s planned tasks",
-      "dailyDigestAlways": "(always)"
+      "dailyDigestAlways": "(always)",
+      "dailyDigestNoInstanceChannel": "Digests are sent on Telegram or by email, and this instance isn’t set up for either."
     },
     "assistant": {
       "aiAccess": "AI access",
@@ -772,7 +773,8 @@
       "noPreference": "— no preference",
       "personalContext": "Personal context",
       "personalContextHelp": "Facts the AI planner will use when scheduling your week — preferences, recurring commitments, energy patterns.",
-      "personalContextPlaceholder": "e.g. I prefer deep work in the morning…"
+      "personalContextPlaceholder": "e.g. I prefer deep work in the morning…",
+      "weeklyPlanningNoBot": "Scheduled planning sessions start on Telegram, which this instance isn’t set up for. You can still start one yourself from the board."
     },
     "sections": {
       "general": "General",
@@ -814,7 +816,8 @@
       "mutedPrompt": "Muted some of these?",
       "sentOnTelegram": "Sent on Telegram.",
       "telegramUnreachable": "Telegram can’t reach you yet, so reminders won’t arrive.",
-      "openSignIn": "Set it up in Sign-in & devices"
+      "openSignIn": "Set it up in Sign-in & devices",
+      "noTelegramBot": "Reminders are sent on Telegram, which this instance isn’t set up for."
     },
     "data": {
       "exportImport": "Export and import",
@@ -1125,7 +1128,8 @@
         "FEED": "Your blocks live in their own calendar, separate from your other events. Subscribe once; after that, changes show up the next time your calendar app checks for updates. Apple Calendar checks about every hour; Google Calendar only every few hours, sometimes up to a day."
       },
       "emailUnavailable": "Email invitations need a verified email address.",
-      "verifyEmail": "Verify your email"
+      "verifyEmail": "Verify your email",
+      "noneAvailable": "This instance can’t put blocks on your calendar: that needs email, or a public address for a subscribed calendar."
     },
     "feed": {
       "google": "Add to Google Calendar",

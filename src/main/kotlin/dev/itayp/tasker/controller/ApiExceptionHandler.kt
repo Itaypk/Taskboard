@@ -1,10 +1,12 @@
 package dev.itayp.tasker.controller
 
+import dev.itayp.tasker.calendar.CalendarFeedUnavailableException
 import dev.itayp.tasker.calendar.CalendarInvitesUnavailableException
 import dev.itayp.tasker.calendar.source.CalendarSourceException
 import dev.itayp.tasker.limits.UsageLimitException
 import dev.itayp.tasker.planning.NoPlannableTasksException
 import dev.itayp.tasker.service.BlockedEmailDomainException
+import dev.itayp.tasker.service.EmailUnavailableException
 import dev.itayp.tasker.service.InvalidRecurrenceException
 import dev.itayp.tasker.service.InvalidTaskUrlException
 import dev.itayp.tasker.service.RegistrationClosedException
@@ -61,6 +63,21 @@ class ApiExceptionHandler {
         ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.message!!).apply {
             title = "Calendar invitations unavailable"
             setProperty("code", "CALENDAR_INVITES_UNAVAILABLE")
+        }
+
+    @ExceptionHandler(CalendarFeedUnavailableException::class)
+    fun handleCalendarFeedUnavailable(ex: CalendarFeedUnavailableException): ProblemDetail =
+        ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.message!!).apply {
+            title = "Subscribed calendar unavailable"
+            setProperty("code", "CALENDAR_FEED_UNAVAILABLE")
+        }
+
+    /** Email isn't configured on this instance; Settings doesn't offer it, so this catches a stale client. */
+    @ExceptionHandler(EmailUnavailableException::class)
+    fun handleEmailUnavailable(ex: EmailUnavailableException): ProblemDetail =
+        ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.message!!).apply {
+            title = "Email unavailable"
+            setProperty("code", "EMAIL_UNAVAILABLE")
         }
 
     /** A calendar address that can't be added or read; the SPA shows a localized line per `code`. */

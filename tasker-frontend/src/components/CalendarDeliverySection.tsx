@@ -9,11 +9,11 @@ import {
     type CalendarDelivery,
     type CalendarDeliveryState,
 } from '../api';
+import { usePublicConfig } from '../publicConfig';
+import { offeredDeliveries } from './settings/deliveryOptions';
 import { formatRelative } from '../utils';
 import { HelpTip } from './HelpTip';
 import styles from './CalendarDeliverySection.module.css';
-
-const OPTIONS: CalendarDelivery[] = ['NONE', 'EMAIL', 'FEED'];
 
 interface Props {
     /** Opens the section where the email address is verified. */
@@ -32,6 +32,7 @@ interface Props {
  */
 export function CalendarDeliverySection({ onVerifyEmail, onDeliveryChange }: Props) {
     const { t } = useTranslation();
+    const { delivery: instance } = usePublicConfig();
     const [state, setState] = useState<CalendarDeliveryState | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -99,6 +100,7 @@ export function CalendarDeliverySection({ onVerifyEmail, onDeliveryChange }: Pro
     };
 
     const feed = state?.feed ?? null;
+    const offered = state ? offeredDeliveries(instance, state.delivery) : [];
     const lastFetched = feed?.lastFetchedAt ? formatRelative(feed.lastFetchedAt) : null;
 
     return (
@@ -113,32 +115,36 @@ export function CalendarDeliverySection({ onVerifyEmail, onDeliveryChange }: Pro
 
                 {state && (
                     <>
-                        <div className={styles.options} role="radiogroup" aria-labelledby="calendar-outgoing-title">
-                            {OPTIONS.map(option => {
-                                const disabled = busy || (option === 'EMAIL' && !state.emailAvailable && state.delivery !== 'EMAIL');
-                                return (
-                                    <label
-                                        key={option}
-                                        className={`${styles.option} ${state.delivery === option ? styles.optionSelected : ''} ${disabled ? styles.optionDisabled : ''}`}
-                                    >
-                                        <input
-                                            type="radio"
-                                            name="calendar-delivery"
-                                            value={option}
-                                            checked={state.delivery === option}
-                                            disabled={disabled}
-                                            onChange={() => handleSelect(option)}
-                                        />
-                                        <span className={styles.optionText}>
-                                            <span>{t(`calendarDelivery.outgoing.options.${option}`)}</span>
-                                            <small className={styles.optionHint}>{t(`calendarDelivery.outgoing.optionHints.${option}`)}</small>
-                                        </span>
-                                    </label>
-                                );
-                            })}
-                        </div>
+                        {offered.length === 1 ? (
+                            <p className="settings-hint">{t('calendarDelivery.outgoing.noneAvailable')}</p>
+                        ) : (
+                            <div className={styles.options} role="radiogroup" aria-labelledby="calendar-outgoing-title">
+                                {offered.map(option => {
+                                    const disabled = busy || (option === 'EMAIL' && !state.emailAvailable && state.delivery !== 'EMAIL');
+                                    return (
+                                        <label
+                                            key={option}
+                                            className={`${styles.option} ${state.delivery === option ? styles.optionSelected : ''} ${disabled ? styles.optionDisabled : ''}`}
+                                        >
+                                            <input
+                                                type="radio"
+                                                name="calendar-delivery"
+                                                value={option}
+                                                checked={state.delivery === option}
+                                                disabled={disabled}
+                                                onChange={() => handleSelect(option)}
+                                            />
+                                            <span className={styles.optionText}>
+                                                <span>{t(`calendarDelivery.outgoing.options.${option}`)}</span>
+                                                <small className={styles.optionHint}>{t(`calendarDelivery.outgoing.optionHints.${option}`)}</small>
+                                            </span>
+                                        </label>
+                                    );
+                                })}
+                            </div>
+                        )}
 
-                        {!state.emailAvailable && state.delivery !== 'EMAIL' && (
+                        {instance.email && !state.emailAvailable && state.delivery !== 'EMAIL' && (
                             <p className="settings-hint">
                                 {t('calendarDelivery.outgoing.emailUnavailable')}{' '}
                                 <button type="button" className="link-btn" onClick={onVerifyEmail}>

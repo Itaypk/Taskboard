@@ -4,8 +4,10 @@ import dev.itayp.tasker.ai.AiProperties
 import dev.itayp.tasker.calendar.source.CalendarSourceProperties
 import dev.itayp.tasker.config.AppProperties
 import dev.itayp.tasker.config.InboundMailProperties
+import dev.itayp.tasker.config.InstanceCapabilities
 import dev.itayp.tasker.controller.ContentPages
 import dev.itayp.tasker.model.response.BrandingResponse
+import dev.itayp.tasker.model.response.DeliveryResponse
 import dev.itayp.tasker.model.response.LoginMethodsResponse
 import dev.itayp.tasker.model.response.PublicConfigResponse
 import org.springframework.stereotype.Component
@@ -24,6 +26,7 @@ class PublicConfigProvider(
     private val inboundMailProperties: InboundMailProperties,
     private val calendarSourceProperties: CalendarSourceProperties,
     private val contentPages: ContentPages,
+    private val capabilities: InstanceCapabilities,
 ) {
     fun config(): PublicConfigResponse = PublicConfigResponse(
         login = LoginMethodsResponse(
@@ -46,5 +49,10 @@ class PublicConfigProvider(
         calendarSources = calendarSourceProperties.enabled && aiProperties.enabled,
         holidayCalendars = calendarSourceProperties.holidaysEnabled && aiProperties.enabled,
         contentPages = contentPages.shown.map { it.slug },
+        delivery = DeliveryResponse(
+            telegramBot = capabilities.telegramBot,
+            email = capabilities.email,
+            calendarFeed = capabilities.calendarFeed,
+        ),
     )
 }

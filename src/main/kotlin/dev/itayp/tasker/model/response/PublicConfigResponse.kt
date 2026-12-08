@@ -21,6 +21,17 @@ data class PublicConfigResponse(
     val holidayCalendars: Boolean,
     /** The content pages this instance serves, by name (`terms`, `privacy`, `about`, `faq`); see `ContentPages`. */
     val contentPages: List<String>,
+    /** What the instance can send users, so Settings doesn't offer a channel that can't work; see `InstanceCapabilities`. */
+    val delivery: DeliveryResponse,
+)
+
+data class DeliveryResponse(
+    /** A Telegram bot runs: reminders and digests can go out on Telegram. */
+    val telegramBot: Boolean,
+    /** Email is configured: verification links, calendar invitations and email digests. */
+    val email: Boolean,
+    /** The base URL isn't loopback, so calendar services can poll a subscription feed. */
+    val calendarFeed: Boolean,
 )
 
 /** What the instance calls itself, and where users can reach whoever runs it. */

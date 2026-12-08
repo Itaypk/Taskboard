@@ -55,6 +55,8 @@ These work in both setups, and are all off unless configured:
 | Weekly planning assistant, AI capture | An [OpenRouter](https://openrouter.ai) API key, or any OpenAI-compatible server (including your own) |
 | Magic-link sign-in, calendar invitations | SMTP accounts |
 | Telegram sign-in and bot | A bot from [@BotFather](https://t.me/BotFather) |
+| Sign in with Google | An OAuth client in your own Google Cloud project (see [Signing in](#signing-in)) |
+| Subscribed calendar | The instance reachable at a public address (`TASKER_APP_BASE_URL`); not offered on `localhost` |
 | Quick-add from WhatsApp | A Meta app with WhatsApp Cloud API access and a business number (see `docs/CONFIGURATION.md`) |
 
 Without any of them you still get the backlog board, signing in with a username and password. Their
