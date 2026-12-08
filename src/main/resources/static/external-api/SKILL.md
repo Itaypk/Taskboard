@@ -16,7 +16,7 @@ and delivers it to their calendar.
 
 ## Setup
 
-The user creates a token in the app under **Settings → Integrations**. It is shown once.
+The user creates a token in the app under **Settings → Connections**. It is shown once.
 
 ```bash
 export BACKLOG_TOKEN=blf_...

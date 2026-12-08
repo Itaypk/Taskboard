@@ -28,7 +28,7 @@ class ExternalScopeDeniedHandler : AccessDeniedHandler {
         response.writer.write(
             """{"type":"about:blank","title":"Forbidden","status":403,""" +
                 """"detail":"This token's scope does not allow this call. It needs a token with scope: $needed. """ +
-                """Ask the user to create one in Settings → Integrations."}""",
+                """Ask the user to create one in Settings → Connections."}""",
         )
     }
 
