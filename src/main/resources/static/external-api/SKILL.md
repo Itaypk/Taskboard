@@ -88,9 +88,9 @@ curl -sH "Authorization: Bearer $BACKLOG_TOKEN" "$BACKLOG_URL/api/external/v1/me
 | Param | Notes |
 |---|---|
 | `q` | case-insensitive substring of title or description |
-| `status` | `todo` (default), `done`, `archived`, `all` |
+| `status` | `todo` (default), `done`, `archived`, `all`; comma-separated for several, e.g. `todo,done` |
 | `tag` | exact tag label, case-insensitive |
-| `priority` | `low`, `medium`, `high` |
+| `priority` | `low`, `medium`, `high`; comma-separated for several |
 | `board` | restrict to one board |
 | `limit` / `offset` | default 50, max 200 |
 
