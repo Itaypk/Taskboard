@@ -95,7 +95,7 @@ Recommended convention in the prompt: emit at most one `ask_choice` per turn unl
 follow-ups are independent (e.g. asking about Task A's slot, then Task B's slot, etc.).
 The orchestrator does not enforce this; ordering of the array is preserved.
 
-#### `submit_plan(tasks, message, week_note?, revision_note?, context_suggestion?)` — one-way, terminal
+#### `submit_plan(tasks, message, week_note?, revision_note?, context_suggestion?, declined_task_ids?)` — one-way, terminal
 
 ```json
 {
@@ -110,7 +110,8 @@ The orchestrator does not enforce this; ordering of the array is preserved.
   "message": "user-facing closing farewell",
   "week_note": "optional, first planning only: capacity, deferrals, one-off constraints",
   "revision_note": "optional, revise only: what changed and why, appended to the plan's notes",
-  "context_suggestion": "optional durable fact to propose adding to the user context block"
+  "context_suggestion": "optional durable fact to propose adding to the user context block",
+  "declined_task_ids": ["optional, first planning only: tasks the assistant proposed and the user passed on"]
 }
 ```
 
@@ -122,6 +123,12 @@ rendered from there wherever the plan is shown. If the
 model supplied a `context_suggestion`, the orchestrator asks the user to accept/reject it
 (the `AWAITING_CONTEXT_PROPOSAL_REPLY` step above) before reaching `DONE`; otherwise it goes
 straight to `DONE`.
+
+On a first finalization, `declined_task_ids` bumps each listed open task's `decline_count` (ids that
+are malformed, unknown, or also in `tasks` are dropped); a revise session ignores it, so one week's
+"no" is counted once. It is the "offered and ignored" signal for the stuck-task helper
+([`PROACTIVE-TASK-HELPER.md`](./PROACTIVE-TASK-HELPER.md)), and it is self-reported by the model, so
+it is approximate by design.
 
 A typical farewell turn looks like `submit_plan(...)` + `say("Have a great week!")` in
 the same `tool_calls` array — both run, no re-entry, session ends.

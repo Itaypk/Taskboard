@@ -293,6 +293,7 @@ class WeeklyPlanningPromptAssembler(
                 task.estimatedMinutes?.let { append(" · est=").append(it).append("m") }
                 task.relevantFrom?.let { append(" · relevant_from=").append(it) }
                 if (task.rescheduleCount > 0) append(" · rescheduled=").append(task.rescheduleCount)
+                if (task.declineCount > 0) append(" · declined=").append(task.declineCount)
                 alreadyPlanned[task.id]?.let { append(" · already_planned=").append(it) }
                 alreadyScheduled[task.id]?.let { append(" · already_scheduled=").append(it) }
                 if (task.tags.isNotEmpty()) {

@@ -1257,6 +1257,33 @@ class BacklogTaskServiceTest {
         verify(taskChangeService).bumpWatermark(boardId)
     }
 
+    @Test
+    fun `stampPlanningSession resets the decline count of a task that finally got planned`() {
+        val task = taskEntity(categoryEntity(), id = UUID.randomUUID()).apply { declineCount = 3 }
+        whenever(boardMembershipService.listBoardIds(userId)).thenReturn(listOf(boardId))
+        whenever(backlogTaskRepository.findAllByBoardIdInAndIdIn(listOf(boardId), listOf(task.id!!))).thenReturn(listOf(task))
+
+        service.stampPlanningSession(userId, listOf(task.id!!), UUID.randomUUID())
+
+        assertEquals(0, task.declineCount)
+    }
+
+    @Test
+    fun `recordDeclinedProposals counts only within the user's boards`() {
+        val taskId = UUID.randomUUID()
+        whenever(boardMembershipService.listBoardIds(userId)).thenReturn(listOf(boardId))
+        whenever(backlogTaskRepository.incrementDeclineCount(listOf(boardId), setOf(taskId))).thenReturn(1)
+
+        assertEquals(1, service.recordDeclinedProposals(userId, listOf(taskId)))
+    }
+
+    @Test
+    fun `recordDeclinedProposals does nothing without ids`() {
+        assertEquals(0, service.recordDeclinedProposals(userId, emptyList()))
+
+        verify(backlogTaskRepository, never()).incrementDeclineCount(any(), any())
+    }
+
     // --- helpers ---
 
     private fun stubSaveTask(existing: BacklogTaskEntity? = null) {

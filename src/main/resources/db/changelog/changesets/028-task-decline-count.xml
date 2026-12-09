@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        How many planning sessions the assistant proposed a task and the user passed on it (GitHub
+        issue #232, docs/PROACTIVE-TASK-HELPER.md). The counterpart of `reschedule_count`, which only
+        sees tasks that were planned and then slipped. Reset when the task is planned. Existing rows
+        start at 0.
+    -->
+    <changeSet id="028-1-task-decline-count" author="tasker">
+        <addColumn tableName="backlog_task">
+            <column name="decline_count" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>
