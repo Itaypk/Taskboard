@@ -128,6 +128,20 @@ class WeeklyPlanningPromptAssemblerTest {
         assertTrue(prompt.contains("No backlog changes recorded since the last session."))
     }
 
+    @Test
+    fun `candidates carry their slip and decline counts`() {
+        val stuck = task(UUID.randomUUID(), "Call the contractor", TaskStatus.TODO).copy(rescheduleCount = 1, declineCount = 2)
+        val fresh = task(UUID.randomUUID(), "Fresh task", TaskStatus.TODO)
+        whenever(plannerTaskSelector.select(any(), any(), any(), any(), any(), any()))
+            .thenReturn(PlannerTaskSelection(listOf(stuck, fresh), emptyList()))
+        whenever(planningSessionService.diffSincePreviousSession(userId, weekStart)).thenReturn(summary(events = 0))
+
+        val prompt = assemble()
+
+        assertTrue(prompt.contains("Call the contractor · rescheduled=1 · declined=2"))
+        assertFalse(prompt.lines().first { it.contains("Fresh task") }.contains("declined="))
+    }
+
     /** Task titles can be a co-member's text, so they sit in a block a fake closing tag can't end. */
     @Test
     fun `task text is framed as external content, and the prompt explains the framing`() {

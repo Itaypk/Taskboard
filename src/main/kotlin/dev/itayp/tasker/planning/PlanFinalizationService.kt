@@ -36,6 +36,19 @@ class PlanFinalizationService(
         planningSessionService.bumpRescheduleCountsForCarriedOverTasks(userId, session.weekStart)
         planningSessionService.completeSession(userId, sessionId, plan.weekNote)
         applyPlan(userId, sessionId, plan)
+        recordDeclinedProposals(userId, sessionId, plan)
+    }
+
+    /**
+     * First finalization only: a revise session would count the same week's "no" twice. Never lets a
+     * failure here undo the plan, which is already committed; the signal is best-effort (#232).
+     */
+    private fun recordDeclinedProposals(userId: UUID, sessionId: UUID, plan: AgreedPlan) {
+        val declined = plan.declinedTaskUuids()
+        if (declined.isEmpty()) return
+        runCatching { backlogTaskService.recordDeclinedProposals(userId, declined) }
+            .onSuccess { counted -> log.debug("Recorded {} declined proposal(s) for session {}", counted, sessionId) }
+            .onFailure { log.warn("Could not record declined proposals for session {}", sessionId, it) }
     }
 
     /**

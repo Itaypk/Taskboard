@@ -71,6 +71,13 @@ class BacklogTaskEntity {
     @Column(name = "reschedule_count", nullable = false)
     var rescheduleCount: Int = 0
 
+    /**
+     * Planning sessions in which the assistant proposed this task and the user passed on it (#232),
+     * self-reported by the model through `submit_plan`'s `declined_task_ids`. Reset when the task is planned.
+     */
+    @Column(name = "decline_count", nullable = false)
+    var declineCount: Int = 0
+
     @Column(name = "last_scheduled_in_session_id")
     var lastScheduledInSessionId: UUID? = null
 

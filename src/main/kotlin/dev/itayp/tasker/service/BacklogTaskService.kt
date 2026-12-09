@@ -258,6 +258,8 @@ class BacklogTaskService(
         val entities = backlogTaskRepository.findAllByBoardIdInAndIdIn(boardIds, taskIds)
         for (entity in entities) {
             entity.lastScheduledInSessionId = sessionId
+            // Planned at last, so the run of passed-on proposals is over (#232).
+            entity.declineCount = 0
             // Decision 8: scheduling a shared task into your week claims it, but only if unclaimed —
             // a carry-over re-stamp never steals an existing claim.
             if (entity.assigneeUserId == null) entity.assigneeUserId = userId
@@ -411,6 +413,7 @@ class BacklogTaskService(
             entity.relevantFrom = next
             entity.deadline = RecurrenceCalculator.deadlineFor(rule, next)
             entity.rescheduleCount = 0
+            entity.declineCount = 0
             // Every occurrence starts with a fresh checklist, even a partly ticked one; the copy keeps
             // what was ticked this time.
             request.description?.let { description ->
@@ -493,6 +496,19 @@ class BacklogTaskService(
         }
 
         return saved.toDomain(boardCrypto)
+    }
+
+    /**
+     * Records that the user passed on these planner proposals this session (#232): the signal the
+     * stuck-task helper reads next to `reschedule_count`. Only open tasks on the user's own boards
+     * are counted. Returns how many tasks were counted.
+     */
+    @Transactional
+    fun recordDeclinedProposals(userId: UUID, taskIds: Collection<UUID>): Int {
+        if (taskIds.isEmpty()) return 0
+        val boardIds = boardMembershipService.listBoardIds(userId)
+        if (boardIds.isEmpty()) return 0
+        return backlogTaskRepository.incrementDeclineCount(boardIds, taskIds.toSet())
     }
 
     @Transactional

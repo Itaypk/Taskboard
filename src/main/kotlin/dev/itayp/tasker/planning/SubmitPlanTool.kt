@@ -41,8 +41,9 @@ class SubmitPlanTool(
         }
         inbox.record(plan)
         log.debug(
-            "submit_plan recorded plan: tasks={} hasWeekNote={} hasRevisionNote={} hasMessage={} hasContextSuggestion={}",
+            "submit_plan recorded plan: tasks={} declined={} hasWeekNote={} hasRevisionNote={} hasMessage={} hasContextSuggestion={}",
             plan.tasks.size,
+            plan.declinedTaskIds.size,
             !plan.weekNote.isNullOrBlank(),
             !plan.revisionNote.isNullOrBlank(),
             !plan.message.isNullOrBlank(),
@@ -98,6 +99,14 @@ class SubmitPlanTool(
                 "One fact only — not a recap of the week, not a task, not the week note.",
         )
         val contextSuggestion: String? = null,
+        @JsonProperty("declined_task_ids")
+        @JsonPropertyDescription(
+            "OPTIONAL, first planning session only. The `task_id`s of backlog tasks YOU proposed this\n" +
+                "session that the user passed on (said no to, swapped out, or put off), and that aren't in\n" +
+                "`tasks`. Only tasks you actually named to the user; not every candidate you saw. Omit\n" +
+                "when the user took everything you proposed. Ignored when revising a plan.",
+        )
+        val declinedTaskIds: List<String>? = null,
     )
 
     private data class PlanTaskArg(

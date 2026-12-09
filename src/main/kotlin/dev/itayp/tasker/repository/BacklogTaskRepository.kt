@@ -112,6 +112,23 @@ interface BacklogTaskRepository : JpaRepository<BacklogTaskEntity, UUID>, Backlo
     )
     fun incrementRescheduleCountForUnfinishedTasks(boardId: UUID, sessionId: UUID, weekStart: LocalDate): Int
 
+    /**
+     * Counts one more planning session in which the user passed on these tasks (#232). Open tasks on
+     * [boardIds] only, so an id the model made up or one from a board the user has left changes nothing.
+     * A bulk update, so it bumps neither `version` nor `updated_at`: the user didn't edit the task.
+     */
+    @Modifying
+    @Query(
+        """
+        UPDATE BacklogTaskEntity t
+        SET t.declineCount = t.declineCount + 1
+        WHERE t.boardId IN :boardIds
+          AND t.id IN :taskIds
+          AND t.status = dev.itayp.tasker.model.TaskStatus.TODO
+        """
+    )
+    fun incrementDeclineCount(boardIds: Collection<UUID>, taskIds: Collection<UUID>): Int
+
     /** Clears claims a departing member holds on a board's tasks — no ghost assignees behind them. */
     @Modifying
     @Query("UPDATE BacklogTaskEntity t SET t.assigneeUserId = NULL WHERE t.boardId = :boardId AND t.assigneeUserId = :userId")

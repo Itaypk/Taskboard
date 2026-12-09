@@ -78,4 +78,6 @@ data class BacklogTask(
     val recurrenceSourceId: UUID? = null,
     /** Optimistic-lock version (#450): echoed back on an edit so a stale copy can't overwrite a newer one. */
     val version: Long = 0,
+    /** Sessions in which the planner proposed this task and the user passed on it (#232); reset when it's planned. */
+    val declineCount: Int = 0,
 )

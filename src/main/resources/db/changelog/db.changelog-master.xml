@@ -31,5 +31,6 @@
     <include file="db/changelog/changesets/025-daily-digest-email.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/changesets/026-board-activity.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/changesets/027-task-version.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/changesets/028-task-decline-count.xml" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>

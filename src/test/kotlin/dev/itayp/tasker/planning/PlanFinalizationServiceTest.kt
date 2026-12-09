@@ -109,6 +109,42 @@ class PlanFinalizationServiceTest {
         verify(planningSessionService, never()).bumpRescheduleCountsForCarriedOverTasks(any(), any())
     }
 
+    // ── Declined proposals (#232) ────────────────────────────────────────────
+
+    @Test
+    fun `complete records declined proposals, dropping malformed ids and tasks that were planned`() {
+        val declined = UUID.randomUUID()
+        val plan = planWithTasks.copy(declinedTaskIds = listOf(declined.toString(), "not-a-uuid", taskId1.toString()))
+
+        service.complete(userId, sessionId, plan)
+
+        verify(backlogTaskService).recordDeclinedProposals(userId, setOf(declined))
+    }
+
+    @Test
+    fun `complete records nothing when no proposals were declined`() {
+        service.complete(userId, sessionId, planWithTasks)
+
+        verify(backlogTaskService, never()).recordDeclinedProposals(any(), any())
+    }
+
+    @Test
+    fun `complete keeps the plan when recording declined proposals fails`() {
+        val declined = UUID.randomUUID()
+        whenever(backlogTaskService.recordDeclinedProposals(any(), any())).thenThrow(IllegalStateException("boom"))
+
+        service.complete(userId, sessionId, planWithTasks.copy(declinedTaskIds = listOf(declined.toString())))
+
+        verify(plannedTaskService).persist(eq(sessionId), eq(userId), eq(planWithTasks.tasks))
+    }
+
+    @Test
+    fun `revisePlan ignores declined proposals so one week's no is counted once`() {
+        service.revisePlan(userId, sessionId, planWithTasks.copy(declinedTaskIds = listOf(UUID.randomUUID().toString())))
+
+        verify(backlogTaskService, never()).recordDeclinedProposals(any(), any())
+    }
+
     // ── Task stamping ────────────────────────────────────────────────────────
 
     @Test
