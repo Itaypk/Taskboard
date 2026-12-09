@@ -255,6 +255,16 @@ class ToolParameterSchemaTest {
                         One fact only — not a recap of the week, not a task, not the week note.
                     """.trimIndent(),
                 ),
+                "declined_task_ids" to mapOf(
+                    "type" to "array",
+                    "description" to """
+                        OPTIONAL, first planning session only. The `task_id`s of backlog tasks YOU proposed this
+                        session that the user passed on (said no to, swapped out, or put off), and that aren't in
+                        `tasks`. Only tasks you actually named to the user; not every candidate you saw. Omit
+                        when the user took everything you proposed. Ignored when revising a plan.
+                    """.trimIndent(),
+                    "items" to mapOf("type" to "string"),
+                ),
             ),
             "required" to listOf("tasks", "message"),
         )
