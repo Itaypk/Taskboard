@@ -75,7 +75,7 @@ question, so the user isn't asked about the same task twice.
 
 | Diagnosis | Strategy | Result |
 |---|---|---|
-| Too big or unclear | **Break down.** The model drafts a concrete next step (minutes, not hours) and a checklist of the rest | Checklist appended to the description (shows as sub-task progress on the card); the next step is either a new task or the checklist's first item, and goes into this week's plan |
+| Too big or unclear | **Break down.** The model drafts the parts and proposes one of two shapes, which the user can switch | *Checklist* when the parts are small, sequential steps of one job: appended to the description (shows as sub-task progress on the card). *Separate tasks* when the parts are large or each has value on its own: new tasks in the same category, and the original is archived (or kept, renamed, as the first part) so no umbrella task is left to get stuck. Either way, one concrete first step goes into this week's plan |
 | Can't do it yet | **Start later.** Pick a date | `relevant_from` set; the task leaves the planner until then. Blocked on a person rather than a date → a check-in date, plus an optional "follow up with X" task |
 | I keep dreading it | **Motivation**, picked per task by the model: | |
 | | *With someone*: do it with another person (exercise is the classic) | A new small task, "Set up time with Dana to exercise", planned early this week; the original stays |
@@ -92,9 +92,9 @@ gets one line asking them to mention a reward or bundle when there is one. Nothi
 nothing can be. The point is to help the user find their own reason at the moment they start.
 
 Strategies deliberately left out: emailing a third party for "with someone" (outbound mail to people
-who aren't users), putting the reward on the calendar (effort out of proportion to the value), and
-splitting into several new tasks (it multiplies the stuck items; a checklist plus one next step
-doesn't).
+who aren't users), and putting the reward on the calendar (effort out of proportion to the value).
+Splitting into separate tasks goes through the usage limits (`UsageLimitService.requireRoomFor…`) as
+one batch, so a split near a cap fails as a whole and the helper falls back to a checklist.
 
 ## Channels
 
