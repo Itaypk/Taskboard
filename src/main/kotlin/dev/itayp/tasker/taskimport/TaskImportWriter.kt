@@ -11,6 +11,7 @@ import dev.itayp.tasker.model.CategoryColor
 import dev.itayp.tasker.model.TagColor
 import dev.itayp.tasker.model.TaskRecurrence
 import dev.itayp.tasker.model.TaskStatus
+import dev.itayp.tasker.model.request.TaskUrl
 import dev.itayp.tasker.planning.BacklogTaskChangeService
 import dev.itayp.tasker.repository.BacklogTaskCategoryRepository
 import dev.itayp.tasker.repository.BacklogTaskRepository
@@ -30,7 +31,7 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * The single writer of the external import pipeline (#405): it fits an [ImportedProject] to our
+ * The single writer of the external import pipeline (#405): it fits an [PortableProject] to our
  * limits and board model ([plan]), and writes the result ([write]). Parsers never touch the database,
  * and this never knows which format a project came from beyond its display name.
  *
@@ -62,7 +63,7 @@ class TaskImportWriter(
     @Transactional(readOnly = true)
     fun plan(
         userId: UUID,
-        project: ImportedProject,
+        project: PortableProject,
         target: ImportTarget,
         format: ImportFormat,
         includeDuplicates: Boolean,
@@ -132,6 +133,7 @@ class TaskImportWriter(
                 this.description = boardCrypto.encrypt(boardId, task.description)
                 this.priority = task.source.priority
                 this.estimatedMinutes = task.source.estimatedMinutes
+                this.url = task.source.url?.trim()?.takeIf { it.length <= MAX_URL && TaskUrl.isAcceptable(it) }
                 // A recurring task is never stored DONE (BacklogTaskService does the same).
                 this.status = if (task.source.recurrence != null) TaskStatus.TODO else task.source.status
                 this.category = categories.getValue(task.category.lowercase(Locale.ROOT))
@@ -150,7 +152,7 @@ class TaskImportWriter(
         return boardId
     }
 
-    private fun prepare(task: ImportedTask, fallbackCategory: String, format: ImportFormat, locale: Locale): PreparedTask {
+    private fun prepare(task: PortableTask, fallbackCategory: String, format: ImportFormat, locale: Locale): PreparedTask {
         val truncation = Truncation()
         val title = truncation.cut(task.title.trim(), MAX_TITLE)
         val description = renderDescription(task, format, locale)?.let { truncation.cut(it, MAX_DESCRIPTION) }
@@ -174,7 +176,7 @@ class TaskImportWriter(
      * The source description, then the sub-task checklist, comments, and the values we have no
      * field for, each under a localized heading so the user can tell what came from where.
      */
-    private fun renderDescription(task: ImportedTask, format: ImportFormat, locale: Locale): String? {
+    private fun renderDescription(task: PortableTask, format: ImportFormat, locale: Locale): String? {
         val blocks = mutableListOf<String>()
         task.description?.trim()?.takeIf { it.isNotEmpty() }?.let { blocks += it }
         if (task.checklist.isNotEmpty()) {
@@ -287,6 +289,7 @@ class TaskImportWriter(
         /** The same limits the task and category/tag APIs enforce. */
         const val MAX_TITLE = 500
         const val MAX_DESCRIPTION = 5000
+        const val MAX_URL = 2000
         const val MAX_LABEL = 64
         const val MAX_TAGS_PER_TASK = 32
         private val WHITESPACE = Regex("\\s+")
@@ -311,7 +314,7 @@ sealed interface ImportTarget {
 
 /** A task fitted to our limits, ready to write. */
 data class PreparedTask(
-    val source: ImportedTask,
+    val source: PortableTask,
     val title: String,
     val description: String?,
     val category: String,

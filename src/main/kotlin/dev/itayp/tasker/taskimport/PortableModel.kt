@@ -6,16 +6,24 @@ import dev.itayp.tasker.model.TaskStatus
 import java.time.LocalDate
 
 /**
- * The common import model: what every format parser produces and the one thing [TaskImportWriter]
- * reads. Values here are the source app's, unvalidated and untruncated; the writer applies our limits.
+ * The common model of a task file, in both directions: what every import parser produces and
+ * [TaskImportWriter] reads, and what `BoardProjectReader` builds from a board for the export
+ * writers (`dev.itayp.tasker.taskexport`). On import, values are the source app's, unvalidated and
+ * untruncated; the import writer applies our limits.
  */
-data class ImportedProject(
+data class PortableProject(
     /** The source's own name for the whole file (a Todoist project), when it has one. */
     val name: String?,
-    val tasks: List<ImportedTask>,
+    val tasks: List<PortableTask>,
+    /**
+     * Every group in order, including ones no task is in. Set on export, where a board's empty
+     * categories are still worth carrying over; import parsers leave it empty and the groups come
+     * from the tasks.
+     */
+    val groups: List<String> = emptyList(),
 )
 
-data class ImportedTask(
+data class PortableTask(
     val title: String,
     val description: String? = null,
     /** The source list or section the task sat in; becomes a category. Null = the fallback category. */
@@ -27,8 +35,10 @@ data class ImportedTask(
     val deadline: LocalDate? = null,
     val estimatedMinutes: Int? = null,
     val recurrence: TaskRecurrence? = null,
+    /** The task's link. Only http(s) links are stored on import. */
+    val url: String? = null,
     /** Sub-tasks and checklist steps, written into the description as a markdown checklist. */
-    val checklist: List<ImportedChecklistItem> = emptyList(),
+    val checklist: List<PortableChecklistItem> = emptyList(),
     /** Comments on the task, appended to the description. */
     val comments: List<String> = emptyList(),
     /** Source values we have no field for. Appended to the description, and reported. */
@@ -36,7 +46,7 @@ data class ImportedTask(
 )
 
 /** One checklist line. [depth] 0 is directly under the task. */
-data class ImportedChecklistItem(val text: String, val done: Boolean, val depth: Int = 0)
+data class PortableChecklistItem(val text: String, val done: Boolean, val depth: Int = 0)
 
 /** A source value with no field of ours. [kind] picks the localized label it's written under. */
 data class LeftoverField(val kind: LeftoverKind, val value: String)

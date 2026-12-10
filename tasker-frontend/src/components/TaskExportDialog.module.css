@@ -1,0 +1,48 @@
+.dialog {
+  width: 440px;
+}
+
+.body {
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+.text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.warning summary {
+  cursor: pointer;
+}
+
+.examples {
+  margin-block: 4px 0;
+  padding-inline-start: 20px;
+  max-height: 140px;
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.more {
+  list-style: none;
+  font-style: italic;
+}

@@ -680,6 +680,42 @@ export const importTasks = (file: File, options: TaskImportOptions): Promise<Tas
     return apiRequest('/imports', { method: 'POST', body: form }, { emitErrors: false });
 };
 
+// --- Task export to other apps ---
+
+/** Formats a board can be exported as (`ExportFormat` in `taskexport/TaskExportWriter.kt`). */
+export type TaskExportFormat = 'todoist-csv';
+
+/** Something the format can't carry over as it is (`ExportWarningCode`). */
+export type TaskExportWarningCode =
+    | 'CLOSED_TASKS_LEFT_OUT'
+    | 'TOO_MANY_TASKS'
+    | 'TAGS_RENAMED'
+    | 'TITLE_READ_AS_LABEL'
+    | 'RECURRENCE_DUE_DAY_CHANGED';
+
+export interface TaskExportWarning {
+    code: TaskExportWarningCode;
+    count: number;
+    /** The first 20 task titles or tag labels concerned; empty when listing them wouldn't help. */
+    examples: string[];
+}
+
+export interface TaskExportSummary {
+    format: TaskExportFormat;
+    fileName: string;
+    /** Tasks the file will hold. */
+    tasks: number;
+    warnings: TaskExportWarning[];
+}
+
+/** What exporting the board would produce, before downloading it. */
+export const fetchTaskExportSummary = (boardId: string, format: TaskExportFormat): Promise<TaskExportSummary> =>
+    apiRequest(`/boards/${boardId}/export/summary?format=${encodeURIComponent(format)}`);
+
+/** The download itself: a plain same-origin link, so the browser saves the file under the server's name. */
+export const taskExportUrl = (boardId: string, format: TaskExportFormat): string =>
+    `${BASE}/boards/${boardId}/export?format=${encodeURIComponent(format)}`;
+
 // --- Agent API tokens ---
 
 export type ApiTokenScope = 'read' | 'write' | 'plan';

@@ -33,6 +33,7 @@ import { SortMenu } from './components/SortMenu';
 import { BrandBoard } from './components/BrandBoard';
 import { BoardNameDialog } from './components/BoardNameDialog';
 import { DuplicateBoardDialog } from './components/DuplicateBoardDialog';
+import { TaskExportDialog } from './components/TaskExportDialog';
 import { WeeklyPlanDrawer } from './components/WeeklyPlanDrawer';
 import { ContextMenu, type ContextMenuAction } from './components/ContextMenu';
 import { ConfirmDialog } from './components/ConfirmDialog';
@@ -144,6 +145,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
   const [boardSettingsOpen, setBoardSettingsOpen] = useState(false);
   const [boardSettingsTab, setBoardSettingsTab] = useState<BoardSettingsTab>('general');
   const [boardDuplicateOpen, setBoardDuplicateOpen] = useState(false);
+  const [boardExportOpen, setBoardExportOpen] = useState(false);
   const [tasks, setTasks]             = useState<Task[]>([]);
   const [tags, setTags]               = useState<Tag[]>([]);
   const [settings, setSettings]       = useState<UserSettings>({ ...DEFAULT_SETTINGS, categories: [] });
@@ -943,6 +945,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
           onCreate={() => setBoardCreateOpen(true)}
           onOpenSettings={() => { setBoardSettingsTab('general'); setBoardSettingsOpen(true); }}
           onDuplicate={() => setBoardDuplicateOpen(true)}
+          onExport={() => setBoardExportOpen(true)}
         />
         <SortMenu value={sortMode} onChange={changeSortMode} />
         <DisplayMenu
@@ -1220,6 +1223,10 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
         onConfirm={handleDuplicateBoard}
         onClose={() => setBoardDuplicateOpen(false)}
       />
+
+      {boardExportOpen && activeBoardId && (
+        <TaskExportDialog boardId={activeBoardId} format="todoist-csv" onClose={() => setBoardExportOpen(false)} />
+      )}
 
       {nudgeVisible && (
         <div className="account-nudge" role="status" ref={measureNudge}>

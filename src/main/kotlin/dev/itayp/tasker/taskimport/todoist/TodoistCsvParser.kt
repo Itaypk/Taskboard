@@ -5,9 +5,9 @@ import dev.itayp.tasker.model.TaskRecurrence
 import dev.itayp.tasker.taskimport.Csv
 import dev.itayp.tasker.taskimport.CsvFormatException
 import dev.itayp.tasker.taskimport.ImportFormat
-import dev.itayp.tasker.taskimport.ImportedChecklistItem
-import dev.itayp.tasker.taskimport.ImportedProject
-import dev.itayp.tasker.taskimport.ImportedTask
+import dev.itayp.tasker.taskimport.PortableChecklistItem
+import dev.itayp.tasker.taskimport.PortableProject
+import dev.itayp.tasker.taskimport.PortableTask
 import dev.itayp.tasker.taskimport.LeftoverField
 import dev.itayp.tasker.taskimport.LeftoverKind
 import dev.itayp.tasker.taskimport.RecurrenceTextParser
@@ -42,7 +42,7 @@ class TodoistCsvParser(private val recurrenceParser: RecurrenceTextParser) : Tas
 
     override val format = ImportFormat.TODOIST_CSV
 
-    override fun parse(content: ByteArray, fileName: String?): ImportedProject {
+    override fun parse(content: ByteArray, fileName: String?): PortableProject {
         val builder = ProjectBuilder()
         var rows = 0
         try {
@@ -69,7 +69,7 @@ class TodoistCsvParser(private val recurrenceParser: RecurrenceTextParser) : Tas
         } catch (_: CharacterCodingException) {
             throw unreadable("The file isn't UTF-8 text")
         }
-        val project = ImportedProject(name = projectName(fileName), tasks = builder.build())
+        val project = PortableProject(name = projectName(fileName), tasks = builder.build())
         log.debug("Parsed Todoist CSV: {} rows, {} top-level tasks", rows, project.tasks.size)
         return project
     }
@@ -209,9 +209,9 @@ class TodoistCsvParser(private val recurrenceParser: RecurrenceTextParser) : Tas
             text.trim().takeIf { it.isNotEmpty() }?.let { lastDraft?.comments?.add(it) }
         }
 
-        fun build(): List<ImportedTask> = tasks.mapIndexed { i, (draft, group) ->
+        fun build(): List<PortableTask> = tasks.mapIndexed { i, (draft, group) ->
             val children = subtasks[i].orEmpty()
-            ImportedTask(
+            PortableTask(
                 title = draft.title,
                 description = draft.description,
                 group = group,
@@ -221,7 +221,7 @@ class TodoistCsvParser(private val recurrenceParser: RecurrenceTextParser) : Tas
                 estimatedMinutes = draft.estimatedMinutes,
                 recurrence = draft.schedule.recurrence,
                 checklist = children.map { (child, depth) ->
-                    ImportedChecklistItem(child.title, done = false, depth = depth.coerceAtLeast(0))
+                    PortableChecklistItem(child.title, done = false, depth = depth.coerceAtLeast(0))
                 },
                 comments = draft.comments + children.flatMap { (child, _) ->
                     listOfNotNull(child.description).map { "${child.title}: $it" } +
