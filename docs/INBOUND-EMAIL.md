@@ -156,7 +156,9 @@ mail. The forward itself sits in the user's Sent folder, so the confirmation lan
 
 ## Not yet
 
-- A board per address: everything goes to the default board, like Telegram quick-add.
+- A board per address, or naming a board: everything goes to the default board. Telegram and the
+  other quick-add channels let the user name a board for an item, but a forwarded email is someone
+  else's text, so a board name in it says nothing about where the user wants the task (#462).
 - Validating tokens at SMTP time (an MTA lookup into this database) instead of by shape only.
 
 ## Metrics

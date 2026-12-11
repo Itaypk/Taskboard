@@ -211,7 +211,8 @@ State lives in a new `MessagingCaptureRegistry`, keyed by `(ChannelType, senderI
 15-minute TTL and `expired` metric as `QuickAddRegistry`. It is a third small class beside
 `QuickAddRegistry` and `WebQuickAddRegistry`, on purpose: no caller is polymorphic over them
 (different keys, and the web one also holds a board), so a common interface would have no user. `boardId` is always null: these
-channels save to the default board, like Telegram.
+channels save to the default board, like Telegram, unless the user names another board for an
+item (see `docs/QUICKADD-CHANNELS.md`).
 
 **Why no persistent queue, when inbound email has one.** An email sender gets no feedback and
 cannot tell that a message was lost, so email is queued and retried. A chat user sees that the
