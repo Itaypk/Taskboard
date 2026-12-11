@@ -13,6 +13,8 @@ interface BrandBoardProps {
   onOpenSettings: () => void;
   /** Opens the duplicate-board dialog for the active board. */
   onDuplicate: () => void;
+  /** Opens the export-to-Todoist dialog for the active board. */
+  onExport: () => void;
   /** Brand wordmark shown on the Dymo tape. */
   brandName?: string;
 }
@@ -67,6 +69,7 @@ export function BrandBoard({
   onCreate,
   onOpenSettings,
   onDuplicate,
+  onExport,
   brandName,
 }: BrandBoardProps) {
   const { t } = useTranslation();
@@ -136,6 +139,9 @@ export function BrandBoard({
             </li>
             <li role="none">
               <button type="button" role="menuitem" className={styles.item} onClick={() => run(onDuplicate)}>{t('brandBoard.duplicateBoard')}</button>
+            </li>
+            <li role="none">
+              <button type="button" role="menuitem" className={styles.item} onClick={() => run(onExport)}>{t('brandBoard.exportBoard')}</button>
             </li>
             <li role="none">
               <button type="button" role="menuitem" className={styles.item} onClick={() => run(onCreate)}>{t('brandBoard.newBoard')}</button>

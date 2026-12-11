@@ -1,7 +1,7 @@
 package dev.itayp.tasker.taskimport
 
 /**
- * Turns one exported file into the common [ImportedProject]. Adding an import format means adding
+ * Turns one exported file into the common [PortableProject]. Adding an import format means adding
  * one of these as a Spring bean; nothing else changes.
  *
  * Parsers must be deterministic and must never log file content (titles, descriptions, comments).
@@ -10,7 +10,7 @@ package dev.itayp.tasker.taskimport
 interface TaskImportParser {
     val format: ImportFormat
 
-    fun parse(content: ByteArray, fileName: String?): ImportedProject
+    fun parse(content: ByteArray, fileName: String?): PortableProject
 }
 
 /** Supported import formats. [id] is the API value; [displayName] is how the report names the source. */

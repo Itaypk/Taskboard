@@ -4,17 +4,17 @@ People can bring their tasks over by uploading the file another task app exports
 #405). This is separate from the account restore (`POST /api/v1/account/import`,
 `AccountImportService`), which only takes our own export into a fresh account.
 
-Code: `dev.itayp.tasker.taskimport`.
+Code: `dev.itayp.tasker.taskimport`. The reverse direction is `docs/TASK-EXPORT.md`.
 
 ## Pipeline
 
 ```
-upload ─► TaskImportParser (one per format) ─► ImportedProject ─► TaskImportWriter.plan ─► report
+upload ─► TaskImportParser (one per format) ─► PortableProject ─► TaskImportWriter.plan ─► report
                                                                           │ confirm=true
                                                                           └─► TaskImportWriter.write
 ```
 
-- **Parsers** turn a file into the common model (`ImportModel.kt`) and nothing else: no database,
+- **Parsers** turn a file into the common model (`PortableModel.kt`) and nothing else: no database,
   no limits. Adding a format means adding a `TaskImportParser` bean and an `ImportFormat` value.
 - **The writer** is the only code that writes. `plan` fits the model to our limits and the target
   board, and `write` stores the plan. The summary step and the real import run the same `plan`, so

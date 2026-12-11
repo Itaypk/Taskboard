@@ -3,7 +3,7 @@ package dev.itayp.tasker.taskimport
 import java.io.Reader
 
 /**
- * A small RFC 4180 reader: comma-separated, `"`-quoted fields that may hold commas, doubled quotes
+ * A small RFC 4180 reader and writer: comma-separated, `"`-quoted fields that may hold commas, doubled quotes
  * and line breaks, CRLF or LF line ends, and an optional UTF-8 byte-order mark. Yields one record
  * at a time, blank ones included, so a caller never holds more than the record it's on.
  *
@@ -52,6 +52,23 @@ object Csv {
 
     /** All records of [text]; for tests and small inputs. */
     fun parse(text: String): List<List<String>> = records(text.reader()).toList()
+
+    /**
+     * [records] as CSV text with CRLF line ends. A field is quoted only when it has to be: when it
+     * holds a comma, a quote or a line break, or starts or ends with a space.
+     */
+    fun write(records: List<List<String>>): String = buildString {
+        for (record in records) {
+            record.joinTo(this, ",") { quote(it) }
+            append("\r\n")
+        }
+    }
+
+    private fun quote(field: String): String {
+        val needsQuotes = field.any { it == ',' || it == '"' || it == '\n' || it == '\r' } ||
+            field.startsWith(' ') || field.endsWith(' ')
+        return if (needsQuotes) "\"" + field.replace("\"", "\"\"") + "\"" else field
+    }
 }
 
 class CsvFormatException(message: String) : RuntimeException(message)

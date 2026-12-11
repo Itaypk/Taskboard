@@ -511,6 +511,31 @@
     "summaryFailed": "Couldn't check this board. Try again or pick another one.",
     "importFailed": "The import didn't go through. Please try again."
   },
+  "taskExportDialog": {
+    "title": "Export to {{app}}",
+    "preparing": "Preparing the export…",
+    "failed": "Couldn't prepare the export. Try again in a moment.",
+    "empty": "This board has no open tasks to export.",
+    "tasks_one": "{{count}} open task will go into {{file}}, a CSV file {{app}} can import.",
+    "tasks_other": "{{count}} open tasks will go into {{file}}, a CSV file {{app}} can import.",
+    "notExported": "Assignees, “available from” dates and the assistant setting aren't exported. Links are added to the description.",
+    "importHelp": "How to import a CSV file into {{app}}",
+    "cancel": "Cancel",
+    "download": "Download",
+    "more_one": "and {{count}} more",
+    "more_other": "and {{count}} more",
+    "warning": {
+      "CLOSED_TASKS_LEFT_OUT_one": "{{count}} done or archived task is left out, since {{app}}'s CSV has no completed tasks.",
+      "CLOSED_TASKS_LEFT_OUT_other": "{{count}} done or archived tasks are left out, since {{app}}'s CSV has no completed tasks.",
+      "TOO_MANY_TASKS": "{{app}} imports at most 300 tasks from one file. Tasks on this board: {{count}}.",
+      "TAGS_RENAMED_one": "{{count}} tag has a space or “@”, which {{app}} labels can't hold, so it's written with “_” instead.",
+      "TAGS_RENAMED_other": "{{count}} tags have spaces or “@”, which {{app}} labels can't hold, so they're written with “_” instead.",
+      "TITLE_READ_AS_LABEL_one": "{{count}} title has an “@word”, which {{app}} reads as a label.",
+      "TITLE_READ_AS_LABEL_other": "{{count}} titles have an “@word”, which {{app}} reads as a label.",
+      "RECURRENCE_DUE_DAY_CHANGED_one": "{{count}} recurring task isn't due on the day it comes back. In {{app}} it will be due on that day.",
+      "RECURRENCE_DUE_DAY_CHANGED_other": "{{count}} recurring tasks aren't due on the day they come back. In {{app}} they'll be due on that day."
+    }
+  },
   "userMenu": {
     "account": "Account",
     "accountMenu": "Account menu",
@@ -611,7 +636,8 @@
     "boardFallback": "Board",
     "boardSettings": "Board settings…",
     "duplicateBoard": "Duplicate board…",
-    "newBoard": "+ New board"
+    "newBoard": "+ New board",
+    "exportBoard": "Export to Todoist…"
   },
   "categoryEditor": {
     "changeColor": "Change color for {{label}}",

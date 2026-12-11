@@ -3,7 +3,7 @@ package dev.itayp.tasker.taskimport.todoist
 import dev.itayp.tasker.model.RecurrenceKind
 import dev.itayp.tasker.model.TaskPriority
 import dev.itayp.tasker.model.TaskRecurrence
-import dev.itayp.tasker.taskimport.ImportedChecklistItem
+import dev.itayp.tasker.taskimport.PortableChecklistItem
 import dev.itayp.tasker.taskimport.LeftoverField
 import dev.itayp.tasker.taskimport.LeftoverKind
 import dev.itayp.tasker.taskimport.SimpleEnglishRecurrenceParser
@@ -51,9 +51,9 @@ class TodoistCsvParserTest {
         assertThat(task.priority).isNull()
         assertThat(task.deadline).isEqualTo(LocalDate.of(2026, 12, 20))
         assertThat(task.checklist).containsExactly(
-            ImportedChecklistItem("Clean the kitchen", done = false, depth = 0),
-            ImportedChecklistItem("Wipe the oven", done = false, depth = 1),
-            ImportedChecklistItem("Take out the trash", done = false, depth = 0),
+            PortableChecklistItem("Clean the kitchen", done = false, depth = 0),
+            PortableChecklistItem("Wipe the oven", done = false, depth = 1),
+            PortableChecklistItem("Take out the trash", done = false, depth = 0),
         )
         assertThat(task.leftovers).containsExactly(
             LeftoverField(LeftoverKind.SUBTASK, "Clean the kitchen: every friday, Sam"),
