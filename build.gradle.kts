@@ -1,12 +1,12 @@
 import org.gradle.language.jvm.tasks.ProcessResources
 
 plugins {
-    kotlin("jvm") version "2.4.21"
-    kotlin("plugin.spring") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
+    kotlin("plugin.spring") version "2.5.0"
     id("org.springframework.boot") version "4.2.0"
     id("io.spring.dependency-management") version "1.1.7"
-    kotlin("plugin.jpa") version "2.4.21"
-    kotlin("plugin.lombok") version "2.4.21"
+    kotlin("plugin.jpa") version "2.5.0"
+    kotlin("plugin.lombok") version "2.5.0"
 }
 
 group = "dev.itayp"
@@ -63,7 +63,7 @@ dependencies {
     // and an HTTP client whose DNS hook can refuse private addresses (SSRF guard). OkHttp is already
     // here through the Telegram client; Apache HttpClient would do too, but Spring would then pick
     // it over the JDK client for every RestTemplate/RestClient in the app.
-    implementation("org.mnode.ical4j:ical4j:4.4.0")
+    implementation("org.mnode.ical4j:ical4j:4.5.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("org.telegram:telegrambots-springboot-longpolling-starter:10.4.0")
     implementation("org.telegram:telegrambots-client:10.4.0")
