@@ -11,6 +11,7 @@ import dev.itayp.tasker.jpa.UserSettingsEntity
 import dev.itayp.tasker.limits.UsageLimitService
 import dev.itayp.tasker.model.BoardRole
 import dev.itayp.tasker.model.BoardSummary
+import dev.itayp.tasker.model.request.RecurrenceInput
 import dev.itayp.tasker.model.response.AccountExportResponse
 import dev.itayp.tasker.model.response.BoardExport
 import dev.itayp.tasker.model.response.CategoryExport
@@ -174,6 +175,22 @@ class AccountImportServiceTest {
             (invocation.arguments[0] as BacklogTaskCategoryEntity).apply { id = id ?: UUID.randomUUID() }
         }
         assertFailsWith<IllegalArgumentException> { service.import(userId, payload) }
+    }
+
+    @Test
+    fun `rejects a task with an invalid recurrence rule`() {
+        val payload = exportPayload(
+            categories = listOf(CategoryExport(label = "Work", swatchId = "sunshine")),
+            tasks = listOf(
+                taskExport(categoryIndex = 0).copy(recurrence = RecurrenceInput(kind = "WEEKLY", day = 9, dueWithinDays = 0)),
+            ),
+        )
+        stubFreshAccount()
+        whenever(categoryRepository.save(any<BacklogTaskCategoryEntity>())).thenAnswer { invocation ->
+            (invocation.arguments[0] as BacklogTaskCategoryEntity).apply { id = id ?: UUID.randomUUID() }
+        }
+        assertFailsWith<IllegalArgumentException> { service.import(userId, payload) }
+        verify(taskRepository, never()).save(any<BacklogTaskEntity>())
     }
 
     @Test

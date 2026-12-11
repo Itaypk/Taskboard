@@ -2,6 +2,7 @@ package dev.itayp.tasker.service
 
 import dev.itayp.tasker.crypto.BoardCryptoService
 import dev.itayp.tasker.crypto.UserCryptoService
+import dev.itayp.tasker.model.request.toInput
 import dev.itayp.tasker.model.response.AccountExportResponse
 import dev.itayp.tasker.model.response.BoardExport
 import dev.itayp.tasker.model.response.CategoryExport
@@ -260,6 +261,8 @@ class AccountService(
                         updatedAt = task.updatedAt?.toString(),
                         relevantFrom = task.relevantFrom?.toString(),
                         hiddenFromAssistant = task.hiddenFromAssistant,
+                        recurrence = task.recurrence?.toInput(),
+                        lastCompletedOn = task.lastCompletedOn?.toString(),
                     )
                 },
             )

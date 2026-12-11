@@ -52,6 +52,21 @@ only its `id`, and later gained `messagingLinks`: the messaging channels (WhatsA
 a chat account on, and when. It never carries the account's identifier, it is optional, and import
 ignores it, since a link can only be re-made from the chat account itself.
 
+## Recurring tasks
+
+Tasks gained two optional fields later (#460); earlier v3 files lack them and still import:
+
+- `recurrence`: the rule, `{ "kind": "WEEKLY", "every": null, "day": 5, "month": null, "dueWithinDays": 0 }`,
+  the same shape the task API takes (`docs/RECURRING-TASKS.md`), or null for a one-off task. Import
+  validates it and answers 400 on an invalid rule.
+- `lastCompletedOn`: the local date of the latest completion (`YYYY-MM-DD`), on a recurring task and on
+  each completed occurrence.
+
+Import stores the rule with the exported `relevantFrom` and `deadline` as they are, which already
+hold the next occurrence, so nothing is recomputed. A completed occurrence's link back to its
+recurring task (`recurrence_source_id`) is an internal id, so it isn't exported. Files exported
+before this change carry no rules, so their recurring tasks import as one-off tasks.
+
 ## Index references
 
 - `categoryIndex` MUST be a valid 0-based position into the same board's `categories` array.

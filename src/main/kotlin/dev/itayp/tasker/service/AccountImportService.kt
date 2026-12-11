@@ -17,6 +17,8 @@ import dev.itayp.tasker.model.CategoryColor
 import dev.itayp.tasker.model.TagColor
 import dev.itayp.tasker.model.TaskPriority
 import dev.itayp.tasker.model.TaskStatus
+import dev.itayp.tasker.model.request.toRule
+import dev.itayp.tasker.model.request.validationError
 import dev.itayp.tasker.model.response.AccountExportResponse
 import dev.itayp.tasker.model.response.BoardExport
 import dev.itayp.tasker.repository.BacklogTaskCategoryRepository
@@ -252,6 +254,10 @@ class AccountImportService(
 
             val status = parseEnum<TaskStatus>("status", task.status)
             val priority = task.priority?.let { parseEnum<TaskPriority>("priority", it) }
+            val recurrence = task.recurrence?.let { input ->
+                input.validationError()?.let { throw IllegalArgumentException("Invalid recurrence: $it") }
+                input.toRule()
+            }
 
             taskRepository.save(BacklogTaskEntity().apply {
                 this.boardId = boardId
@@ -272,6 +278,10 @@ class AccountImportService(
                 this.lastScheduledInSessionId = null
                 this.relevantFrom = parseLocalDate("relevantFrom", task.relevantFrom)
                 this.hiddenFromAssistant = task.hiddenFromAssistant
+                // Stored as exported, like duplicateBoard: relevantFrom and deadline already hold the
+                // next occurrence, so nothing is recomputed. recurrence_source_id isn't carried (no ids in v3).
+                this.recurrence = recurrence
+                this.lastCompletedOn = parseLocalDate("lastCompletedOn", task.lastCompletedOn)
             })
         }
 
