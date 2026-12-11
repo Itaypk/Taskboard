@@ -3,6 +3,7 @@ package dev.itayp.tasker.capture
 import dev.itayp.tasker.calendar.CalendarDelivery
 import dev.itayp.tasker.ai.AudioTranscriber
 import dev.itayp.tasker.ai.InputModalitySupport
+import dev.itayp.tasker.ai.access.AiAccessService
 import dev.itayp.tasker.channel.AttachmentKind
 import dev.itayp.tasker.channel.BufferedConversationChannel
 import dev.itayp.tasker.channel.ChannelInbound
@@ -15,6 +16,8 @@ import dev.itayp.tasker.limits.UsageLimitException
 import dev.itayp.tasker.limits.UsageLimitService
 import dev.itayp.tasker.model.BacklogTask
 import dev.itayp.tasker.model.BacklogTaskCategory
+import dev.itayp.tasker.model.BoardRole
+import dev.itayp.tasker.model.BoardSummary
 import dev.itayp.tasker.model.CategoryColor
 import dev.itayp.tasker.model.UserSettings
 import dev.itayp.tasker.oneoff.CreatedEvents
@@ -30,6 +33,7 @@ import dev.itayp.tasker.planning.PlanFinalizationService
 import dev.itayp.tasker.planning.PlanningSession
 import dev.itayp.tasker.planning.PlanningSessionStatus
 import dev.itayp.tasker.planning.PlanningSessionService
+import dev.itayp.tasker.planning.QuickAddBoardsProvider
 import dev.itayp.tasker.planning.SuggestionOutcome
 import dev.itayp.tasker.planning.TaskDraft
 import dev.itayp.tasker.planning.TaskSuggestionAgent
@@ -39,6 +43,7 @@ import dev.itayp.tasker.ratelimit.RateLimiter
 import dev.itayp.tasker.service.BacklogTaskCategoryService
 import dev.itayp.tasker.service.BacklogTaskService
 import dev.itayp.tasker.service.BoardMembershipService
+import dev.itayp.tasker.service.BoardService
 import dev.itayp.tasker.service.UserSettingsService
 import dev.itayp.tasker.channel.ChannelType
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
@@ -97,10 +102,13 @@ class QuickAddFlowTest {
     private val voiceInput = VoiceInput(transcriber, modalitySupport, userSettingsService, messageSource, meterRegistry)
 
     private val usageLimitService: UsageLimitService = mock()
+    private val boardService: BoardService = mock()
+    private val aiAccessService: AiAccessService = mock()
     private val flow = QuickAddFlow(
         suggestionAgent, backlogTaskService, oneOffEventService, boardMembershipService, categoryService,
         userSettingsService, planningSessionService, planFinalizationService, messageSource, meterRegistry,
         { key -> rateLimiter.tryConsume(key) }, clock, voiceInput, usageLimitService,
+        QuickAddBoardsProvider(boardService, aiAccessService),
     )
 
     /** Most tests only care about the state a round produced; the routing cases unwrap it themselves. */
@@ -378,7 +386,7 @@ class QuickAddFlowTest {
     @Test
     fun `a photo starts a capture, echoes what was read, and shows the card`() {
         val png = InboundAttachment(AttachmentKind.IMAGE, byteArrayOf(1, 2, 3), "image/jpeg")
-        whenever(suggestionAgent.quickAddDraftFromMedia(eq(userId), eq(listOf(png)), anyOrNull(), eq(false)))
+        whenever(suggestionAgent.quickAddDraftFromMedia(eq(userId), eq(listOf(png)), anyOrNull(), eq(false), anyOrNull()))
             .thenReturn(SuggestionOutcome.Draft(listOf(eventItem()), sourceText = "Party at 4pm on Saturday"))
         val channel = channel()
 
@@ -397,7 +405,7 @@ class QuickAddFlowTest {
     @Test
     fun `a voice note whose modality the model cannot accept ends the flow with an explanation`() {
         val voice = InboundAttachment(AttachmentKind.AUDIO, byteArrayOf(1), "audio/ogg", format = "ogg")
-        whenever(suggestionAgent.quickAddDraftFromMedia(any(), any(), anyOrNull(), any()))
+        whenever(suggestionAgent.quickAddDraftFromMedia(any(), any(), anyOrNull(), any(), anyOrNull()))
             .thenThrow(UnsupportedModalityException(listOf(AttachmentKind.AUDIO)))
         val channel = channel()
 
@@ -412,7 +420,7 @@ class QuickAddFlowTest {
     @Test
     fun `a PDF the model cannot read is declined as a PDF, and a file's read-back is echoed as a file's`() {
         val pdf = InboundAttachment(AttachmentKind.DOCUMENT, byteArrayOf(1), "application/pdf", filename = "ticket.pdf")
-        whenever(suggestionAgent.quickAddDraftFromMedia(eq(userId), eq(listOf(pdf)), anyOrNull(), any()))
+        whenever(suggestionAgent.quickAddDraftFromMedia(eq(userId), eq(listOf(pdf)), anyOrNull(), any(), anyOrNull()))
             .thenThrow(UnsupportedModalityException(listOf(AttachmentKind.DOCUMENT)))
         val declined = channel()
 
@@ -420,7 +428,7 @@ class QuickAddFlowTest {
         assertTrue(assertIs<ChannelMessage.Text>(declined.drain().single()).text.contains("PDFs"))
 
         val invitation = InboundAttachment(AttachmentKind.TEXT, "BEGIN:VEVENT".toByteArray(), "text/calendar", filename = "invite.ics")
-        whenever(suggestionAgent.quickAddDraftFromMedia(eq(userId), eq(listOf(invitation)), anyOrNull(), any()))
+        whenever(suggestionAgent.quickAddDraftFromMedia(eq(userId), eq(listOf(invitation)), anyOrNull(), any(), anyOrNull()))
             .thenReturn(SuggestionOutcome.Draft(listOf(taskItem()), sourceText = "Mia's party on Saturday"))
         val read = channel()
 
@@ -434,7 +442,7 @@ class QuickAddFlowTest {
     @Test
     fun `media falls back to its caption when the model reads nothing back`() {
         val png = InboundAttachment(AttachmentKind.IMAGE, byteArrayOf(1), "image/jpeg")
-        whenever(suggestionAgent.quickAddDraftFromMedia(any(), any(), anyOrNull(), any()))
+        whenever(suggestionAgent.quickAddDraftFromMedia(any(), any(), anyOrNull(), any(), anyOrNull()))
             .thenReturn(SuggestionOutcome.Draft(listOf(taskItem())))
         val channel = channel()
 
@@ -454,7 +462,7 @@ class QuickAddFlowTest {
             clarifications = emptyList(),
             createdAt = clock.instant(),
         )
-        whenever(suggestionAgent.quickAddDraftFromMedia(any(), any(), anyOrNull(), any()))
+        whenever(suggestionAgent.quickAddDraftFromMedia(any(), any(), anyOrNull(), any(), anyOrNull()))
             .thenReturn(SuggestionOutcome.Draft(listOf(eventItem()), sourceText = "Party at 4pm"))
 
         val next = advance(state, ChannelInbound.Media(listOf(png)), channel())
@@ -484,7 +492,7 @@ class QuickAddFlowTest {
             eq(userId), eq("fix it"), eq(listOf(ClarificationExchange("Which area?", "the kitchen sink"))),
             any(), eq(false), anyOrNull(),
         )
-        verify(suggestionAgent, never()).quickAddDraftFromMedia(any(), any(), anyOrNull(), any())
+        verify(suggestionAgent, never()).quickAddDraftFromMedia(any(), any(), anyOrNull(), any(), anyOrNull())
         val heard = assertIs<ChannelMessage.Text>(channel.drain().first())
         assertTrue(heard.text.contains("the kitchen sink"))
     }
@@ -507,7 +515,7 @@ class QuickAddFlowTest {
         verify(suggestionAgent).quickAddRevise(
             eq(userId), eq("buy milk"), any(), eq("also\n\nmake it oat milk"), any(), eq(false), anyOrNull(),
         )
-        verify(suggestionAgent, never()).quickAddDraftFromMedia(any(), any(), anyOrNull(), any())
+        verify(suggestionAgent, never()).quickAddDraftFromMedia(any(), any(), anyOrNull(), any(), anyOrNull())
     }
 
     @Test
@@ -549,7 +557,7 @@ class QuickAddFlowTest {
 
     @Test
     fun `a voice note as the description still drafts from the transcript in one call`() {
-        whenever(suggestionAgent.quickAddDraftFromMedia(eq(userId), eq(listOf(voiceNote)), anyOrNull(), eq(false)))
+        whenever(suggestionAgent.quickAddDraftFromMedia(eq(userId), eq(listOf(voiceNote)), anyOrNull(), eq(false), anyOrNull()))
             .thenReturn(SuggestionOutcome.Draft(listOf(taskItem("Call the plumber")), sourceText = "call the plumber"))
 
         val next = advance(QuickAddState.AwaitingDescription(clock.instant()), ChannelInbound.Media(listOf(voiceNote)), channel())
@@ -647,7 +655,7 @@ class QuickAddFlowTest {
     @Test
     fun `an unprompted voice note may be routed, but an unprompted photo is always a capture`() {
         val voice = InboundAttachment(AttachmentKind.AUDIO, byteArrayOf(1), "audio/ogg", format = "ogg")
-        whenever(suggestionAgent.quickAddDraftFromMedia(any(), eq(listOf(voice)), anyOrNull(), eq(true)))
+        whenever(suggestionAgent.quickAddDraftFromMedia(any(), eq(listOf(voice)), anyOrNull(), eq(true), anyOrNull()))
             .thenReturn(SuggestionOutcome.NotACapture(CaptureIntent.PLAN))
 
         val entry = flow.beginUnpromptedFromMedia(userId, channel(), listOf(voice), caption = null)
@@ -657,7 +665,7 @@ class QuickAddFlowTest {
         // The same unprompted entry point, but a photo: the shape is not offered at all, so there
         // is no way for the model to decline an image it should just be reading.
         val png = InboundAttachment(AttachmentKind.IMAGE, byteArrayOf(1), "image/jpeg")
-        whenever(suggestionAgent.quickAddDraftFromMedia(any(), eq(listOf(png)), anyOrNull(), eq(false)))
+        whenever(suggestionAgent.quickAddDraftFromMedia(any(), eq(listOf(png)), anyOrNull(), eq(false), anyOrNull()))
             .thenReturn(SuggestionOutcome.Draft(listOf(taskItem())))
 
         val photoEntry = flow.beginUnpromptedFromMedia(userId, channel(), listOf(png), caption = null)
@@ -986,5 +994,103 @@ class QuickAddFlowTest {
 
         val reply = assertIs<ChannelMessage.Text>(channel.drain().single())
         assertTrue("/add" !in reply.text)
+    }
+
+    /** A user with a default "Work" board, a "Home" board, and a "Team" board where a member opted out of AI. */
+    private fun stubThreeBoards(): Triple<UUID, UUID, UUID> {
+        val homeId = UUID.randomUUID()
+        val homeCategoryId = UUID.randomUUID()
+        val teamId = UUID.randomUUID()
+        whenever(boardService.listBoardsForUser(userId)).thenReturn(
+            listOf(
+                BoardSummary(boardId, "Work", BoardRole.OWNER, Instant.EPOCH),
+                BoardSummary(homeId, "Home", BoardRole.OWNER, Instant.EPOCH),
+                BoardSummary(teamId, "Team", BoardRole.MEMBER, Instant.EPOCH),
+            ),
+        )
+        whenever(aiAccessService.aiAllowedBoardIds(userId)).thenReturn(setOf(boardId, homeId))
+        whenever(categoryService.getCategories(userId, homeId)).thenReturn(
+            listOf(BacklogTaskCategory(homeCategoryId, homeId, "Errands", CategoryColor.PEACH)),
+        )
+        return Triple(homeId, homeCategoryId, teamId)
+    }
+
+    @Test
+    fun `an item the user named a board for is shown and saved on that board`() {
+        val (homeId, homeCategoryId, _) = stubThreeBoards()
+        val milk = CapturedItem.Task(TaskDraft(title = "Buy milk", categoryId = homeCategoryId.toString(), boardId = homeId.toString()))
+        val report = CapturedItem.Task(TaskDraft(title = "Send report", categoryId = categoryId.toString()))
+        whenever(suggestionAgent.quickAddDraft(eq(userId), any(), any(), eq(false), eq(false), anyOrNull()))
+            .thenReturn(SuggestionOutcome.Draft(listOf(milk, report)))
+        fun created(title: String): BacklogTask = mock {
+            on { this.title } doReturn title
+            on { id } doReturn UUID.randomUUID()
+        }
+        val createdMilk = created("Buy milk")
+        val createdReport = created("Send report")
+        whenever(backlogTaskService.createTask(eq(userId), eq(homeId), any())).thenReturn(createdMilk)
+        whenever(backlogTaskService.createTask(eq(userId), eq(boardId), any())).thenReturn(createdReport)
+        val channel = BufferedConversationChannel(ChannelType.WEB, MarkdownMessageFormatter)
+
+        val state = assertIs<QuickAddState.AwaitingConfirmation>(flow.begin(userId, channel, "milk for home, and the report"))
+
+        val (savedMilk, savedReport) = state.items.map { (it as CapturedItem.Task).draft }
+        assertEquals(homeId.toString(), savedMilk.boardId)
+        // Validated against Home's categories, not the capture board's.
+        assertEquals(homeCategoryId.toString(), savedMilk.categoryId)
+        assertNull(savedReport.boardId)
+        val card = (channel.drain().single() as ChannelMessage.Choice).prompt
+        assertTrue(card.contains("📋 Home  🗂 Errands"), card)
+        assertTrue(card.contains("📋 Work  🗂 Groceries"), card)
+
+        flow.handleInbound(userId, channel, state, ChannelInbound.Selection(QuickAddFlow.OPTION_SAVE))
+
+        verify(usageLimitService).requireRoomForTasks(userId, homeId, 1)
+        verify(backlogTaskService).createTask(eq(userId), eq(homeId), check { assertEquals("Buy milk", it.title) })
+        verify(backlogTaskService).createTask(eq(userId), eq(boardId), check { assertEquals("Send report", it.title) })
+        val added = channel.drain().filterIsInstance<ChannelMessage.Text>().first().text
+        assertTrue(added.contains("Added to Work: **Send report**"), added)
+        assertTrue(added.contains("Added to Home: **Buy milk**"), added)
+    }
+
+    @Test
+    fun `a board the model may not route to falls back to the capture's board`() {
+        val (_, _, teamId) = stubThreeBoards()
+        val draft = CapturedItem.Task(TaskDraft(title = "Plan offsite", categoryId = null, boardId = teamId.toString()))
+        val invented = CapturedItem.Task(TaskDraft(title = "Water plants", categoryId = null, boardId = "not-a-uuid"))
+        whenever(suggestionAgent.quickAddDraft(eq(userId), any(), any(), eq(false), eq(false), anyOrNull()))
+            .thenReturn(SuggestionOutcome.Draft(listOf(draft, invented)))
+        val channel = BufferedConversationChannel(ChannelType.WEB, MarkdownMessageFormatter)
+
+        val state = assertIs<QuickAddState.AwaitingConfirmation>(flow.begin(userId, channel, "offsite for team"))
+
+        assertTrue(state.items.all { it.boardId == null })
+        assertTrue(state.items.all { (it as CapturedItem.Task).draft.categoryId == categoryId.toString() })
+        val card = (channel.drain().single() as ChannelMessage.Choice).prompt
+        assertTrue(!card.contains("Team"), card)
+        verify(categoryService, never()).getCategories(userId, teamId)
+    }
+
+    @Test
+    fun `a single-board user's card and confirmation don't name the board`() {
+        whenever(boardService.listBoardsForUser(userId)).thenReturn(listOf(BoardSummary(boardId, "Work", BoardRole.OWNER, Instant.EPOCH)))
+        val state = QuickAddState.AwaitingConfirmation(
+            items = listOf(taskItem("Buy milk")),
+            originalRequest = "milk",
+            clarifications = emptyList(),
+            createdAt = clock.instant(),
+        )
+        val created: BacklogTask = mock {
+            on { title } doReturn "Buy milk"
+            on { id } doReturn UUID.randomUUID()
+        }
+        whenever(backlogTaskService.createTask(eq(userId), eq(boardId), any())).thenReturn(created)
+        val channel = channel()
+
+        advance(state, ChannelInbound.Selection(QuickAddFlow.OPTION_SAVE), channel)
+
+        val added = channel.drain().filterIsInstance<ChannelMessage.Text>().first().text
+        assertTrue(added.startsWith("Added: "), added)
+        assertTrue(!added.contains("Work"), added)
     }
 }

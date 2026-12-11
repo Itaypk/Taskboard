@@ -4,7 +4,7 @@ Today is {{today}} (timezone {{timezone}}).
 
 About the user:
 {{user_context}}
-
+{{boards_block}}
 Available categories (use one category_id exactly):
 {{categories}}
 

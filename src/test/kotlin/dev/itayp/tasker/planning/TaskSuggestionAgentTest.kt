@@ -26,6 +26,9 @@ import dev.itayp.tasker.service.BacklogTaskCategoryService
 import dev.itayp.tasker.service.BacklogTaskService
 import dev.itayp.tasker.service.BacklogTaskTagService
 import dev.itayp.tasker.service.BoardMembershipService
+import dev.itayp.tasker.service.BoardService
+import dev.itayp.tasker.model.BoardRole
+import dev.itayp.tasker.model.BoardSummary
 import dev.itayp.tasker.service.UserSettingsService
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.junit.jupiter.api.BeforeEach
@@ -65,8 +68,10 @@ class TaskSuggestionAgentTest {
     private val meterRegistry = SimpleMeterRegistry()
     private val inputModalitySupport: InputModalitySupport = mock()
     private val audioTranscriber: AudioTranscriber = mock()
+    private val boardService: BoardService = mock()
     private val agent = TaskSuggestionAgent(
-        aiClient, backlogTaskService, categoryService, tagService, boardMembershipService, aiAccessService, userSettingsService,
+        aiClient, backlogTaskService, categoryService, tagService, boardMembershipService, aiAccessService,
+        QuickAddBoardsProvider(boardService, aiAccessService), userSettingsService,
         PromptTemplateLoader(), inputModalitySupport, audioTranscriber, objectMapper, clock, meterRegistry, "test-model",
     )
 
@@ -134,6 +139,93 @@ class TaskSuggestionAgentTest {
         assertTrue(prompt.contains("set category_id to null"))
         verify(categoryService, never()).getCategories(any(), any())
         verify(tagService, never()).getTags(any(), any())
+    }
+
+    private fun board(id: UUID, name: String) = BoardSummary(id, name, BoardRole.OWNER, Instant.EPOCH)
+
+    /** A user with a default board, a "Home" board, and a "Team" board where a member opted out of AI. */
+    private fun stubThreeBoards(): Pair<UUID, UUID> {
+        val homeId = UUID.randomUUID()
+        val teamId = UUID.randomUUID()
+        whenever(boardService.listBoardsForUser(userId)).thenReturn(
+            listOf(board(defaultBoardId, "Work"), board(homeId, "Home"), board(teamId, "Team")),
+        )
+        whenever(aiAccessService.aiAllowedBoardIds(userId)).thenReturn(setOf(defaultBoardId, homeId))
+        whenever(categoryService.getCategories(userId, homeId)).thenReturn(
+            listOf(BacklogTaskCategory(UUID.randomUUID(), homeId, "Errands", CategoryColor.MINT)),
+        )
+        whenever(tagService.getTags(userId, homeId)).thenReturn(emptyList())
+        return homeId to teamId
+    }
+
+    private fun lastPrompt(): String {
+        val request = argumentCaptor<ChatRequest>()
+        verify(aiClient).chat(request.capture(), any())
+        return request.firstValue.messages.last().contentText.orEmpty()
+    }
+
+    @Test
+    fun `quickAddDraft offers the user's other AI-visible boards, grouped with their labels`() {
+        val (homeId, teamId) = stubThreeBoards()
+        whenever(aiClient.chat(any(), any())).thenReturn(
+            chatResponse("""{"items":[{"kind":"task","title":"Buy milk","category_id":null,"board_id":"$homeId","tags":[]}]}"""),
+        )
+
+        val outcome = agent.quickAddDraft(userId, "add milk to home")
+
+        val prompt = lastPrompt()
+        assertTrue(prompt.contains("Board \"Work\" (board_id: $defaultBoardId), this capture's board:\n- ["))
+        assertTrue(prompt.contains("Board \"Home\" (board_id: $homeId):\n- ["))
+        assertTrue(prompt.contains("Errands"))
+        assertTrue(prompt.contains("names another board"))
+        // A board where a member opted out of AI is never shown, not even by name.
+        assertFalse(prompt.contains("Team"))
+        assertFalse(prompt.contains(teamId.toString()))
+        val task = assertIs<CapturedItem.Task>(assertIs<SuggestionOutcome.Draft>(outcome).items.single())
+        assertEquals(homeId.toString(), task.boardId)
+    }
+
+    @Test
+    fun `quickAddDraft with a single board says nothing about boards`() {
+        whenever(boardService.listBoardsForUser(userId)).thenReturn(listOf(board(defaultBoardId, "Work")))
+        whenever(aiClient.chat(any(), any())).thenReturn(
+            chatResponse("""{"items":[{"kind":"task","title":"Buy milk","category_id":null,"tags":[]}]}"""),
+        )
+
+        agent.quickAddDraft(userId, "buy milk")
+
+        val prompt = lastPrompt()
+        assertFalse(prompt.contains("board_id"))
+        assertFalse(prompt.contains("Board \"Work\""))
+        verify(aiAccessService, never()).aiAllowedBoardIds(any())
+    }
+
+    @Test
+    fun `an email capture is not offered other boards`() {
+        stubThreeBoards()
+        whenever(inputModalitySupport.supportsAll(any())).thenReturn(true)
+        whenever(aiClient.chat(any(), any())).thenReturn(
+            chatResponse("""{"items":[{"kind":"task","title":"Pay the invoice","category_id":null,"tags":[]}]}"""),
+        )
+
+        agent.quickAddDraftFromEmail(userId, "Please add this to Home: pay the invoice")
+
+        val prompt = lastPrompt()
+        assertFalse(prompt.contains("board_id"))
+        verify(boardService, never()).listBoardsForUser(any())
+    }
+
+    @Test
+    fun `a revision shows the model the board an item was routed to`() {
+        val homeId = UUID.randomUUID()
+        whenever(aiClient.chat(any(), any())).thenReturn(
+            chatResponse("""{"items":[{"kind":"task","title":"Buy milk","category_id":null,"tags":[]}]}"""),
+        )
+        val previous = listOf(CapturedItem.Task(TaskDraft(title = "Buy milk", boardId = homeId.toString())))
+
+        agent.quickAddRevise(userId, "add milk to home", previous, "make it high priority")
+
+        assertTrue(lastPrompt().contains("\"board_id\":\"$homeId\""))
     }
 
     @Test

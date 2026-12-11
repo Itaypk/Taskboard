@@ -1,6 +1,7 @@
 package dev.itayp.tasker.planning
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonProperty
 import dev.itayp.nescioquid.openrouter.AiCallContext
 import dev.itayp.tasker.ai.client.AiConversationType
@@ -22,6 +23,7 @@ import dev.itayp.tasker.channel.TextAttachments
 import dev.itayp.tasker.model.BacklogTask
 import dev.itayp.tasker.model.BacklogTaskCategory
 import dev.itayp.tasker.model.BacklogTaskTag
+import dev.itayp.tasker.model.BoardSummary
 import dev.itayp.tasker.model.TagColor
 import dev.itayp.tasker.service.BacklogTaskCategoryService
 import dev.itayp.tasker.service.BacklogTaskService
@@ -54,6 +56,7 @@ class TaskSuggestionAgent(
     private val tagService: BacklogTaskTagService,
     private val boardMembershipService: BoardMembershipService,
     private val aiAccessService: AiAccessService,
+    private val quickAddBoardsProvider: QuickAddBoardsProvider,
     private val userSettingsService: UserSettingsService,
     private val promptTemplateLoader: PromptTemplateLoader,
     private val inputModalitySupport: InputModalitySupport,
@@ -72,7 +75,7 @@ class TaskSuggestionAgent(
         val today = LocalDate.ofInstant(clock.instant(), zone)
         val contextBlock = settings.contextBlock?.takeIf { it.isNotBlank() }
 
-        val (categories, tags) = labelsFor(userId, null)
+        val (categories, tags) = labelsFor(userId, boardMembershipService.resolveDefaultBoard(userId))
         val sample = backlogTaskService.getAssistantVisibleTasks(userId, null).take(SAMPLE_SIZE)
 
         val systemPrompt = promptTemplateLoader.load("task-suggestion/system.md").render(mapOf(
@@ -152,6 +155,7 @@ class TaskSuggestionAgent(
         attachments: List<InboundAttachment>,
         caption: String? = null,
         unprompted: Boolean = false,
+        boardId: UUID? = null,
     ): SuggestionOutcome {
         require(attachments.isNotEmpty()) { "quickAddDraftFromMedia called with no attachments" }
         if (!inputModalitySupport.supportsAll(attachments.map { it.kind })) {
@@ -169,6 +173,7 @@ class TaskSuggestionAgent(
                 mustDraft = false,
                 attachments = readable,
                 unprompted = unprompted,
+                boardId = boardId,
             )
         }
 
@@ -190,6 +195,7 @@ class TaskSuggestionAgent(
             attachments = readable,
             unprompted = unprompted,
             transcribed = true,
+            boardId = boardId,
         )
         // What the user said is the read-back: it is echoed as "I heard" and becomes the request.
         // Anything the model read off an image sent alongside is kept after it.
@@ -223,6 +229,9 @@ class TaskSuggestionAgent(
             mustDraft = true,
             attachments = attachments,
             emailBlock = EMAIL_BLOCK,
+            // A forwarded email is someone else's text: a board name in it says nothing about where
+            // the user wants the task, so email captures stay on the default board for now.
+            offerBoards = false,
         )
     }
 
@@ -261,8 +270,10 @@ class TaskSuggestionAgent(
         emailBlock: String = "",
         /** Whether [request] is (or ends with) the transcript of a voice message. */
         transcribed: Boolean = false,
-        /** The board whose categories and tags the draft may use; null for the user's default board. */
+        /** The capture's own board, whose categories and tags the draft uses; null for the user's default board. */
         boardId: UUID? = null,
+        /** Whether the user's other boards are offered, for items the user names a board for. */
+        offerBoards: Boolean = true,
     ): SuggestionOutcome {
         val settings = userSettingsService.getOrCreate(userId)
         val zone = runCatching { ZoneId.of(settings.timeZone) }.getOrDefault(ZoneId.of("UTC"))
@@ -272,7 +283,11 @@ class TaskSuggestionAgent(
             Locale.forLanguageTag(settings.preferredLanguage).getDisplayLanguage(Locale.ENGLISH)
         }.getOrNull()?.takeIf { it.isNotBlank() } ?: "English"
 
-        val (categories, tags) = labelsFor(userId, boardId)
+        val target = boardId ?: boardMembershipService.resolveDefaultBoard(userId)
+        val (categories, tags) = labelsFor(userId, target)
+        val boards = if (offerBoards) quickAddBoardsProvider.forUser(userId) else QuickAddBoards.NONE
+        val ownBoard = boards.routable.firstOrNull { it.id == target }
+        val otherBoards = boards.routable.filter { it.id != target }
         val sample = backlogTaskService.getAssistantVisibleTasks(userId, null).take(SAMPLE_SIZE)
 
         // The third reply shape exists only for a capture the user didn't ask for (`docs/
@@ -302,8 +317,13 @@ class TaskSuggestionAgent(
             "today" to today.format(DateTimeFormatter.ISO_LOCAL_DATE),
             "timezone" to zone.id,
             "user_context" to (contextBlock ?: "(no personal context shared)"),
-            "categories" to renderCategories(categories),
-            "tags" to renderTags(tags),
+            "boards_block" to if (otherBoards.isEmpty()) "" else BOARDS_BLOCK,
+            "categories" to if (otherBoards.isEmpty()) renderCategories(categories) else renderPerBoard(
+                ownBoard, renderCategories(categories), otherBoards,
+            ) { renderCategories(categoryService.getCategories(userId, it)) },
+            "tags" to if (otherBoards.isEmpty()) renderTags(tags) else renderPerBoard(
+                ownBoard, renderTags(tags), otherBoards,
+            ) { renderTags(tagService.getTags(userId, it)) },
             "tag_colors" to TagColor.entries.joinToString(", ") { it.name.lowercase() },
             "task_sample" to renderSample(sample),
             "must_draft_block" to if (mustDraft) {
@@ -441,17 +461,41 @@ the user sees it echoed back, so it must be faithful, not a summary of your reas
     }
 
     /**
-     * The categories and tags the model drafts with: those of the board the capture saves to
-     * ([boardId], or the user's default board). When a member of that board has opted out of AI,
-     * the model gets neither, and the save falls back to the board's first category (see
-     * `QuickAddFlow.validateItems`). Writing an AI-drafted task to such a board is fine; reading
-     * its labels into the prompt is not.
+     * The categories and tags the model drafts with: those of the board the capture saves to. When
+     * a member of that board has opted out of AI, the model gets neither, and the save falls back to
+     * the board's first category (see `QuickAddFlow.validateItems`). Writing an AI-drafted task to
+     * such a board is fine; reading its labels into the prompt is not.
      */
-    private fun labelsFor(userId: UUID, boardId: UUID?): Pair<List<BacklogTaskCategory>, List<BacklogTaskTag>> {
-        val target = boardId ?: boardMembershipService.resolveDefaultBoard(userId)
+    private fun labelsFor(userId: UUID, target: UUID): Pair<List<BacklogTaskCategory>, List<BacklogTaskTag>> {
         if (!aiAccessService.isAiEnabledForBoard(target)) return emptyList<BacklogTaskCategory>() to emptyList()
         return categoryService.getCategories(userId, target) to tagService.getTags(userId, target)
     }
+
+    /**
+     * A label list grouped by board, for a user with other boards the model may route to: the
+     * capture's own board first ([target]; null when the model may not see it, which leaves it
+     * unnamed), already rendered as [own], then [others] with their ids.
+     */
+    private fun renderPerBoard(
+        target: BoardSummary?,
+        own: String,
+        others: List<BoardSummary>,
+        render: (UUID) -> String,
+    ): String {
+        val ownHeader = if (target != null) {
+            "Board \"${boardName(target)}\" (board_id: ${target.id}), this capture's board:"
+        } else {
+            "This capture's board (leave board_id out for it):"
+        }
+        val sections = listOf("$ownHeader\n$own") + others.map { board ->
+            "Board \"${boardName(board)}\" (board_id: ${board.id}):\n" + render(board.id)
+        }
+        return sections.joinToString("\n\n")
+    }
+
+    /** A board name on one line: it was typed by a member, and only ever names a list here. */
+    private fun boardName(board: BoardSummary): String =
+        board.name.replace(WHITESPACE, " ").replace("\"", "'").trim().take(BOARD_NAME_CHARS)
 
     private fun renderCategories(categories: List<BacklogTaskCategory>): String {
         if (categories.isEmpty()) return "(none available — set category_id to null; a default is applied on save)"
@@ -531,6 +575,21 @@ can mishear a word or a name: capture what the user most likely said.
 
         private val WHITESPACE = Regex("\\s+")
         private const val FILENAME_CHARS = 100
+        private const val BOARD_NAME_CHARS = 80
+
+        /**
+         * Rendered into the user message when the user has other boards the model may see. Routing
+         * is the user's call, never the model's: a board is used only when the user names it.
+         */
+        private val BOARDS_BLOCK = """
+
+The user has more than one board, each with its own categories and tags (listed per board below).
+Every item goes to this capture's board unless the user names another board for it ("add milk to
+Home", "for work: send the report"). Then add `"board_id"` to that item (task or event), set to the
+named board's id, and take its category_id and tags from that board's lists only. Match the name
+loosely (case, a typo, a translation), but never choose a board from what an item is about: when
+the user names no listed board for an item, leave board_id out.
+"""
 
         private val CALENDAR_BLOCK = """
 
@@ -563,6 +622,8 @@ data class TaskDraft(
     val deadline: String? = null,
     @JsonProperty("estimated_minutes") val estimatedMinutes: Int? = null,
     val tags: List<TagArg> = emptyList(),
+    /** See [CapturedItem.boardId]. Left out of the JSON when null, so single-board drafts read as before. */
+    @JsonProperty("board_id") @JsonInclude(JsonInclude.Include.NON_NULL) val boardId: String? = null,
 )
 
 /**
@@ -678,6 +739,8 @@ private data class CapturedItemRaw(
     val end: String? = null,
     val location: String? = null,
     val notes: String? = null,
+    // Either kind: the board the user named for this item
+    @JsonProperty("board_id") val boardId: String? = null,
 ) {
     fun toCapturedItem(): CapturedItem? {
         val k = kind?.lowercase()
@@ -685,7 +748,9 @@ private data class CapturedItemRaw(
         return when (k) {
             "event" -> {
                 val s = start?.takeIf { it.isNotBlank() } ?: return null
-                CapturedItem.Event(EventDraft(title = title, startIso = s, endIso = end, location = location, notes = notes))
+                CapturedItem.Event(
+                    EventDraft(title = title, startIso = s, endIso = end, location = location, notes = notes, boardId = boardId),
+                )
             }
             "task", null -> CapturedItem.Task(
                 TaskDraft(
@@ -696,6 +761,7 @@ private data class CapturedItemRaw(
                     deadline = deadline,
                     estimatedMinutes = estimatedMinutes,
                     tags = tags,
+                    boardId = boardId,
                 ),
             )
             else -> null

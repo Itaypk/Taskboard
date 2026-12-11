@@ -20,6 +20,8 @@ import dev.itayp.tasker.planning.ClarificationExchange
 import dev.itayp.tasker.planning.EventDraft
 import dev.itayp.tasker.planning.PlanFinalizationService
 import dev.itayp.tasker.planning.PlanningSessionService
+import dev.itayp.tasker.planning.QuickAddBoards
+import dev.itayp.tasker.planning.QuickAddBoardsProvider
 import dev.itayp.tasker.planning.SuggestionOutcome
 import dev.itayp.tasker.planning.TaskDraft
 import dev.itayp.tasker.planning.TaskSuggestionAgent
@@ -78,6 +80,7 @@ class QuickAddFlow(
     private val clock: Clock,
     private val voiceInput: VoiceInput,
     private val usageLimitService: UsageLimitService,
+    private val quickAddBoardsProvider: QuickAddBoardsProvider,
 ) {
     private val log = LoggerFactory.getLogger(QuickAddFlow::class.java)
 
@@ -190,7 +193,7 @@ class QuickAddFlow(
         if (!allow(userId, channel)) return CaptureEntry.Captured(null)
         val outcome = try {
             channel.whileWorking {
-                suggestionAgent.quickAddDraftFromMedia(userId, attachments, caption, unprompted = offerRouting)
+                suggestionAgent.quickAddDraftFromMedia(userId, attachments, caption, unprompted = offerRouting, boardId = boardId)
             }
         } catch (e: UnsupportedModalityException) {
             countMedia(attachments, "unsupported")
@@ -457,14 +460,13 @@ class QuickAddFlow(
             return null
         }
 
-        val result = runCatching { persist(userId, boardId, tasks, events) }
+        val result = runCatching { persistPerBoard(userId, boardId, tasks, events) }
 
         result.onSuccess { saved ->
             count("saved", channel)
-            log.debug("quick-add created {} item(s)", saved.titles.size)
-            val joined = channel.formatter.bold(saved.titles.joinToString(", "))
-            channel.send(ChannelMessage.Text(msg(userId, "quickadd.saved", joined)))
-            if (saved.invitesSkipped) {
+            log.debug("quick-add created {} item(s) on {} board(s)", saved.sumOf { it.titles.size }, saved.size)
+            channel.send(ChannelMessage.Text(savedText(userId, channel.formatter, saved)))
+            if (saved.any { it.invitesSkipped }) {
                 channel.send(ChannelMessage.Text(msg(userId, "quickadd.event.invite_skipped")))
             }
         }.onFailure { e ->
@@ -477,7 +479,23 @@ class QuickAddFlow(
             }
         }
         if (events.isNotEmpty()) return null
-        return result.getOrNull()?.taskIds?.singleOrNull()
+        return result.getOrNull()?.flatMap { it.taskIds }?.singleOrNull()
+    }
+
+    /**
+     * "Added: …", naming the board when the user has more than one, one line per board the
+     * capture wrote to.
+     */
+    private fun savedText(userId: UUID, f: MessageFormatter, saved: List<SavedCapture>): String {
+        val boards = quickAddBoardsProvider.forUser(userId)
+        if (!boards.multiple) {
+            return msg(userId, "quickadd.saved", f.bold(saved.flatMap { it.titles }.joinToString(", ")))
+        }
+        return saved.joinToString(f.lineBreak) { capture ->
+            val titles = f.bold(capture.titles.joinToString(", "))
+            val name = boards.nameOf(capture.boardId)
+            if (name == null) msg(userId, "quickadd.saved", titles) else msg(userId, "quickadd.saved.board", f.escape(name), titles)
+        }
     }
 
     /**
@@ -487,7 +505,8 @@ class QuickAddFlow(
      * the save itself fails, so the caller can retry.
      */
     fun saveWithoutConfirmation(userId: UUID, items: List<CapturedItem>): SavedCapture? {
-        val validated = validateItems(userId, items, boardId = null)
+        // Email captures aren't offered other boards (see TaskSuggestionAgent.quickAddDraftFromEmail).
+        val validated = validateItems(userId, items, boardId = null, routing = false)
         val tasks = validated.filterIsInstance<CapturedItem.Task>().map { it.draft }
         val events = validated.filterIsInstance<CapturedItem.Event>().map { it.draft }
         if (tasks.isEmpty() && events.isEmpty()) return null
@@ -498,13 +517,41 @@ class QuickAddFlow(
         }
     }
 
+    /**
+     * Saves each item to its board: the one the user named for it ([TaskDraft.boardId], checked by
+     * [validateItems]), else the capture's own [boardId] (null for the default board). All or nothing
+     * on room: every board is checked before the first task is written.
+     */
+    private fun persistPerBoard(
+        userId: UUID,
+        boardId: UUID?,
+        tasks: List<TaskDraft>,
+        events: List<EventDraft>,
+    ): List<SavedCapture> {
+        if (tasks.none { it.boardId != null } && events.none { it.boardId != null }) {
+            return listOf(persist(userId, boardId, tasks, events))
+        }
+        val captureBoard = boardId ?: boardMembershipService.resolveDefaultBoard(userId)
+        fun boardOf(named: String?) = named?.let(UUID::fromString) ?: captureBoard
+        val tasksByBoard = tasks.groupBy { boardOf(it.boardId) }
+        val eventsByBoard = events.groupBy { boardOf(it.boardId) }
+        val boards = (tasksByBoard.keys + eventsByBoard.keys).distinct()
+        boards.forEach { usageLimitService.requireRoomForTasks(userId, it, tasksByBoard[it].orEmpty().size) }
+        return boards.map { write(userId, it, tasksByBoard[it].orEmpty(), eventsByBoard[it].orEmpty()) }
+    }
+
     private fun persist(userId: UUID, boardId: UUID?, tasks: List<TaskDraft>, events: List<EventDraft>): SavedCapture {
-        val titles = mutableListOf<String>()
-        val taskIds = mutableListOf<UUID>()
-        var invitesSkipped = false
         val boardId = boardId ?: boardMembershipService.resolveDefaultBoard(userId)
         // All or nothing: check room for the whole capture before saving its first task.
         usageLimitService.requireRoomForTasks(userId, boardId, tasks.size)
+        return write(userId, boardId, tasks, events)
+    }
+
+    /** Writes the items to [boardId]; the caller has checked there is room for all of them. */
+    private fun write(userId: UUID, boardId: UUID, tasks: List<TaskDraft>, events: List<EventDraft>): SavedCapture {
+        val titles = mutableListOf<String>()
+        val taskIds = mutableListOf<UUID>()
+        var invitesSkipped = false
         for (task in tasks) {
             val created = backlogTaskService.createTask(userId, boardId, task.toCreateBacklogTaskRequest())
             titles += created.title
@@ -753,14 +800,24 @@ class QuickAddFlow(
      * events, parses ISO timestamps, defaults a missing/invalid end to start + 60min, and silently
      * drops events whose start is unparseable or far in the past (the agent should have asked).
      */
-    private fun validateItems(userId: UUID, items: List<CapturedItem>, boardId: UUID?): List<CapturedItem> {
+    private fun validateItems(
+        userId: UUID,
+        items: List<CapturedItem>,
+        boardId: UUID?,
+        routing: Boolean = true,
+    ): List<CapturedItem> {
         if (items.isEmpty()) return emptyList()
-        val categories = categoriesFor(userId, boardId)
+        // A board the model named is kept only if it is one the user may route to (and not the
+        // capture's own board); anything else lands on the capture's board, like an unnamed item.
+        val boards = if (routing && items.any { it.boardId != null }) quickAddBoardsProvider.forUser(userId) else QuickAddBoards.NONE
+        val categoryCache = mutableMapOf<UUID?, List<BacklogTaskCategory>>()
         val zone = userZone(userId)
         val nowInstant = clock.instant()
         return items.mapNotNull { item ->
+            val routed = boards.route(item.boardId, boardId)
             when (item) {
                 is CapturedItem.Task -> {
+                    val categories = categoryCache.getOrPut(routed) { categoriesFor(userId, routed ?: boardId) }
                     val resolvedCategory = item.draft.categoryId
                         ?.let { id -> categories.firstOrNull { it.id.toString() == id } }
                         ?: categories.firstOrNull()
@@ -773,6 +830,7 @@ class QuickAddFlow(
                             priority = priority,
                             deadline = deadline,
                             estimatedMinutes = estimate,
+                            boardId = routed?.toString(),
                         ),
                     )
                 }
@@ -796,6 +854,7 @@ class QuickAddFlow(
                         item.draft.copy(
                             startIso = start.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
                             endIso = end.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+                            boardId = routed?.toString(),
                         ),
                     )
                 }
@@ -807,11 +866,19 @@ class QuickAddFlow(
         val f = channel.formatter
         val locale = locale(userId)
         val zone = userZone(userId)
-        val categories = categoriesFor(userId, boardId)
+        // With more than one board, every item names the board it will be saved to.
+        val boards = quickAddBoardsProvider.forUser(userId)
+        val captureBoard = boardId ?: boards.defaultBoardId
+        val categoryCache = mutableMapOf<UUID?, List<BacklogTaskCategory>>()
         val blocks = items.map { item ->
+            val itemBoard = item.boardId?.let(UUID::fromString)
+            val boardName = if (boards.multiple) (itemBoard ?: captureBoard)?.let(boards::nameOf) else null
             when (item) {
-                is CapturedItem.Task -> renderTaskBlock(item.draft, categories, f, locale)
-                is CapturedItem.Event -> renderEventBlock(item.draft, f, locale, zone)
+                is CapturedItem.Task -> {
+                    val categories = categoryCache.getOrPut(itemBoard) { categoriesFor(userId, itemBoard ?: boardId) }
+                    renderTaskBlock(item.draft, categories, boardName, f, locale)
+                }
+                is CapturedItem.Event -> renderEventBlock(item.draft, boardName, f, locale, zone)
             }
         }
         channel.send(
@@ -833,6 +900,7 @@ class QuickAddFlow(
     private fun renderTaskBlock(
         draft: TaskDraft,
         categories: List<BacklogTaskCategory>,
+        boardName: String?,
         f: MessageFormatter,
         locale: Locale,
     ): String {
@@ -840,6 +908,7 @@ class QuickAddFlow(
             ?.let { id -> categories.firstOrNull { it.id.toString() == id }?.label }
 
         val meta = buildList {
+            boardName?.let { add("$BOARD_ICON ${f.escape(it)}") }
             categoryLabel?.let { add("🗂 ${f.escape(it)}") }
             draft.priority?.let { add("❗${f.escape(priorityLabel(it, locale))}") }
             draft.deadline?.let { add("📅 ${f.escape(it)}") }
@@ -862,6 +931,7 @@ class QuickAddFlow(
 
     private fun renderEventBlock(
         draft: EventDraft,
+        boardName: String?,
         f: MessageFormatter,
         locale: Locale,
         zone: ZoneId,
@@ -873,6 +943,7 @@ class QuickAddFlow(
         return buildString {
             append("📅 ").append(f.bold(draft.title))
             append(f.lineBreak).append("🕒 ").append(f.escape(whenLine))
+            boardName?.let { append(f.lineBreak).append(BOARD_ICON).append(' ').append(f.escape(it)) }
             draft.location?.takeIf { it.isNotBlank() }?.let { loc ->
                 append(f.lineBreak).append("📍 ").append(f.escape(loc))
             }
@@ -1010,6 +1081,9 @@ class QuickAddFlow(
     }
 
     companion object {
+        /** Marks the board an item will be saved to, on the confirmation card of a multi-board user. */
+        private const val BOARD_ICON = "📋"
+
         /** Maximum clarifying questions the agent may ask before it must produce a best-guess draft. */
         const val MAX_CLARIFY_ROUNDS = 2
 
