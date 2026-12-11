@@ -1,6 +1,7 @@
 package dev.itayp.tasker.model.response
 
 import dev.itayp.tasker.model.UserSettings
+import dev.itayp.tasker.model.request.RecurrenceInput
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
@@ -149,4 +150,13 @@ data class TaskExport(
     val relevantFrom: String?,
     /** Whether the task is excluded from the AI assistant's context. Defaults to false for older exports. */
     val hiddenFromAssistant: Boolean = false,
+    /**
+     * The recurrence rule, null for a one-off task (#460). Defaulted so earlier v3 files still import;
+     * those lost their rules on export, so their recurring tasks come back as one-off ones.
+     */
+    @field:Valid
+    val recurrence: RecurrenceInput? = null,
+    /** Local date of the latest completion, on a recurring task and on each completed occurrence. */
+    @field:Pattern(regexp = "^$|^\\d{4}-\\d{2}-\\d{2}$")
+    val lastCompletedOn: String? = null,
 )
