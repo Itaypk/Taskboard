@@ -33,9 +33,13 @@ board ─► BoardProjectReader ─► PortableProject ─► TaskExportWriter (
 
 ## Web UI
 
-Board menu → "Export to Todoist…" opens `TaskExportDialog`: the summary, the warnings (with the
-tasks or tags concerned behind a disclosure), a link to the target app's own import help, and a
-plain download link.
+One `ExportDialog` serves both entry points: the board menu's "Export board…" opens it on Todoist
+and the active board, and Settings → Your data → "Export…" opens it on the account backup
+(`GET /api/v1/account/export`, labeled with the instance's app name). The backup is always the
+whole account, since its import only fills an empty account and carries settings, so only board
+exports pick a board. For a board export it shows the summary, the warnings (with the tasks or tags
+concerned behind a disclosure), a link to the target app's own import help, and a plain download
+link.
 
 ## Formats
 

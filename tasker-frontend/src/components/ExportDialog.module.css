@@ -1,0 +1,109 @@
+.dialog {
+  width: 460px;
+}
+
+.body {
+  gap: 16px;
+  padding-bottom: 8px;
+}
+
+/* The choices: one card per export, the selected one outlined in ink. */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--paper-border);
+  border-radius: var(--r-sm);
+  background: var(--paper-surface-2);
+  cursor: pointer;
+  transition: border-color var(--t), box-shadow var(--t);
+}
+
+.choice input {
+  margin: 3px 0 0;
+  accent-color: var(--ink);
+}
+
+.choice:has(input:focus-visible) {
+  outline: 2px solid var(--accent-edge);
+  outline-offset: 2px;
+}
+
+.choiceOn {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.choiceText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.choiceName {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.choiceDescription {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+/* What the selected export holds, set off from the choices. */
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-block-start: 14px;
+  border-block-start: 1px dashed var(--paper-border);
+}
+
+.text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.warning summary {
+  cursor: pointer;
+}
+
+.examples {
+  margin-block: 4px 0;
+  padding-inline-start: 20px;
+  max-height: 140px;
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.more {
+  list-style: none;
+  font-style: italic;
+}

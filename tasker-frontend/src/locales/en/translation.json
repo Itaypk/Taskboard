@@ -511,8 +511,19 @@
     "summaryFailed": "Couldn't check this board. Try again or pick another one.",
     "importFailed": "The import didn't go through. Please try again."
   },
-  "taskExportDialog": {
-    "title": "Export to {{app}}",
+  "exportDialog": {
+    "title": "Export",
+    "format": "What to export",
+    "backup": {
+      "description": "Every board, task and setting. Keep it as a backup, or bring it into a new {{appName}} account.",
+      "restoreHint": "To bring it back, sign in to a new account and import the file from Settings → Your data.",
+      "exporting": "Exporting…",
+      "failed": "Couldn't export your data. Try again in a moment."
+    },
+    "todoist": {
+      "description": "One board’s open tasks, as a {{app}} project."
+    },
+    "board": "Board",
     "preparing": "Preparing the export…",
     "failed": "Couldn't prepare the export. Try again in a moment.",
     "empty": "This board has no open tasks to export.",
@@ -637,7 +648,7 @@
     "boardSettings": "Board settings…",
     "duplicateBoard": "Duplicate board…",
     "newBoard": "+ New board",
-    "exportBoard": "Export to Todoist…"
+    "exportBoard": "Export board…"
   },
   "categoryEditor": {
     "changeColor": "Change color for {{label}}",
@@ -757,8 +768,6 @@
       "firstDayOfWeekHelp": "Frames “this week” during your planning sessions.",
       "notSet": "Not set",
       "dangerZone": "Danger zone",
-      "exporting": "Exporting…",
-      "exportData": "Export my data",
       "importing": "Importing…",
       "importData": "Import data",
       "deleteWarning": "This will permanently delete your account and all data. There's no undo.",
@@ -847,7 +856,8 @@
     },
     "data": {
       "exportImport": "Export and import",
-      "exportImportHint": "Export downloads your data as a file; import brings such a file back in.",
+      "exportImportHint": "Export your data as a backup or for another app. Import brings a backup back in.",
+      "export": "Export…",
       "importFromApp": "Import from another app",
       "importFromAppHint": "Bring in tasks exported from another app. You'll see a summary before anything is added.",
       "importFrom": "Import from {{app}}…",
