@@ -33,7 +33,7 @@ import { SortMenu } from './components/SortMenu';
 import { BrandBoard } from './components/BrandBoard';
 import { BoardNameDialog } from './components/BoardNameDialog';
 import { DuplicateBoardDialog } from './components/DuplicateBoardDialog';
-import { TaskExportDialog } from './components/TaskExportDialog';
+import { ExportDialog } from './components/ExportDialog';
 import { WeeklyPlanDrawer } from './components/WeeklyPlanDrawer';
 import { ContextMenu, type ContextMenuAction } from './components/ContextMenu';
 import { ConfirmDialog } from './components/ConfirmDialog';
@@ -1225,7 +1225,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
       />
 
       {boardExportOpen && activeBoardId && (
-        <TaskExportDialog boardId={activeBoardId} format="todoist-csv" onClose={() => setBoardExportOpen(false)} />
+        <ExportDialog initialChoice="todoist-csv" boardId={activeBoardId} onClose={() => setBoardExportOpen(false)} />
       )}
 
       {nudgeVisible && (

@@ -1,9 +1,10 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  deleteAccount, exportAccount, importAccount, TASK_IMPORT_MAX_FILE_BYTES,
+  deleteAccount, importAccount, TASK_IMPORT_MAX_FILE_BYTES,
   type ImportSummary, type TaskImportFormat, type TaskImportReport,
 } from '../../api';
+import { ExportDialog } from '../ExportDialog';
 import { ImportResultDialog } from '../ImportResultDialog';
 import { categorizeImportError, type ImportResult, type TaskImportErrorCategory } from '../importResult';
 import { TaskImportDialog } from '../TaskImportDialog';
@@ -41,25 +42,14 @@ interface Props {
 export function DataSection({ onAccountDeleted, deleteConfirm, onDeleteConfirmChange }: Props) {
   const { t } = useTranslation();
   const [deleting, setDeleting] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const [taskImport, setTaskImport] = useState<{ file: File; format: TaskImportFormat } | null>(null);
   const taskImportInputRef = useRef<HTMLInputElement | null>(null);
   const [taskImportFormat, setTaskImportFormat] = useState<TaskImportFormat>(TASK_IMPORT_SOURCES[0].format);
-  const busy = exporting || deleting || importing || taskImport !== null;
-
-  const handleExport = async () => {
-    setExporting(true);
-    try {
-      await exportAccount();
-    } catch (e) {
-      console.error('Export failed', e);
-    } finally {
-      setExporting(false);
-    }
-  };
+  const busy = deleting || importing || taskImport !== null;
 
   const handleImportClick = () => {
     setImportResult(null);
@@ -157,8 +147,8 @@ export function DataSection({ onAccountDeleted, deleteConfirm, onDeleteConfirmCh
         <label className="field__label">{t('settingsModal.data.exportImport')}</label>
         <p className="settings-hint">{t('settingsModal.data.exportImportHint')}</p>
         <div className={styles.inlineRow}>
-          <button type="button" className="btn btn--ghost" onClick={handleExport} disabled={busy}>
-            {exporting ? t('settingsModal.general.exporting') : t('settingsModal.general.exportData')}
+          <button type="button" className="btn btn--ghost" onClick={() => setExportOpen(true)} disabled={busy}>
+            {t('settingsModal.data.export')}
           </button>
           <button type="button" className="btn btn--ghost" onClick={handleImportClick} disabled={busy}>
             {importing ? t('settingsModal.general.importing') : t('settingsModal.general.importData')}
@@ -224,6 +214,7 @@ export function DataSection({ onAccountDeleted, deleteConfirm, onDeleteConfirmCh
           )}
         </div>
       </div>
+      {exportOpen && <ExportDialog initialChoice="backup" onClose={() => setExportOpen(false)} />}
       {taskImport && (
         <TaskImportDialog
           file={taskImport.file}

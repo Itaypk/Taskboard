@@ -13,7 +13,7 @@ interface BrandBoardProps {
   onOpenSettings: () => void;
   /** Opens the duplicate-board dialog for the active board. */
   onDuplicate: () => void;
-  /** Opens the export-to-Todoist dialog for the active board. */
+  /** Opens the export dialog on the active board. */
   onExport: () => void;
   /** Brand wordmark shown on the Dymo tape. */
   brandName?: string;

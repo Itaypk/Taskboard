@@ -35,7 +35,7 @@ that):
 
 To back up, stop the app and copy the directory. Before upgrading to a newer jar, back up first:
 an upgrade can come with a newer H2 version that can't open the old file. Going back to the
-previous jar with the backup gets you running again, and **Settings → Export my data** gives you a
+previous jar with the backup gets you running again, and **Settings → Your data → Export…** gives you a
 file you can import into the new version.
 
 Every setting in [`CONFIGURATION.md`](CONFIGURATION.md) still works, as environment variables or
