@@ -426,6 +426,29 @@ class PlannerTaskSelectorTest {
         verify(backlogTaskRepository, never()).findAllByBoardIdInAndStatusOrderBySortKeyAsc(any(), any())
     }
 
+    @Test
+    fun `the stuck task is the most slipped or declined one, outside its cooldown`() {
+        val cutoff = now.minus(java.time.Duration.ofDays(56))
+        val declined = task("Declined five times").apply { declineCount = 5 }
+        val slipped = task("Slipped three times", rescheduleCount = 3)
+        val older = task("Slipped three times, older", rescheduleCount = 3, createdAt = now.minus(java.time.Duration.ofDays(90)))
+        val coolingDown = task("Asked about last month", rescheduleCount = 9).apply { helperOfferedAt = now.minus(java.time.Duration.ofDays(30)) }
+        val hidden = task("Hidden", rescheduleCount = 9, hiddenFromAssistant = true)
+        val below = task("Slipped twice", rescheduleCount = 2)
+        whenever(backlogTaskRepository.findAllByBoardIdInAndStatusOrderBySortKeyAsc(listOf(boardId), TaskStatus.TODO))
+            .thenReturn(listOf(slipped, older, coolingDown, hidden, below))
+
+        assertEquals("Slipped three times, older", selector.findStuckTask(userId, today, 3, cutoff)?.title)
+
+        whenever(backlogTaskRepository.findAllByBoardIdInAndStatusOrderBySortKeyAsc(listOf(boardId), TaskStatus.TODO))
+            .thenReturn(listOf(slipped, declined, below))
+        assertEquals("Declined five times", selector.findStuckTask(userId, today, 3, cutoff)?.title)
+
+        whenever(backlogTaskRepository.findAllByBoardIdInAndStatusOrderBySortKeyAsc(listOf(boardId), TaskStatus.TODO))
+            .thenReturn(listOf(coolingDown, below))
+        assertNull(selector.findStuckTask(userId, today, 3, cutoff))
+    }
+
     private fun task(
         title: String,
         priority: TaskPriority? = null,

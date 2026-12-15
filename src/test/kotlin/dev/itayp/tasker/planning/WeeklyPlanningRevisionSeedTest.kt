@@ -49,6 +49,7 @@ class WeeklyPlanningRevisionSeedTest {
         userSettingsService = mock<UserSettingsService>(),
         plannerTaskSelector = mock<PlannerTaskSelector>(),
         recapRenderer = mock(),
+        stuckTaskHelper = mock(),
         clock = Clock.systemUTC(),
         model = "test-model",
     )

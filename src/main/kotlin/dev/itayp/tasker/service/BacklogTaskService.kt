@@ -226,6 +226,44 @@ class BacklogTaskService(
         return updateTask(userId, task.boardId, id, rebuildRequest(task, TaskStatus.ARCHIVED))
     }
 
+    /**
+     * Sets when a task becomes relevant again, on whichever of the user's boards it lives on: the
+     * stuck-task helper's "can't do it yet" answer (#232). Returns null when the task no longer exists.
+     */
+    @Transactional
+    fun startLater(userId: UUID, id: UUID, relevantFrom: LocalDate): BacklogTask? {
+        val task = findTaskEntity(userId, id)?.toDomain(boardCrypto) ?: return null
+        val request = rebuildRequest(task, task.status).copy(relevantFrom = relevantFrom.toString())
+        return updateTask(userId, task.boardId, id, request)
+    }
+
+    /**
+     * Withholds a task from the assistant but keeps it on the board: the stuck-task helper's "keep it,
+     * but stop suggesting it" answer (#232). Returns null when the task no longer exists.
+     */
+    @Transactional
+    fun hideFromAssistant(userId: UUID, id: UUID): BacklogTask? {
+        val task = findTaskEntity(userId, id)?.toDomain(boardCrypto) ?: return null
+        if (task.hiddenFromAssistant) return task
+        return updateTask(userId, task.boardId, id, rebuildRequest(task, task.status).copy(hiddenFromAssistant = true))
+    }
+
+    /**
+     * Starts the stuck-task helper's cooldown on a task (#232). A bulk update, so it bumps neither
+     * `version` nor `updated_at`: being asked about a task isn't an edit.
+     */
+    @Transactional
+    fun recordHelperOffered(userId: UUID, id: UUID, at: Instant) {
+        val boardIds = boardMembershipService.listBoardIds(userId)
+        if (boardIds.isEmpty()) return
+        backlogTaskRepository.setHelperOfferedAt(boardIds, id, at)
+    }
+
+    private fun findTaskEntity(userId: UUID, id: UUID): BacklogTaskEntity? {
+        val boardIds = boardMembershipService.listBoardIds(userId)
+        return if (boardIds.isEmpty()) null else backlogTaskRepository.findByIdAndBoardIdIn(id, boardIds)
+    }
+
     /** A complete full-replace request carrying every current field, with only the status changed. */
     private fun rebuildRequest(task: BacklogTask, status: TaskStatus) = UpdateBacklogTaskRequest(
         title = task.title,

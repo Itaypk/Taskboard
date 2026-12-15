@@ -176,6 +176,8 @@ export interface UserSettings {
   aiEnabled: boolean;
   /** Opt-out for AI-generated reminder copy. Only meaningful (and only shown) when aiEnabled. */
   aiEnhancedReminders: boolean;
+  /** At the start of planning, offer help with a task that keeps getting stuck (#232). On by default. */
+  taskHelperEnabled: boolean;
   /** Server-controlled subscription tier name; read-only on the client. */
   aiTier: string;
   /** Whether aiTier currently grants access; drives whether the aiEnabled toggle can be turned on. */

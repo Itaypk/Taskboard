@@ -33,8 +33,12 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Drives the weekly planning interaction. State machine:
  *
- *   START → AWAITING_CAPACITY → CONVERSING ↔ AWAITING_INTERACTIVE_REPLY
- *         → [AWAITING_CONTEXT_PROPOSAL_REPLY] → DONE
+ *   START → AWAITING_CAPACITY → [AWAITING_HELPER_REPLY] → [AWAITING_RECONCILE_REPLY]
+ *         → CONVERSING ↔ AWAITING_INTERACTIVE_REPLY → [AWAITING_CONTEXT_PROPOSAL_REPLY] → DONE
+ *
+ * AWAITING_HELPER_REPLY is the stuck-task helper ([StuckTaskHelper], issue #232): at most one task,
+ * rarely, asked about before the reconcile sweep. AWAITING_RECONCILE_REPLY is that sweep over last
+ * week's unfinished tasks. Both are deterministic, with no LLM call.
  *
  * The optional AWAITING_CONTEXT_PROPOSAL_REPLY step runs only when `submit_plan` carried a
  * `context_suggestion`: an orchestrator-owned accept/reject Choice for adding a durable fact to the
@@ -61,6 +65,7 @@ class WeeklyPlanningOrchestrator(
     private val userSettingsService: UserSettingsService,
     private val plannerTaskSelector: PlannerTaskSelector,
     private val recapRenderer: PlanRecapRenderer,
+    private val stuckTaskHelper: StuckTaskHelper,
     private val clock: Clock,
     @Value("\${tasker.ai.weekly-planning-model}")
     private val model: String,
@@ -122,6 +127,7 @@ class WeeklyPlanningOrchestrator(
             ?: throw IllegalStateException("No active orchestrator state for session $sessionId")
         return when (current.phase) {
             Phase.AWAITING_CAPACITY -> handleCapacityReply(sessionId, current, inbound, channel)
+            Phase.AWAITING_HELPER_REPLY -> handleHelperReply(sessionId, current, inbound, channel)
             Phase.AWAITING_RECONCILE_REPLY -> handleReconcileReply(sessionId, current, inbound, channel)
             Phase.CONVERSING -> {
                 val text = inboundAsText(inbound)
@@ -256,17 +262,41 @@ class WeeklyPlanningOrchestrator(
             ?: error("Planning session $sessionId is missing weekStart")
         val withCapacity = current.copy(capacityHint = capacity, weekStart = weekStart)
 
-        // Pre-session reconciliation: sweep last week's unfinished tasks before the AI kicks in.
-        // No LLM here — a deterministic multiple-choice queue owned by the orchestrator.
         val unfinished = reconciliationService.findUnfinishedTasks(current.userId, weekStart)
-        if (unfinished.isEmpty()) {
-            return beginConversation(sessionId, withCapacity, channel)
-        }
 
+        // The stuck-task helper goes first: a task it asks about is left out of the sweep below, so
+        // the user isn't asked about the same task twice. Best-effort, so a failure here never blocks
+        // planning.
+        val today = LocalDate.ofInstant(clock.instant(), resolveZone(current.userId))
+        val capacityOptionId = (inbound as? ChannelInbound.Selection)?.optionId
+        val helper = runCatching {
+            stuckTaskHelper.offer(current.userId, today, capacityOptionId, unfinished, channel.formatter)
+        }.onFailure { log.warn("Stuck-task helper failed for session {}; skipping it", sessionId, it) }.getOrNull()
+        if (helper != null) {
+            state[sessionId] = withCapacity.copy(phase = Phase.AWAITING_HELPER_REPLY, pendingHelper = helper)
+            channel.send(helper.message)
+            return Phase.AWAITING_HELPER_REPLY
+        }
+        return startReconcile(sessionId, withCapacity, unfinished, channel)
+    }
+
+    /**
+     * Pre-session reconciliation: sweeps last week's unfinished tasks before the AI kicks in. No LLM
+     * here — a deterministic multiple-choice queue owned by the orchestrator.
+     */
+    private fun startReconcile(
+        sessionId: UUID,
+        current: OrchestratorState,
+        unfinished: List<UnfinishedPlannedTask>,
+        channel: ConversationChannel,
+    ): Phase {
+        if (unfinished.isEmpty()) {
+            return beginConversation(sessionId, current, channel)
+        }
         val locale = userSettingsService.getLocale(current.userId)
         val queue = unfinished.map { buildReconcileItem(it, locale, channel.formatter) }
         log.debug("Session {}: reconciling {} unfinished task(s) before planning", sessionId, queue.size)
-        state[sessionId] = withCapacity.copy(
+        state[sessionId] = current.copy(
             phase = Phase.AWAITING_RECONCILE_REPLY,
             pendingReconcile = queue,
         )
@@ -287,7 +317,7 @@ class WeeklyPlanningOrchestrator(
         val weekStart = current.weekStart ?: error("Session $sessionId reached conversation without a weekStart")
         val capacity = current.capacityHint ?: "Not stated."
         val systemPrompt = promptAssembler.assembleSystemPrompt(
-            current.userId, capacity, weekStart, channel.formatter, current.carriedOver,
+            current.userId, capacity, weekStart, channel.formatter, current.carriedOver, current.helperOutcome,
         )
         log.trace("Weekly planning system prompt for session {}:\n{}", sessionId, systemPrompt)
 
@@ -307,10 +337,55 @@ class WeeklyPlanningOrchestrator(
             pendingReconcile = emptyList(),
         )
 
-        val kickoff = promptAssembler.renderKickoff(capacity, current.carriedOver).trim()
+        val kickoff = promptAssembler.renderKickoff(capacity, current.carriedOver, current.helperOutcome).trim()
         val outcome = channel.whileWorking { aiConversationManager.sendMessage(conversationId, kickoff) }
         processOutcome(sessionId, outcome, channel)
         return state[sessionId]?.phase ?: Phase.DONE
+    }
+
+    // ── Stuck-task helper (issue #232) -------------------------------------------------------
+
+    private fun handleHelperReply(
+        sessionId: UUID,
+        current: OrchestratorState,
+        inbound: ChannelInbound,
+        channel: ConversationChannel,
+    ): Phase {
+        val helper = checkNotNull(current.pendingHelper) { "AWAITING_HELPER_REPLY without a helper for $sessionId" }
+        return when (val reply = stuckTaskHelper.answer(current.userId, helper, inbound, channel.formatter)) {
+            is HelperReply.Next -> {
+                state[sessionId] = current.copy(pendingHelper = reply.state)
+                channel.send(reply.state.message)
+                Phase.AWAITING_HELPER_REPLY
+            }
+            is HelperReply.Finished -> {
+                reply.ack?.let { channel.send(ChannelMessage.Text(it)) }
+                val outcome = reply.outcome
+                val task = outcome.task
+                // "Just been busy" is a plain carry-over. So is "keep it as is" for a task from last
+                // week's plan, since the helper took that task's reconcile question.
+                val carry = outcome is HelperOutcome.JustBusy || (outcome is HelperOutcome.KeptAsIs && task.inReconcile)
+                val next = current.copy(
+                    pendingHelper = null,
+                    helperOutcome = outcome as? HelperOutcome.NeedsPlanner,
+                    carriedOver = if (carry) current.carriedOver + task.asCarryOver() else current.carriedOver,
+                )
+                val weekStart = current.weekStart ?: error("Session $sessionId is missing weekStart")
+                val unfinished = reconciliationService.findUnfinishedTasks(current.userId, weekStart)
+                    .filter { it.taskId != task.taskId }
+                startReconcile(sessionId, next, unfinished, channel)
+            }
+        }
+    }
+
+    /**
+     * Re-renders the helper's question when the session is waiting on it, so a reloaded web client can
+     * continue (like [pendingReconcileChoice]). Returns null in any other phase.
+     */
+    fun pendingHelperChoice(sessionId: UUID): ChannelMessage.Choice? {
+        val current = state[sessionId] ?: return null
+        if (current.phase != Phase.AWAITING_HELPER_REPLY) return null
+        return current.pendingHelper?.message
     }
 
     // ── Reconciliation (pre-session sweep of last week's unfinished tasks) ----------------
@@ -824,6 +899,7 @@ class WeeklyPlanningOrchestrator(
 
     enum class Phase {
         AWAITING_CAPACITY,
+        AWAITING_HELPER_REPLY,
         AWAITING_RECONCILE_REPLY,
         CONVERSING,
         AWAITING_INTERACTIVE_REPLY,
@@ -839,6 +915,10 @@ class WeeklyPlanningOrchestrator(
         val weekStart: LocalDate? = null,
         val agreedPlan: AgreedPlan? = null,
         val pendingInteractive: List<PendingInteractive> = emptyList(),
+        /** The stuck-task helper's question on screen, while in [Phase.AWAITING_HELPER_REPLY]. */
+        val pendingHelper: HelperState? = null,
+        /** How the helper ended, when the planner has to pick it up (a breakdown, motivation). */
+        val helperOutcome: HelperOutcome.NeedsPlanner? = null,
         /** Reconciliation questions still awaiting an answer, in order (head = currently shown). */
         val pendingReconcile: List<ReconcileItem> = emptyList(),
         /** Tasks the user chose to carry over during reconciliation, fed to the assistant's context. */

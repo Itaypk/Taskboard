@@ -78,6 +78,14 @@ class UserSettingsEntity {
     @Column(name = "ai_enhanced_reminders", nullable = false)
     var aiEnhancedReminders: Boolean = true
 
+    /** The stuck-task helper at the start of planning (#232, docs/PROACTIVE-TASK-HELPER.md). */
+    @Column(name = "task_helper_enabled", nullable = false)
+    var taskHelperEnabled: Boolean = true
+
+    /** When the helper last asked about a task, for its once-a-month cap. */
+    @Column(name = "task_helper_last_offered_at")
+    var taskHelperLastOfferedAt: Instant? = null
+
     @Column(name = "ai_tier", nullable = false)
     var aiTier: String = "none"
 

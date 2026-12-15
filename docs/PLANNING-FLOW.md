@@ -12,6 +12,15 @@ START
   └─► Channel emits Choice("how's your week?", [light/normal/heavy/skip])
 AWAITING_CAPACITY
   └─► On user reply (Selection or free text) → record capacity hint
+TASK HELPER (rarely; see PROACTIVE-TASK-HELPER.md)
+  └─► StuckTaskHelper.offer: one task that slipped or was passed on ≥3 times, at most once a
+      month, never on a heavy/skip week, only with the Settings toggle on.
+  └─► AWAITING_HELPER_REPLY: deterministic Choices (no LLM) — the offer, "what's in the way?",
+      and for some answers a follow-up (start date, archive vs stop suggesting).
+        • done / archive / start later / stop suggesting → applied to the task directly
+        • just busy (or "keep it as is" for a task from last week's plan) → carried over
+        • too big / dreading / typed words → handed to the planner (helper section + guidance)
+  └─► The helper's task is left out of the reconcile queue below.
 RECONCILE (only if last week's plan has unfinished, past-due tasks)
   └─► PlanningReconciliationService.findUnfinishedTasks(userId, weekStart): tasks from the
       most recent completed plan whose latest slot has passed and are still TODO.
@@ -23,7 +32,7 @@ RECONCILE (only if last week's plan has unfinished, past-due tasks)
         • queue   → left as-is in the backlog
   └─► When the queue drains, proceed to ASSEMBLE_PROMPT with the carried-over tasks.
 ASSEMBLE_PROMPT
-  └─► WeeklyPlanningPromptAssembler.assembleSystemPrompt(userId, capacity, …, carriedOver)
+  └─► WeeklyPlanningPromptAssembler.assembleSystemPrompt(userId, capacity, …, carriedOver, helperOutcome)
   └─► AiConversationManager.startConversation(config with the planning toolset
       registered: say, ask_choice, submit_plan)
   └─► Send a kickoff user message ("Let's start. Capacity: ...") so the assistant gets

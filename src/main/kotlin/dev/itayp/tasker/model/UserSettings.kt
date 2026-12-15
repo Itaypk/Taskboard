@@ -23,6 +23,8 @@ data class UserSettings(
     val autoArchiveDays: Int?,
     val aiEnabled: Boolean = false,
     val aiEnhancedReminders: Boolean = true,
+    /** The stuck-task helper at the start of planning (#232). */
+    val taskHelperEnabled: Boolean = true,
     val aiTier: String = "none",
     val dailyDigestEnabled: Boolean = true,
     val dailyDigestDueTasks: Boolean = true,

@@ -13,6 +13,7 @@ import dev.itayp.tasker.service.BoardService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -137,6 +138,33 @@ class PlannerTaskSelector(
         return backlogTaskRepository
             .findAllByBoardIdInAndStatusOrderBySortKeyAsc(boardIds, TaskStatus.TODO)
             .count { isPlannerVisible(it, userId, today) }
+    }
+
+    /**
+     * The task the stuck-task helper should ask about (#232, docs/PROACTIVE-TASK-HELPER.md), or null.
+     * Drawn from the same pool as [select] (AI-allowed boards, open, planner-visible), narrowed to tasks
+     * that slipped or were passed on at least [threshold] times and that the helper hasn't asked about
+     * since [cooldownCutoff]. The highest of the two counts wins, then the oldest task.
+     */
+    @Transactional(readOnly = true)
+    fun findStuckTask(userId: UUID, today: LocalDate, threshold: Int, cooldownCutoff: Instant): BacklogTask? {
+        val allowedBoardIds = aiAccessService.aiAllowedBoardIds(userId)
+        val boardIds = boardService.listBoardsForUser(userId)
+            .map { it.id }
+            .filter { it in allowedBoardIds }
+        if (boardIds.isEmpty()) return null
+        return backlogTaskRepository
+            .findAllByBoardIdInAndStatusOrderBySortKeyAsc(boardIds, TaskStatus.TODO)
+            .asSequence()
+            .filter { isPlannerVisible(it, userId, today) }
+            .filter { maxOf(it.rescheduleCount, it.declineCount) >= threshold }
+            .filter { offered -> offered.helperOfferedAt?.isBefore(cooldownCutoff) ?: true }
+            .sortedWith(
+                compareByDescending<BacklogTaskEntity> { maxOf(it.rescheduleCount, it.declineCount) }
+                    .thenBy { it.createdAt },
+            )
+            .firstOrNull()
+            ?.toDomain(boardCrypto)
     }
 
     /**

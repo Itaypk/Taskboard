@@ -52,6 +52,7 @@ class WeeklyPlanningPromptAssembler(
         weekStart: LocalDate,
         formatter: MessageFormatter,
         carriedOver: List<UnfinishedPlannedTask> = emptyList(),
+        helperOutcome: HelperOutcome.NeedsPlanner? = null,
     ): String {
         val settings = userSettingsService.getOrCreate(userId)
         val displayName = settings.displayName?.takeIf { it.isNotBlank() } ?: "there"
@@ -80,6 +81,8 @@ class WeeklyPlanningPromptAssembler(
             "previous_plan" to renderPreviousPlan(userId, previousPlan, allowedBoardIds, zone),
             "task_change_summary" to renderDiff(userId, today, diff),
             "carried_over_tasks" to renderCarriedOver(carriedOver),
+            // Null leaves the whole section out: the guidance is only worth its tokens when it applies.
+            "task_helper" to helperOutcome?.let { renderTaskHelper(it) },
             "urgent_tasks" to renderTaskList(selection.urgent, selection.alreadyPlanned, selection.alreadyScheduled, selection.boardNames),
             "stale_tasks" to renderTaskList(selection.stale, selection.alreadyPlanned, selection.alreadyScheduled, selection.boardNames),
             "categories" to renderCategoriesForBoards(userId, boards),
@@ -99,10 +102,15 @@ class WeeklyPlanningPromptAssembler(
         ))
     }
 
-    fun renderKickoff(capacityHint: String, carriedOver: List<UnfinishedPlannedTask> = emptyList()): String =
+    fun renderKickoff(
+        capacityHint: String,
+        carriedOver: List<UnfinishedPlannedTask> = emptyList(),
+        helperOutcome: HelperOutcome.NeedsPlanner? = null,
+    ): String =
         templateLoader.load("weekly-planning/kickoff-message.md").render(mapOf(
             "capacity_hint" to capacityHint.ifBlank { "Not stated." },
             "carried_over_note" to renderCarriedOverNote(carriedOver),
+            "task_helper_note" to (helperOutcome?.let { renderTaskHelperNote(it) } ?: ""),
         ))
 
     /**
@@ -315,6 +323,40 @@ class WeeklyPlanningPromptAssembler(
     private fun renderCarriedOver(tasks: List<UnfinishedPlannedTask>): String {
         if (tasks.isEmpty()) return "_(none)_"
         return ExternalContent.wrap("tasks", tasks.joinToString("\n") { "- [${it.taskId}] ${it.title}" })
+    }
+
+    /**
+     * The stuck-task helper's hand-off (#232): the task, what the user said is in the way, and the
+     * canned guidance for working through it. The guidance lives in its own template so a dedicated
+     * helper conversation can reuse it later.
+     */
+    private fun renderTaskHelper(outcome: HelperOutcome.NeedsPlanner): String {
+        val task = outcome.task
+        val taskBlock = ExternalContent.wrap("task", buildString {
+            append("- [").append(task.taskId).append("] ").append(task.title)
+            task.description?.takeIf { it.isNotBlank() }?.let { append("\n    ").append(it.trim().replace("\n", "\n    ")) }
+        })
+        val signal = when (task.signal) {
+            StuckSignal.SLIPPED -> "it was planned and slipped ${task.count} weeks running"
+            StuckSignal.DECLINED -> "you proposed it in ${task.count} sessions and the user passed each time"
+        }
+        return templateLoader.load("weekly-planning/task-helper.md").render(mapOf(
+            "signal" to signal,
+            "diagnosis" to diagnosisFor(outcome),
+            "task" to taskBlock,
+            "guidance" to templateLoader.load("weekly-planning/task-helper-guidance.md").render(emptyMap()),
+        ))
+    }
+
+    private fun renderTaskHelperNote(outcome: HelperOutcome.NeedsPlanner): String =
+        " Before we pick the week, I'd like help with a task I keep not getting to:\n" +
+            ExternalContent.wrap("task", "- ${outcome.task.title}") +
+            "\nWhat's in the way: " + diagnosisFor(outcome)
+
+    private fun diagnosisFor(outcome: HelperOutcome.NeedsPlanner): String = when (outcome) {
+        is HelperOutcome.TooBig -> "it's too big or unclear."
+        is HelperOutcome.Dreading -> "I keep dreading it."
+        is HelperOutcome.InOwnWords -> "in my own words: \"${outcome.words}\""
     }
 
     /** A short kickoff note naming the carried-over tasks by title (ids stay out of the user-facing turn). */

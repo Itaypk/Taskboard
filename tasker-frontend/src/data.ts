@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   autoArchiveDays: null,
   aiEnabled: true,
   aiEnhancedReminders: true,
+  taskHelperEnabled: true,
   aiTier: 'standard',
   aiTierGrantsAccess: true,
   dailyDigestEnabled: true,

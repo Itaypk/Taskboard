@@ -141,6 +141,11 @@ class ToolParameterSchemaTest {
                 "title" to mapOf("type" to "string", "description" to "New title. Omit to keep the current title."),
                 "category_id" to mapOf("type" to "string", "description" to "UUID of a category to move the task to. Omit to keep current."),
                 "description" to mapOf("type" to "string", "description" to "New description / notes. Omit to keep; pass an empty string to clear."),
+                "description_append" to mapOf(
+                    "type" to "string",
+                    "description" to "Text to add at the end of the notes (e.g. a checklist, or a one-line note), keeping what's " +
+                        "there. Prefer this over resending the whole description.",
+                ),
                 "url" to mapOf("type" to "string", "description" to "New URL. Omit to keep; empty string to clear."),
                 "priority" to mapOf("type" to "string", "enum" to TaskPriority.allowedValues.toList(), "description" to "New priority. Omit to keep current."),
                 "deadline" to mapOf("type" to "string", "description" to "New deadline, YYYY-MM-DD. Omit to keep; empty string to clear."),

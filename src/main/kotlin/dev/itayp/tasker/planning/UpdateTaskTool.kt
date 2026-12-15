@@ -80,9 +80,10 @@ class UpdateTaskTool(
             ?: return errorJson("Task $taskId not found")
 
         // Seed a complete request from the current task, overlaying only the keys the model sent.
+        val baseDescription = if (root.containsKey("description")) root["description"] as? String else current.description
         val request = UpdateBacklogTaskRequest(
             title = (root["title"] as? String)?.takeIf { it.isNotBlank() } ?: current.title,
-            description = if (root.containsKey("description")) root["description"] as? String else current.description,
+            description = appendToDescription(baseDescription, root["description_append"] as? String),
             url = if (root.containsKey("url")) root["url"] as? String else current.url,
             priority = if (root.containsKey("priority")) root["priority"] as? String else current.priority?.name?.lowercase(),
             deadline = if (root.containsKey("deadline")) root["deadline"] as? String else current.deadline?.toString(),
@@ -114,6 +115,16 @@ class UpdateTaskTool(
             log.warn("update_task failed: {}", e.message)
             errorJson(e.message ?: "Could not update task")
         }
+    }
+
+    /**
+     * Adds [addition] on a new paragraph, so the model can add a checklist or a note line without
+     * resending (and possibly garbling) the notes it didn't mean to change.
+     */
+    private fun appendToDescription(description: String?, addition: String?): String? {
+        val extra = addition?.trim()?.takeIf { it.isNotEmpty() } ?: return description
+        val existing = description?.trimEnd()?.takeIf { it.isNotEmpty() } ?: return extra
+        return "$existing\n\n$extra"
     }
 
     private fun parseTags(raw: Any?): List<TagInput> {
@@ -149,6 +160,12 @@ class UpdateTaskTool(
         val categoryId: String? = null,
         @JsonPropertyDescription("New description / notes. Omit to keep; pass an empty string to clear.")
         val description: String? = null,
+        @JsonProperty("description_append")
+        @JsonPropertyDescription(
+            "Text to add at the end of the notes (e.g. a checklist, or a one-line note), keeping what's " +
+                "there. Prefer this over resending the whole description.",
+        )
+        val descriptionAppend: String? = null,
         @JsonPropertyDescription("New URL. Omit to keep; empty string to clear.")
         val url: String? = null,
         @JsonPropertyDescription("New priority. Omit to keep current.")

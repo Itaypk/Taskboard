@@ -88,6 +88,8 @@ data class SettingsExport(
     val autoArchiveDays: Int?,
     val aiEnabled: Boolean = true,
     val aiEnhancedReminders: Boolean = true,
+    /** Defaulted so exports from before the stuck-task helper (#232) still import. */
+    val taskHelperEnabled: Boolean = true,
     @field:Size(max = 32)
     val aiTier: String? = null,
     // Defaulted so exports from before the daily digest still import.

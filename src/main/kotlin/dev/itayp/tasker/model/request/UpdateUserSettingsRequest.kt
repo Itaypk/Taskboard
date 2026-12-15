@@ -19,6 +19,7 @@ data class UpdateUserSettingsRequest(
     @field:Min(1) val autoArchiveDays: Int? = null,
     val aiEnabled: Boolean = true,
     val aiEnhancedReminders: Boolean = true,
+    val taskHelperEnabled: Boolean = true,
     val dailyDigestEnabled: Boolean = true,
     val dailyDigestDueTasks: Boolean = true,
     @field:Size(max = 64) val dailyDigestCron: String = UserSettings.DEFAULT_DAILY_DIGEST_CRON,

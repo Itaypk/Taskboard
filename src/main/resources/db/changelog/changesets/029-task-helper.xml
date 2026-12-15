@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        The stuck-task helper (GitHub issue #232, docs/PROACTIVE-TASK-HELPER.md):
+          - user_settings.task_helper_enabled       : the user's toggle (on by default).
+          - user_settings.task_helper_last_offered_at: when the helper last asked about a task, for
+                                                      the once-a-month cap.
+          - backlog_task.helper_offered_at          : when the helper last asked about this task, for
+                                                      the per-task cooldown.
+    -->
+    <changeSet id="029-1-task-helper-settings" author="tasker">
+        <addColumn tableName="user_settings">
+            <column name="task_helper_enabled" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="task_helper_last_offered_at" type="TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="029-2-task-helper-offered-at" author="tasker">
+        <addColumn tableName="backlog_task">
+            <column name="helper_offered_at" type="TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>
