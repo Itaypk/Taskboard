@@ -88,6 +88,8 @@ Fields that earn their keep:
 - `reschedule_count: int` — incremented every time an agreed task slips to a later week.
 - `decline_count: int` — incremented when the planner proposed the task and the user passed on it
   (self-reported through `submit_plan`), reset when the task is planned. See `PROACTIVE-TASK-HELPER.md`.
+- `helper_offered_at: timestamp?` — when the stuck-task helper last asked about the task (its
+  per-task cooldown). See `PROACTIVE-TASK-HELPER.md`.
 - `last_scheduled_at: timestamp?` — when it was last placed on the calendar.
 - `last_completed_at: timestamp?` — for recurring or repeated-pattern tasks (future).
 - Existing `status`, `deadline`, `estimated_duration` already do most of the work.

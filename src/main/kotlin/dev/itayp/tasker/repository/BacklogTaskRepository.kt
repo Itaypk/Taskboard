@@ -129,6 +129,11 @@ interface BacklogTaskRepository : JpaRepository<BacklogTaskEntity, UUID>, Backlo
     )
     fun incrementDeclineCount(boardIds: Collection<UUID>, taskIds: Collection<UUID>): Int
 
+    /** Starts the stuck-task helper's per-task cooldown (#232). Bumps neither `version` nor `updated_at`. */
+    @Modifying
+    @Query("UPDATE BacklogTaskEntity t SET t.helperOfferedAt = :at WHERE t.boardId IN :boardIds AND t.id = :taskId")
+    fun setHelperOfferedAt(boardIds: Collection<UUID>, taskId: UUID, at: Instant): Int
+
     /** Clears claims a departing member holds on a board's tasks — no ghost assignees behind them. */
     @Modifying
     @Query("UPDATE BacklogTaskEntity t SET t.assigneeUserId = NULL WHERE t.boardId = :boardId AND t.assigneeUserId = :userId")

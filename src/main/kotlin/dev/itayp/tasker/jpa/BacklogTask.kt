@@ -78,6 +78,10 @@ class BacklogTaskEntity {
     @Column(name = "decline_count", nullable = false)
     var declineCount: Int = 0
 
+    /** When the stuck-task helper last asked about this task (#232), whatever the answer: its per-task cooldown. */
+    @Column(name = "helper_offered_at")
+    var helperOfferedAt: Instant? = null
+
     @Column(name = "last_scheduled_in_session_id")
     var lastScheduledInSessionId: UUID? = null
 

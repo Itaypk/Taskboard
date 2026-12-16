@@ -142,6 +142,31 @@ class WeeklyPlanningPromptAssemblerTest {
         assertFalse(prompt.lines().first { it.contains("Fresh task") }.contains("declined="))
     }
 
+    @Test
+    fun `the stuck-task section, its guidance and the kickoff note appear only when the helper hands a task over`() {
+        whenever(planningSessionService.diffSincePreviousSession(userId, weekStart)).thenReturn(summary(events = 0))
+        val taskId = UUID.randomUUID()
+        val stuck = StuckTask(taskId, "Go running", "Twice a week", StuckSignal.SLIPPED, 4, inReconcile = false)
+
+        val without = assemble()
+        val with = assembler.assembleSystemPrompt(
+            userId, "a normal week", weekStart, HtmlMessageFormatter, helperOutcome = HelperOutcome.Dreading(stuck),
+        )
+
+        assertFalse(without.contains("getting unstuck"))
+        assertFalse(without.contains("How to help with a stuck task"))
+        assertTrue(with.contains("## A task the user wants help getting unstuck"))
+        assertTrue(with.contains("it was planned and slipped 4 weeks running"))
+        assertTrue(with.contains("I keep dreading it."))
+        assertTrue(with.contains("- [$taskId] Go running\n    Twice a week"))
+        assertTrue(with.contains("#### When they keep dreading it"))
+
+        val kickoff = assembler.renderKickoff("Normal week", helperOutcome = HelperOutcome.InOwnWords(stuck, "no shoes"))
+        assertTrue(kickoff.contains("- Go running"))
+        assertTrue(kickoff.contains("What's in the way: in my own words: \"no shoes\""))
+        assertFalse(assembler.renderKickoff("Normal week").contains("What's in the way"))
+    }
+
     /** Task titles can be a co-member's text, so they sit in a block a fake closing tag can't end. */
     @Test
     fun `task text is framed as external content, and the prompt explains the framing`() {

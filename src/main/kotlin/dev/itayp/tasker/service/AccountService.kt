@@ -303,6 +303,7 @@ class AccountService(
                     autoArchiveDays = it.autoArchiveDays,
                     aiEnabled = it.aiEnabled,
                     aiEnhancedReminders = it.aiEnhancedReminders,
+                    taskHelperEnabled = it.taskHelperEnabled,
                     aiTier = it.aiTier,
                     dailyDigestEnabled = it.dailyDigestEnabled,
                     dailyDigestDueTasks = it.dailyDigestDueTasks,

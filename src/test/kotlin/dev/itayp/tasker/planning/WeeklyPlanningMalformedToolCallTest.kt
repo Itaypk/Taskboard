@@ -59,6 +59,7 @@ class WeeklyPlanningMalformedToolCallTest {
         userSettingsService = userSettingsService,
         plannerTaskSelector = mock<PlannerTaskSelector>(),
         recapRenderer = mock(),
+        stuckTaskHelper = mock(),
         clock = Clock.systemUTC(),
         model = "test-model",
     )

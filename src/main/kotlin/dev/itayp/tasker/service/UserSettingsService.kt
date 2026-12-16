@@ -99,6 +99,7 @@ class UserSettingsService(
         // access — otherwise a plain settings save would silently self-grant AI past the cap.
         entity.aiEnabled = request.aiEnabled && AiTier.fromName(entity.aiTier).grantsAccess
         entity.aiEnhancedReminders = request.aiEnhancedReminders
+        entity.taskHelperEnabled = request.taskHelperEnabled
         entity.dailyDigestEnabled = request.dailyDigestEnabled
         entity.dailyDigestDueTasks = request.dailyDigestDueTasks
         entity.dailyDigestCron = request.dailyDigestCron
@@ -150,6 +151,15 @@ class UserSettingsService(
     fun markDailyDigestRun(userId: UUID, at: Instant) {
         val entity = fetchOrCreate(userId)
         entity.dailyDigestLastRunAt = at
+        settingsRepository.save(entity)
+    }
+
+    /** When the stuck-task helper last asked about a task (#232): its once-a-month cap. */
+    fun taskHelperLastOfferedAt(userId: UUID): Instant? = fetchOrCreate(userId).taskHelperLastOfferedAt
+
+    fun markTaskHelperOffered(userId: UUID, at: Instant) {
+        val entity = fetchOrCreate(userId)
+        entity.taskHelperLastOfferedAt = at
         settingsRepository.save(entity)
     }
 
@@ -285,6 +295,7 @@ class UserSettingsService(
             autoArchiveDays = entity.autoArchiveDays,
             aiEnabled = entity.aiEnabled,
             aiEnhancedReminders = entity.aiEnhancedReminders,
+            taskHelperEnabled = entity.taskHelperEnabled,
             aiTier = entity.aiTier,
             dailyDigestEnabled = entity.dailyDigestEnabled,
             dailyDigestDueTasks = entity.dailyDigestDueTasks,

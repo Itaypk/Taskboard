@@ -77,6 +77,18 @@ export function PlanningSection({ autosave, options, telegramChatReady, onOpenAi
         </div>
 
         <div className="field">
+          <label className="field__label">
+            {t('settingsModal.planning.taskHelper')}
+            <HelpTip text={t('settingsModal.planning.taskHelperHelp')} />
+          </label>
+          <Toggle
+            checked={form.taskHelperEnabled}
+            onChange={next => update({ taskHelperEnabled: next })}
+            label={t('settingsModal.planning.taskHelperToggle')}
+          />
+        </div>
+
+        <div className="field">
           <label className="field__label" htmlFor="settings-context">
             {t('settingsModal.assistant.personalContext')}
             <HelpTip text={t('settingsModal.assistant.personalContextHelp')} />

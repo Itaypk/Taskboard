@@ -78,9 +78,10 @@ class WebPlanningController(
             if (proposal != null) reconstructed + TranscriptMessage.assistant(proposal) else reconstructed
         } else {
             // No AI conversation yet: the session is either awaiting the capacity reply or in the
-            // pre-session reconciliation sweep. Re-render whichever question is currently pending so a
+            // pre-session helper or reconciliation sweep. Re-render whichever question is currently pending so a
             // reloaded browser can continue (neither is part of the AI transcript).
-            val pending = orchestrator.pendingReconcileChoice(sessionId)
+            val pending = orchestrator.pendingHelperChoice(sessionId)
+                ?: orchestrator.pendingReconcileChoice(sessionId)
                 ?: orchestrator.capacityChoice(sessionId, MarkdownMessageFormatter)
             pending?.let { listOf(TranscriptMessage.assistant(it)) } ?: emptyList()
         }

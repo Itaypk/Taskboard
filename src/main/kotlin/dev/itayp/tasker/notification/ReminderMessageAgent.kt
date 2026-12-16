@@ -60,7 +60,7 @@ class ReminderMessageAgent(
         val userMessage = promptTemplateLoader.load("slot-reminder/user.md").render(mapOf(
             "task" to ExternalContent.wrap("task", buildString {
                 append("Task: ").append(title)
-                description?.takeIf { it.isNotBlank() }?.let { append("\nNotes: ").append(it.take(DESCRIPTION_LIMIT)) }
+                description?.takeIf { it.isNotBlank() }?.let { append("\nNotes: ").append(clipNotes(it)) }
             }),
             "start_time" to startTime,
             "user_context" to contextBlock,
@@ -88,5 +88,13 @@ class ReminderMessageAgent(
 
     private companion object {
         const val DESCRIPTION_LIMIT = 500
+
+        /** Kept from the end of long notes: a reward or bundle line the planner adds lands last (#232). */
+        const val DESCRIPTION_TAIL = 150
+
+        /** Long notes keep their start and their last lines, so an appended reward line isn't cut off. */
+        fun clipNotes(notes: String): String =
+            if (notes.length <= DESCRIPTION_LIMIT) notes
+            else notes.take(DESCRIPTION_LIMIT - DESCRIPTION_TAIL) + "\n…\n" + notes.takeLast(DESCRIPTION_TAIL)
     }
 }

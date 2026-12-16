@@ -131,6 +131,7 @@ class AccountImportService(
             // re-clamped against it too, the same guard UserSettingsService.update() applies.
             settings.aiEnabled = s.aiEnabled && AiTier.fromName(settings.aiTier).grantsAccess
             settings.aiEnhancedReminders = s.aiEnhancedReminders
+            settings.taskHelperEnabled = s.taskHelperEnabled
             settings.dailyDigestEnabled = s.dailyDigestEnabled
             settings.dailyDigestDueTasks = s.dailyDigestDueTasks
             settings.dailyDigestCron = s.dailyDigestCron

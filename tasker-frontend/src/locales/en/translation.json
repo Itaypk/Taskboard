@@ -843,7 +843,10 @@
     },
     "planning": {
       "aiOff": "These need AI access, which is turned off.",
-      "aiOffLink": "Turn it on"
+      "aiOffLink": "Turn it on",
+      "taskHelper": "Stuck tasks",
+      "taskHelperHelp": "Once in a while, at the start of planning, I’ll ask about a task that keeps slipping or that you keep passing on, and help you find a way to get it moving.",
+      "taskHelperToggle": "Offer help with stuck tasks"
     },
     "reminders": {
       "beforeTask": "Before a planned task starts",

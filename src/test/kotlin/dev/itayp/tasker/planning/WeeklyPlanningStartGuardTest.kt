@@ -97,6 +97,7 @@ class WeeklyPlanningStartGuardTest {
         userSettingsService = userSettingsService,
         plannerTaskSelector = plannerTaskSelector,
         recapRenderer = mock(),
+        stuckTaskHelper = mock(),
         clock = clock,
         model = "test-model",
     )

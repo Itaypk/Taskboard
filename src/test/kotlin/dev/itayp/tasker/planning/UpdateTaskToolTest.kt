@@ -64,6 +64,22 @@ class UpdateTaskToolTest {
     }
 
     @Test
+    fun `description_append adds to the notes instead of replacing them`() {
+        stubCurrentTask()
+        val captor = executeAndCapture("""{"task_id":"$taskId","description_append":"Reward: an episode after"}""")
+
+        assertEquals("notes\n\nReward: an episode after", captor.description)
+    }
+
+    @Test
+    fun `description_append on a task without notes becomes the notes`() {
+        whenever(backlogTaskService.findTask(userId, taskId)).thenReturn(currentTask().copy(description = null))
+        val captor = executeAndCapture("""{"task_id":"$taskId","description_append":"- [ ] step one"}""")
+
+        assertEquals("- [ ] step one", captor.description)
+    }
+
+    @Test
     fun `marks the task done`() {
         stubCurrentTask()
         val captor = executeAndCapture("""{"task_id":"$taskId","status":"done"}""")

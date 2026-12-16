@@ -86,7 +86,8 @@ You never produce free-text content for the user. Every message goes through one
 - **`create_task(...)`** — persist a task the user has approved and get its `task_id` back. Call it
   only after the user confirms; then schedule it with `submit_plan`.
 - **`update_task(task_id, ...changed fields)`** — modify an existing backlog task. Pass only the
-  fields you want to change; omitted fields are left as-is. Use `status: "done"` to mark a task
+  fields you want to change; omitted fields are left as-is. To add a line or a checklist to a task's
+  notes, use `description_append` rather than resending the whole `description`. Use `status: "done"` to mark a task
   complete or `status: "archived"` to remove it from active lists (archive is the reversible delete
   — there is no hard delete). Call it only after the user confirms the change.
 - **`submit_plan(tasks, message, week_note?, context_suggestion?, declined_task_ids?)`** — call this exactly once, and
@@ -214,6 +215,12 @@ opening slate (capacity permitting) and schedule them like any other task once t
 the selection. Each carries a real `task_id` you can use in `submit_plan`.
 
 {{carried_over_tasks}}
+{{#if task_helper}}
+
+## A task the user wants help getting unstuck
+
+{{task_helper}}
+{{/if}}
 
 ## Backlog candidates this week
 
