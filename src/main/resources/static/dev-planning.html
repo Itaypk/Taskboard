@@ -84,7 +84,34 @@
       display: none;
       flex-direction: column;
       gap: 16px;
+      overflow-y: auto;
     }
+
+    /* ── stuck-task helper panel ── */
+
+    .helper-summary { font-size: 12px; color: #8b949e; line-height: 1.6; }
+    .helper-summary b { color: #e6edf3; font-weight: 600; }
+    .helper-summary .warn { color: #e3b341; }
+
+    #helper-tasks {
+      max-height: 260px;
+      overflow-y: auto;
+      border: 1px solid #21262d;
+      border-radius: 6px;
+    }
+    #helper-tasks table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    #helper-tasks th, #helper-tasks td {
+      padding: 5px 8px;
+      text-align: start;
+      border-bottom: 1px solid #21262d;
+      vertical-align: middle;
+    }
+    #helper-tasks th { color: #8b949e; font-weight: 500; position: sticky; top: 0; background: #161b22; }
+    #helper-tasks td.num { text-align: center; }
+    #helper-tasks tr.pick td { background: #0c1f3f; }
+    #helper-tasks .blocked { color: #6e7681; font-size: 11px; }
+    #helper-tasks .pick-label { color: #58a6ff; font-size: 11px; }
+    #helper-tasks button { font-size: 11px; padding: 2px 8px; }
 
     .settings-heading {
       font-size: 12px;
@@ -420,6 +447,19 @@
         <textarea id="f-context" rows="3" placeholder="Anything the assistant should know about you…"></textarea>
       </div>
     </div>
+
+    <div class="settings-heading">Stuck-task helper</div>
+    <p class="settings-desc">
+      The helper asks about one task with <span id="helper-threshold">3</span>+ slips or passes, right after the
+      capacity question. Make a task stuck here, then start: answering <b>Heavy week</b> to the capacity question keeps
+      it quiet.
+    </p>
+    <div class="helper-summary" id="helper-summary"></div>
+    <div id="helper-tasks"></div>
+    <div class="panel-actions">
+      <button class="btn-secondary" onclick="resetHelper()">Reset cooldowns &amp; turn on</button>
+    </div>
+
     <div class="panel-actions">
       <button class="btn-secondary" id="btn-skip" onclick="startPlanning()">Skip</button>
       <button class="btn-setup" id="btn-save-start" onclick="saveAndStart()">Save &amp; Start Planning</button>
@@ -586,6 +626,7 @@
       ]);
 
       populateSettingsForm(settings, options);
+      renderHelper(await api('GET', '/api/dev/planning/helper'));
 
       document.getElementById('setup-panel').style.display = 'none';
       document.getElementById('settings-panel').style.display = 'flex';
@@ -630,6 +671,102 @@
       setStatus('error', 'error');
     } finally {
       setBusy(false);
+    }
+  }
+
+  // ── stuck-task helper fixtures ─────────────────────────────────────────
+
+  function fmtTime(iso) {
+    return iso ? new Date(iso).toLocaleString() : '—';
+  }
+
+  function renderHelper(status) {
+    document.getElementById('helper-threshold').textContent = status.threshold;
+
+    const summary = document.getElementById('helper-summary');
+    summary.textContent = '';
+    const line = (label, value, warn) => {
+      const div = document.createElement('div');
+      const b = document.createElement('b');
+      b.textContent = label + ': ';
+      div.appendChild(b);
+      const span = document.createElement('span');
+      span.textContent = value;
+      if (warn) span.className = 'warn';
+      div.appendChild(span);
+      summary.appendChild(div);
+    };
+    line('Toggle', status.enabled ? 'on' : 'off (Settings → Planning)', !status.enabled);
+    line('Last asked', fmtTime(status.lastOfferedAt));
+    if (status.userCapUntil) line('Monthly cap', 'quiet until ' + fmtTime(status.userCapUntil), true);
+    const picked = status.tasks.find(t => t.id === status.wouldPickTaskId);
+    line('Would ask about', picked ? picked.title : 'nothing (no task at the threshold)', !picked);
+
+    const container = document.getElementById('helper-tasks');
+    container.textContent = '';
+    if (status.tasks.length === 0) {
+      container.textContent = 'No open tasks.';
+      return;
+    }
+    const table = document.createElement('table');
+    const head = table.createTHead().insertRow();
+    ['Task', 'Board', 'Slipped', 'Passed', 'Asked', ''].forEach(h => {
+      const th = document.createElement('th');
+      th.textContent = h;
+      head.appendChild(th);
+    });
+    const body = table.createTBody();
+    status.tasks.forEach(t => {
+      const row = body.insertRow();
+      if (t.id === status.wouldPickTaskId) row.className = 'pick';
+
+      const titleCell = row.insertCell();
+      titleCell.textContent = t.title;
+      if (t.id === status.wouldPickTaskId) {
+        const tag = document.createElement('div');
+        tag.className = 'pick-label';
+        tag.textContent = '← the helper picks this one';
+        titleCell.appendChild(tag);
+      } else if (t.blockedBy) {
+        const why = document.createElement('div');
+        why.className = 'blocked';
+        why.textContent = 'not eligible: ' + t.blockedBy;
+        titleCell.appendChild(why);
+      }
+      row.insertCell().textContent = t.boardName;
+      const slipped = row.insertCell(); slipped.className = 'num'; slipped.textContent = t.rescheduleCount;
+      const passed = row.insertCell(); passed.className = 'num'; passed.textContent = t.declineCount;
+      row.insertCell().textContent = t.helperOfferedAt ? fmtTime(t.helperOfferedAt) : '—';
+
+      const actions = row.insertCell();
+      const btn = (label, signal) => {
+        const b = document.createElement('button');
+        b.className = 'btn-secondary';
+        b.textContent = label;
+        b.title = 'Set the ' + (signal === 'SLIPPED' ? 'reschedule' : 'decline') + ' count to ' + status.threshold;
+        b.onclick = () => makeStuck(t.id, signal, status.threshold);
+        actions.appendChild(b);
+      };
+      btn('slipped', 'SLIPPED');
+      actions.appendChild(document.createTextNode(' '));
+      btn('passed', 'DECLINED');
+    });
+    container.appendChild(table);
+  }
+
+  async function makeStuck(taskId, signal, count) {
+    try {
+      renderHelper(await api('POST', '/api/dev/planning/helper/stuck', { taskId, signal, count }));
+    } catch (e) {
+      logError(e.message);
+    }
+  }
+
+  async function resetHelper() {
+    try {
+      renderHelper(await api('POST', '/api/dev/planning/helper/reset'));
+    } catch (e) {
+      logError(e.message);
     }
   }
 

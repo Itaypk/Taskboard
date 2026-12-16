@@ -135,6 +135,15 @@ capacity and reconcile questions. Nothing new is needed in the channel layer.
    (reusing the guidance template) and tools, the planner seeing only the outcome.
 4. **Done-within-3-weeks measurement**, then tune thresholds and cooldown.
 
+## Trying it locally
+
+`dev-planning.html` (dev profile) has a "Stuck-task helper" panel on its preferences step, backed by
+`DevTaskHelperController`. It lists the open tasks with their slip and pass counts, says which task
+the helper would pick (or why a task isn't eligible), sets a task's count to the threshold, and
+clears the monthly cap and per-task cooldowns. It seeds real counts rather than forcing the helper
+on, so a session started there runs the real selection and the real hand-off to the planner.
+Answering "Heavy week" at the capacity question keeps the helper quiet, as in production.
+
 ## Known gap
 
 The stale slate (`PlannerTaskSelector`, oldest untouched tasks) doesn't rotate: a task the user
