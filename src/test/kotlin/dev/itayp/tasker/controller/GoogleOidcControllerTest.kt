@@ -1,6 +1,7 @@
 package dev.itayp.tasker.controller
 
 import dev.itayp.tasker.config.SecurityConfiguration
+import dev.itayp.tasker.jpa.AuthProvider
 import dev.itayp.tasker.jpa.UserEntity
 import dev.itayp.tasker.metrics.LoginMetrics
 import dev.itayp.tasker.metrics.LoginMode
@@ -25,6 +26,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
@@ -194,5 +196,36 @@ class GoogleOidcControllerTest(@Autowired val mockMvc: MockMvc) {
         mockMvc.perform(callback(oauthSession("link")).with(authentication(auth)))
             .andExpect(status().isFound)
             .andExpect(redirectedUrl("/settings?googleLink=conflict"))
+    }
+
+    @Test
+    fun `a repeated callback after a finished link lands on the success notice, uncounted`() {
+        whenever(accountLinkService.hasProvider(userId, AuthProvider.GOOGLE)).thenReturn(true)
+
+        // The first copy of the callback already consumed the round-trip, so the session holds none.
+        mockMvc.perform(callback(MockHttpSession()).with(authentication(auth)))
+            .andExpect(status().isFound)
+            .andExpect(redirectedUrl("/settings?googleLink=success"))
+        verify(googleOidcService, never()).completeAuthorization(any(), any(), any())
+        verifyNoInteractions(loginMetrics)
+    }
+
+    @Test
+    fun `a callback with no round-trip is still rejected for a signed-in user without Google`() {
+        whenever(accountLinkService.hasProvider(userId, AuthProvider.GOOGLE)).thenReturn(false)
+
+        mockMvc.perform(callback(MockHttpSession()).with(authentication(auth)))
+            .andExpect(status().isFound)
+            .andExpect(redirectedUrl("/settings?googleLink=failed"))
+        verify(loginMetrics).record(LoginProvider.GOOGLE, LoginOutcome.REJECTED, LoginMode.LINK)
+    }
+
+    @Test
+    fun `a callback with no round-trip is still rejected when signed out`() {
+        mockMvc.perform(callback(MockHttpSession()))
+            .andExpect(status().isFound)
+            .andExpect(redirectedUrl("/?googleLogin=failed"))
+        verify(loginMetrics).record(LoginProvider.GOOGLE, LoginOutcome.REJECTED, LoginMode.LOGIN)
+        verifyNoInteractions(accountLinkService)
     }
 }

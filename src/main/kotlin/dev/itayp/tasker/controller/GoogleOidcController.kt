@@ -1,6 +1,7 @@
 package dev.itayp.tasker.controller
 
 import dev.itayp.tasker.config.AppProperties
+import dev.itayp.tasker.jpa.AuthProvider
 import dev.itayp.tasker.metrics.LoginMetrics
 import dev.itayp.tasker.metrics.LoginMode
 import dev.itayp.tasker.metrics.LoginOutcome
@@ -96,6 +97,13 @@ class GoogleOidcController(
         fun count(outcome: LoginOutcome) = loginMetrics.record(LoginProvider.GOOGLE, outcome, metricMode)
 
         val rejection = pending.rejection(code, state, error)
+        if (rejection != null && principal != null && pending.isRepeatedCallback(code, state, error) &&
+            accountLinkService.hasProvider(principal.userId, AuthProvider.GOOGLE)
+        ) {
+            // The first copy of this callback already finished the link (or login); not a new attempt, so not counted.
+            logger.info("Google callback repeated after the round-trip completed; treating as linked")
+            return redirect("/settings?googleLink=success")
+        }
         if (rejection != null) {
             logger.warn("Google callback rejected (mode={}, signedIn={}): {}", pending.mode.value, principal != null, rejection)
             count(LoginOutcome.REJECTED)

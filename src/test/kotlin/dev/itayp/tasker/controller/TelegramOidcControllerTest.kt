@@ -5,6 +5,7 @@ import dev.itayp.nescioquid.telegram.TelegramAuthException
 import dev.itayp.nescioquid.telegram.TelegramAuthorizationRequest
 import dev.itayp.nescioquid.telegram.TelegramOidcService
 import dev.itayp.tasker.config.SecurityConfiguration
+import dev.itayp.tasker.jpa.AuthProvider
 import dev.itayp.tasker.jpa.UserEntity
 import dev.itayp.tasker.metrics.LoginMetrics
 import dev.itayp.tasker.metrics.LoginMode
@@ -21,7 +22,9 @@ import dev.itayp.tasker.service.UserAuthService
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
@@ -263,5 +266,19 @@ class TelegramOidcControllerTest(@Autowired val mockMvc: MockMvc) {
     fun `bot requires authentication`() {
         mockMvc.perform(get("/api/auth/telegram/bot"))
             .andExpect(status().isUnauthorized)
+    }
+
+    @Test
+    fun `a repeated callback after a finished link lands on the success notice, uncounted`() {
+        whenever(accountLinkService.hasProvider(userId, AuthProvider.TELEGRAM)).thenReturn(true)
+
+        mockMvc.perform(
+            get("/api/auth/telegram/callback").param("code", "CODE").param("state", "ST")
+                .session(MockHttpSession()).with(authentication(auth)),
+        )
+            .andExpect(status().isFound)
+            .andExpect(redirectedUrl("/settings?telegramLink=success"))
+        verify(telegramOidcService, never()).completeAuthorization(any(), any(), any())
+        verifyNoInteractions(loginMetrics)
     }
 }
