@@ -43,6 +43,10 @@ class AccountLinkService(
     fun listIdentities(userId: UUID): List<AuthIdentityEntity> =
         authIdentityRepository.findAllByUserId(userId)
 
+    @Transactional(readOnly = true)
+    fun hasProvider(userId: UUID, provider: String): Boolean =
+        authIdentityRepository.findAllByUserId(userId).any { it.provider == provider }
+
     @Transactional
     fun linkTelegram(userId: UUID, data: TelegramAuthData): LinkResult {
         val key = data.telegramId.toString()

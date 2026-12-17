@@ -40,10 +40,10 @@ class OAuthRoundTrip(private val prefix: String) {
      * the SPA offers login only to signed-out visitors.
      */
     fun consume(session: HttpSession, signedIn: Boolean): PendingOAuth {
-        val mode = OAuthMode.of(session.getAttribute(attr(MODE)) as? String)
-            ?: if (signedIn) OAuthMode.LINK else OAuthMode.LOGIN
+        val storedMode = OAuthMode.of(session.getAttribute(attr(MODE)) as? String)
         val pending = PendingOAuth(
-            mode = mode,
+            mode = storedMode ?: if (signedIn) OAuthMode.LINK else OAuthMode.LOGIN,
+            started = storedMode != null,
             state = session.getAttribute(attr(STATE)) as? String,
             codeVerifier = session.getAttribute(attr(VERIFIER)) as? String,
             next = session.getAttribute(attr(NEXT)) as? String ?: "/",
@@ -84,6 +84,8 @@ enum class OAuthMode(val value: String) {
 
 data class PendingOAuth(
     val mode: OAuthMode,
+    /** Whether this session had a round-trip to consume at all. */
+    val started: Boolean,
     val state: String?,
     val codeVerifier: String?,
     val next: String,
@@ -106,4 +108,13 @@ data class PendingOAuth(
         if (this.state == null || state != this.state) return "state mismatch"
         return null
     }
+
+    /**
+     * A well-formed provider return that finds no round-trip in the session: the browser delivered
+     * the same callback twice (a double navigation or a retry ~250 ms apart has been seen in prod),
+     * and the first one already consumed it. Only harmless for a signed-in user who already holds
+     * the provider's identity, which the caller checks; anyone else is still rejected.
+     */
+    fun isRepeatedCallback(code: String?, state: String?, error: String?): Boolean =
+        !started && error.isNullOrBlank() && !code.isNullOrBlank() && !state.isNullOrBlank()
 }
