@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api';
 
@@ -54,8 +54,12 @@ describe('SaveAccountModal', () => {
         expect(requestEmailVerification).toHaveBeenCalledWith('me@example.com', { emitErrors: false });
 
         // The link usually opens in another tab; coming back re-checks whether the account is claimed.
-        act(() => { window.dispatchEvent(new Event('focus')); });
-        expect(auth.refresh).toHaveBeenCalled();
+        // The focus listener is attached in a passive effect that can run after the status is in the
+        // DOM (the step changes after an await, outside act), so keep refocusing until it's there.
+        await waitFor(() => {
+            window.dispatchEvent(new Event('focus'));
+            expect(auth.refresh).toHaveBeenCalled();
+        });
     });
 
     /**
