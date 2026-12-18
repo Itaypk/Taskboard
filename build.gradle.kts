@@ -56,7 +56,7 @@ dependencies {
     implementation("org.liquibase:liquibase-core")
     implementation("io.micrometer:micrometer-registry-prometheus:1.18.0")
     implementation("net.logstash.logback:logstash-logback-encoder:9.0")
-    implementation("com.github.jknack:handlebars:4.5.8")
+    implementation("com.github.jknack:handlebars:4.6.0")
     implementation("org.commonmark:commonmark:0.33.0")
     implementation("org.jsoup:jsoup:1.24.1")
     // Reading other calendars over ICS (GitHub issues #347, #413): parsing with recurrence expansion,
