@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        App reminders for one-off events (OneOffEventReminderService):
+          - one_off_event.reminder_handled_at : when the reminder poller dealt with the event (sent the
+                                                reminder, or decided not to). Null = not yet. Events
+                                                created before this change start null, so upcoming
+                                                ones get a reminder too.
+        The poller looks events up by start time across all users, which the (user_id, starts_at)
+        index can't serve, hence the second index.
+    -->
+    <changeSet id="030-1-one-off-event-reminder" author="tasker">
+        <addColumn tableName="one_off_event">
+            <column name="reminder_handled_at" type="TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="030-2-one-off-event-starts-at-index" author="tasker">
+        <createIndex tableName="one_off_event" indexName="idx_one_off_event_starts_at">
+            <column name="starts_at"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

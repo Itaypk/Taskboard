@@ -15,5 +15,11 @@ interface OneOffEventRepository : JpaRepository<OneOffEventEntity, UUID> {
         to: Instant,
     ): List<OneOffEventEntity>
 
+    /** Live events starting in `(after, until]` whose reminder hasn't been dealt with, soonest first. */
+    fun findTop100ByReminderHandledAtIsNullAndCancelledAtIsNullAndStartsAtAfterAndStartsAtLessThanEqualOrderByStartsAtAsc(
+        after: Instant,
+        until: Instant,
+    ): List<OneOffEventEntity>
+
     fun findByIdAndUserId(id: UUID, userId: UUID): OneOffEventEntity?
 }

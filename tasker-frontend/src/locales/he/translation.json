@@ -877,7 +877,7 @@
       "taskHelperToggle": "הצעת עזרה עם משימות תקועות"
     },
     "reminders": {
-      "beforeTask": "לפני תחילת משימה מתוכננת",
+      "beforeTask": "לפני תחילת משימה מתוכננת או אירוע",
       "sendReminder": "שליחת תזכורת",
       "mutedPrompt": "הושתקו חלק מהן?",
       "sentOnTelegram": "נשלחת ב-Telegram.",
