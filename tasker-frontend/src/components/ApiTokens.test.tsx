@@ -61,6 +61,23 @@ describe('ApiTokens', () => {
     expect(createApiToken).toHaveBeenCalledWith('Scripts', 'write', 90);
   });
 
+  it('offers MCP client configs carrying the fresh token and this instance\'s /mcp URL', async () => {
+    fetchApiTokens.mockResolvedValue([]);
+    createApiToken.mockResolvedValue({
+      token: 'blf_supersecretvalue',
+      apiToken: { ...existingToken, name: 'Assistant' },
+    });
+    render(<ApiTokens />);
+
+    await createToken('Assistant');
+
+    const url = `${window.location.origin}/mcp`;
+    expect(await screen.findByText(
+      `claude mcp add --transport http backlog-fyi ${url} --header "Authorization: Bearer blf_supersecretvalue"`,
+    )).toBeInTheDocument();
+    expect(screen.getByText(/"mcpServers"/).textContent).toContain('"Authorization": "Bearer blf_supersecretvalue"');
+  });
+
   it('mints a non-expiring token when the user picks no expiration', async () => {
     fetchApiTokens.mockResolvedValue([]);
     createApiToken.mockResolvedValue({ token: 'blf_x', apiToken: { ...existingToken, name: 'Cron' } });

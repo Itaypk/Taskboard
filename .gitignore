@@ -52,3 +52,6 @@ out/
 /.env.grafana
 /.env.integration
 /deploy.sh
+
+# MCP Registry signing key (docs/EXTERNAL-API.md, "Registry"); never commit it.
+key.pem

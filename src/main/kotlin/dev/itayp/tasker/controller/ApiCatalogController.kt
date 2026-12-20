@@ -1,6 +1,7 @@
 package dev.itayp.tasker.controller
 
 import dev.itayp.tasker.config.AppProperties
+import dev.itayp.tasker.mcp.McpServerCardController
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
 
@@ -18,8 +19,8 @@ import org.springframework.web.bind.annotation.RestController
  * to exist on disk.
  *
  * The document is a linkset: one entry anchored at the catalogue listing each API, then one entry
- * per API carrying its `service-desc` (machine-readable, the OpenAPI contract) and `service-doc`
- * (human-readable, the skill) links — the RFC 8631 relation types.
+ * per API carrying its `service-desc` (machine-readable: the OpenAPI contract, or the MCP server's
+ * Server Card) and `service-doc` (human-readable, the skill) links — the RFC 8631 relation types.
  */
 @RestController
 class ApiCatalogController(private val appProperties: AppProperties) {
@@ -28,6 +29,7 @@ class ApiCatalogController(private val appProperties: AppProperties) {
     fun apiCatalog(): Map<String, Any> {
         val base = appProperties.baseUrl
         val apiUrl = "$base/api/external/v1"
+        val mcpUrl = "$base/mcp"
         return mapOf(
             "linkset" to listOf(
                 mapOf(
@@ -36,6 +38,10 @@ class ApiCatalogController(private val appProperties: AppProperties) {
                         mapOf(
                             "href" to apiUrl,
                             "title" to "${appProperties.name} External API v1",
+                        ),
+                        mapOf(
+                            "href" to mcpUrl,
+                            "title" to "${appProperties.name} MCP server",
                         ),
                     ),
                 ),
@@ -53,6 +59,16 @@ class ApiCatalogController(private val appProperties: AppProperties) {
                             "href" to "$base/external-api/SKILL.md",
                             "type" to "text/markdown",
                             "title" to "Usage guide for AI assistants",
+                        ),
+                    ),
+                ),
+                mapOf(
+                    "anchor" to mcpUrl,
+                    "service-desc" to listOf(
+                        mapOf(
+                            "href" to "$mcpUrl/server-card",
+                            "type" to McpServerCardController.SERVER_CARD_JSON,
+                            "title" to "MCP Server Card",
                         ),
                     ),
                 ),

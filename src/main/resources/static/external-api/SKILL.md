@@ -33,6 +33,10 @@ retry; tell the user their token stopped working and ask them to create a new on
 
 The full contract is at `/external-api/openapi.yaml` if you need exact schemas.
 
+If your client can connect MCP servers, the same operations are also tools at `$BACKLOG_URL/mcp`
+(Streamable HTTP, same token in the same header). Use one or the other, not both; this guide
+describes the HTTP API.
+
 ## The six things worth knowing
 
 1. **Use `PATCH`, never reconstruct a task.** `PATCH` changes only the fields you send. Do not
@@ -150,7 +154,8 @@ curl -sX PATCH "$BACKLOG_URL/api/external/v1/tasks/$ID" \
 A 412 means the task changed since you read it and nothing was saved: GET it again and redo your
 change on the fresh copy. A 409 without `If-Match` means it changed mid-update; just resend.
 
-Clearable: `description`, `url`, `priority`, `deadline`, `estimatedMinutes`, `relevantFrom`, `tags`.
+Clearable: `description`, `url`, `priority`, `deadline`, `estimatedMinutes`, `relevantFrom`, `tags`,
+`recurrence`.
 
 ### Completing
 

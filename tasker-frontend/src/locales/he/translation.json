@@ -219,6 +219,12 @@
     "copy": "העתקה",
     "copied": "הועתק",
     "dismiss": "סיום",
+    "mcp": {
+      "summary": "חיבור עוזר AI ‏(MCP)",
+      "hint": "לעוזרים שתומכים בהוספת שרת MCP עם כותרת מותאמת. הטוקן כלול בהם, ולכן יש לשמור עליהם בפרטיות.",
+      "claudeCode": "Claude Code",
+      "json": "Cursor והגדרות JSON אחרות"
+    },
     "lastUsed": "שימוש אחרון {{date}}",
     "neverUsed": "מעולם לא היה בשימוש",
     "expiryLabel": "תוקף",

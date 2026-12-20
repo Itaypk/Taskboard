@@ -6,8 +6,13 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.http.HttpEntity
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.test.context.ActiveProfiles
+import tools.jackson.databind.json.JsonMapper
+import java.io.File
 import java.time.Duration
 import java.time.Instant
 
@@ -26,6 +31,7 @@ import java.time.Instant
 class DiscoveryIntegrationTest(
     @Autowired val rest: TestRestTemplate,
 ) {
+    private val mapper = JsonMapper.builder().build()
 
     @Test
     fun `llms_txt is served anonymously and is the real file`() {
@@ -36,6 +42,7 @@ class DiscoveryIntegrationTest(
         // Guards against the SPA fallback quietly answering instead.
         assertThat(response.body).doesNotContain("<!doctype html")
         assertThat(response.body).contains("/external-api/SKILL.md", "/external-api/openapi.yaml")
+        assertThat(response.body).contains("https://backlog.fyi/mcp", "/mcp/server-card")
     }
 
     @Test
@@ -50,6 +57,7 @@ class DiscoveryIntegrationTest(
         assertThat(body).contains("\"linkset\"", "\"service-desc\"", "\"service-doc\"")
         assertThat(body).contains("/external-api/openapi.yaml", "/external-api/SKILL.md")
         assertThat(body).contains("/api/external/v1")
+        assertThat(body).contains("https://backlog.fyi/mcp/server-card", "application/mcp-server-card+json")
     }
 
     /**
@@ -62,6 +70,41 @@ class DiscoveryIntegrationTest(
 
         assertThat(body).contains("https://backlog.fyi/external-api/openapi.yaml")
         assertThat(body).doesNotContain("\"href\":\"/")
+    }
+
+    @Test
+    fun `the MCP server card is served anonymously and matches the registry entry`() {
+        val response = rest.getForEntity("/mcp/server-card", String::class.java)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.headers.contentType.toString()).startsWith("application/mcp-server-card+json")
+        val card = mapper.readTree(response.body)
+        assertThat(card["remotes"][0]["url"].asString()).isEqualTo("https://backlog.fyi/mcp")
+        assertThat(card["description"].asString().length).isLessThanOrEqualTo(100)
+
+        // server.json is what gets published to the official registry; on the hosted instance (the
+        // default base URL) the card must describe the same server.
+        val registry = mapper.readTree(File("server.json"))
+        for (field in listOf("name", "version", "description")) {
+            assertThat(card[field].asString()).`as`(field).isEqualTo(registry[field].asString())
+        }
+        assertThat(card["remotes"]).isEqualTo(registry["remotes"])
+    }
+
+    @Test
+    fun `the MCP server card is readable cross-origin and revalidates with its ETag`() {
+        val headers = HttpHeaders().apply { origin = "https://some-client.example" }
+        val response = rest.exchange("/mcp/server-card", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.headers.accessControlAllowOrigin).isEqualTo("*")
+        assertThat(response.headers.accessControlExposeHeaders).contains("ETag")
+        val etag = response.headers.eTag
+        assertThat(etag).isNotBlank()
+
+        val again = HttpHeaders().apply { ifNoneMatch = listOf(etag!!) }
+        val notModified = rest.exchange("/mcp/server-card", HttpMethod.GET, HttpEntity<Void>(again), String::class.java)
+        assertThat(notModified.statusCode).isEqualTo(HttpStatus.NOT_MODIFIED)
     }
 
     @Test
