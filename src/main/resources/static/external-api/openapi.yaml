@@ -5,7 +5,7 @@ info:
   description: |
     Task and weekly-plan API for anything outside the web app — scripts, automations, AI
     assistants — authenticated with a long-lived personal API token. Create one in the app under
-    Settings -> Integrations.
+    Settings -> Connections.
 
     This is a narrower surface than the web app's own API: it covers task content and the weekly
     plan. It cannot reach account settings, the in-app planning conversation, board
@@ -358,7 +358,7 @@ components:
       scheme: bearer
       description: |
         `Authorization: Bearer blf_...`. Tokens are created in the app under
-        Settings -> Integrations and shown exactly once. A read-scoped token may call GET
+        Settings -> Connections and shown exactly once. A read-scoped token may call GET
         endpoints only; task changes need a write- or plan-scoped token, and plan changes a
         plan-scoped one.
 

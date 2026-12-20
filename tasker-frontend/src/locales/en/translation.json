@@ -213,6 +213,12 @@
     "copy": "Copy",
     "copied": "Copied",
     "dismiss": "Done",
+    "mcp": {
+      "summary": "Connect an AI assistant (MCP)",
+      "hint": "For assistants that can add an MCP server with a custom header. These include your token, so keep them private.",
+      "claudeCode": "Claude Code",
+      "json": "Cursor and other JSON configs"
+    },
     "lastUsed": "last used {{date}}",
     "neverUsed": "never used",
     "expiryLabel": "Expiry",

@@ -10,6 +10,7 @@ import {
 import { ApiError } from '../api';
 import styles from './ApiTokens.module.css';
 import { HelpTip } from './HelpTip';
+import { McpConnectSnippets } from './McpConnectSnippets';
 
 const MAX_TOKENS = 5;
 
@@ -141,6 +142,7 @@ export function ApiTokens() {
                             {t('apiTokens.dismiss')}
                         </button>
                     </div>
+                    <McpConnectSnippets token={freshSecret} />
                 </div>
             )}
 

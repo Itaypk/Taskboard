@@ -195,5 +195,29 @@ classes, so rules and error wording stay shared.
   (`McpClients`). It is the traction signal for the OAuth server (#379).
 - JSON responses only, no SSE streams, so the proxy needs nothing special. A request with a browser
   `Origin` is refused (the SDK's DNS-rebinding guard); there is no CORS here, as on the REST API.
+- **Discovery.** `GET /mcp/server-card` is the MCP Server Card (SEP-2127, at the extension's
+  recommended path; `McpServerCardController`): generated from the base URL, public, CORS-open as
+  the extension asks, with an `ETag`. The api-catalog lists `/mcp` with the card as its
+  `service-desc`, and `/llms.txt` names both. Settings shows copy-paste client configs (Claude Code,
+  and the `mcpServers` JSON most other clients read) next to a freshly minted token. The extension
+  also asks for `Cache-Control: public, max-age=3600` on the card; like all caching here that is
+  Nginx's to set (itayp-dev).
+- **Registry.** `server.json` at the repository root is the official MCP Registry entry,
+  `fyi.backlog/backlog`, proven by a DNS TXT record on `backlog.fyi` (the apex, not a selector).
+  `DiscoveryIntegrationTest` keeps it equal to the hosted instance's card, so bump `version` in
+  both (`McpServerCardController.VERSION`) when the tools change in a way clients notice. Publishing
+  is manual:
+
+  ```bash
+  openssl genpkey -algorithm Ed25519 -out key.pem   # once; keep key.pem out of the repo
+  echo "backlog.fyi. IN TXT \"v=MCPv1; k=ed25519; p=$(openssl pkey -in key.pem -pubout -outform DER | tail -c 32 | base64)\""
+  # add that TXT record at the DNS provider, wait for it to propagate, then:
+  mcp-publisher login dns --domain backlog.fyi \
+    --private-key "$(openssl pkey -in key.pem -noout -text | grep -A3 'priv:' | tail -n +2 | tr -d ' :\n')"
+  mcp-publisher publish
+  ```
+
+  The registry only lists the server; it doesn't check the URL. The Claude and ChatGPT directories
+  need OAuth first (#378).
 - Not built yet: OAuth (#379, which adds protected-resource metadata and `resource_metadata` on the
-  401), output schemas, and the discovery documents and registry listing.
+  401) and output schemas.

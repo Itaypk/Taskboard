@@ -241,6 +241,7 @@ class SecurityConfiguration(
                 authorize("/llms.txt", permitAll)
                 authorize("/.well-known/**", permitAll)
                 authorize("/external-api/**", permitAll)
+                authorize(HttpMethod.GET, "/mcp/server-card", permitAll)
                 authorize("/assets/**", permitAll)
                 authorize("/favicon.ico", permitAll)
                 authorize("/api/auth/me", permitAll)
@@ -323,6 +324,16 @@ class SecurityConfiguration(
                             config.allowedMethods = listOf("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                             config.allowedHeaders = listOf("Content-Type", "Accept", "X-XSRF-TOKEN", "X-Requested-With")
                             config.allowCredentials = true
+                            return@CorsConfigurationSource config
+                        }
+                        // The MCP Server Card is public metadata that browser-based clients may read from
+                        // any origin (the Server Card extension asks for exactly this policy). No credentials.
+                        if (request.requestURI == "/mcp/server-card") {
+                            val config = CorsConfiguration()
+                            config.allowedOrigins = listOf("*")
+                            config.allowedMethods = listOf("GET")
+                            config.allowedHeaders = listOf("Content-Type", "If-None-Match")
+                            config.exposedHeaders = listOf("ETag")
                             return@CorsConfigurationSource config
                         }
                         null

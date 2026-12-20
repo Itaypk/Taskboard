@@ -92,3 +92,39 @@
   gap: 8px;
   margin-top: 8px;
 }
+
+/* Copy-paste MCP client configs under the fresh secret: collapsed, since most tokens go to scripts. */
+.mcp {
+  margin-top: 10px;
+  font-size: 0.85rem;
+}
+
+.mcp summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.mcpHint {
+  margin: 6px 0;
+  color: var(--ink-soft);
+}
+
+.snippet {
+  margin-top: 8px;
+}
+
+.snippetHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.snippetText {
+  margin: 0;
+  white-space: pre-wrap;
+  /* Commands and JSON read left to right even in an RTL interface. */
+  direction: ltr;
+  text-align: start;
+}
