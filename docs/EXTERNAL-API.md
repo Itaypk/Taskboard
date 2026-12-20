@@ -205,8 +205,7 @@ classes, so rules and error wording stay shared.
 - **Registry.** `server.json` at the repository root is the official MCP Registry entry,
   `fyi.backlog/backlog`, proven by a DNS TXT record on `backlog.fyi` (the apex, not a selector).
   `DiscoveryIntegrationTest` keeps it equal to the hosted instance's card, so bump `version` in
-  both (`McpServerCardController.VERSION`) when the tools change in a way clients notice. Publishing
-  is manual:
+  both (`McpVersion.CONTRACT`) per "Versioning" below. Publishing is manual:
 
   ```bash
   openssl genpkey -algorithm Ed25519 -out key.pem   # once; keep key.pem out of the repo
@@ -219,5 +218,20 @@ classes, so rules and error wording stay shared.
 
   The registry only lists the server; it doesn't check the URL. The Claude and ChatGPT directories
   need OAuth first (#378).
+- **Versioning.** Two versions, on purpose. Releases move fast and say what code runs; the MCP
+  version is semver over the contract clients see and moves slowly, so the registry entry isn't
+  republished on every deploy. `McpVersion.CONTRACT` is what the card, `server.json` and the
+  registry carry; `serverInfo.version` is `<contract>+<commit>` (semver build metadata, ignored when
+  versions are compared), so a client report names both. The protocol version (2025-11-25,
+  2026-07-28) is a third, negotiated per request. Bump the contract with the change, judged by what
+  an existing client, or a model that learned the tools earlier, would notice:
+  - **major**: a tool or argument removed or renamed, an argument newly required, fewer accepted
+    values, a result field removed, or a tool whose effect changes (e.g. starts sending
+    invitations);
+  - **minor**: a new tool, a new optional argument or accepted value, a new result field;
+  - **patch**: descriptions, titles, hints and error wording.
+
+  Nothing enforces the bump: a PR that changes `BacklogMcpTools` says which of these it is. A
+  version not yet deployed and published absorbs further changes without another bump.
 - Not built yet: OAuth (#379, which adds protected-resource metadata and `resource_metadata` on the
   401) and output schemas.

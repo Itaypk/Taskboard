@@ -2,6 +2,7 @@ package dev.itayp.tasker
 
 import dev.itayp.tasker.config.DEV_USER_ID
 import dev.itayp.tasker.jpa.ApiTokenScope
+import dev.itayp.tasker.mcp.McpVersion
 import dev.itayp.tasker.service.ApiTokenService
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -126,6 +127,7 @@ class McpEndpointIntegrationTest(
         assertThat(result["protocolVersion"].asString()).isEqualTo(LEGACY_VERSION)
         assertThat(result["capabilities"].has("tools")).isTrue()
         assertThat(result["instructions"].asString()).contains("get_profile")
+        assertThat(result["serverInfo"]["version"].asString()).startsWith("${McpVersion.CONTRACT}+")
     }
 
     @Test

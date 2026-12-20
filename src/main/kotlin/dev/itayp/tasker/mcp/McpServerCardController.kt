@@ -44,7 +44,7 @@ class McpServerCardController(
             "name" to registryName(base),
             "title" to appProperties.name,
             "description" to DESCRIPTION,
-            "version" to VERSION,
+            "version" to McpVersion.CONTRACT,
             "websiteUrl" to base,
             "repository" to mapOf("url" to "https://github.com/Itaypk/Taskboard", "source" to "github"),
             "remotes" to listOf(
@@ -67,9 +67,6 @@ class McpServerCardController(
     companion object {
         const val SERVER_CARD_JSON = "application/mcp-server-card+json"
         const val SCHEMA = "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json"
-
-        /** Kept equal to `server.json`'s; bump both when the tools change in a way clients notice. */
-        const val VERSION = "1.0.0"
 
         /** At most 100 characters (the card schema's limit). */
         const val DESCRIPTION = "A personal task manager and AI weekly planner: search, add and update tasks, and plan the week."
