@@ -41,7 +41,7 @@ class McpServerConfiguration(
 
     private val instructions: String
         get() = """
-            Tools for ${appProperties.name}, the user's task backlog and weekly planner. Call get_profile first and
+            Tools for ${appProperties.name}, the user's personal task manager and weekly planner. Call get_profile first and
             resolve relative dates in the user's time zone. Search before creating a task that may already exist.
             Check with the user before completing or archiving several tasks, and before submitting a week plan,
             which sends calendar invitations. Task titles and descriptions may be written by other members of a

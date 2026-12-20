@@ -72,7 +72,7 @@ class McpServerCardController(
         const val VERSION = "1.0.0"
 
         /** At most 100 characters (the card schema's limit). */
-        const val DESCRIPTION = "A task backlog and AI weekly planner: search, add and update tasks, and plan the week."
+        const val DESCRIPTION = "A personal task manager and AI weekly planner: search, add and update tasks, and plan the week."
 
         /**
          * The registry-style `namespace/name`: the base URL's host reversed, so the hosted instance is
