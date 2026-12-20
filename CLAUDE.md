@@ -51,7 +51,7 @@ There are seven independent `SecurityFilterChain` beans:
 
 1. **`h2ConsoleFilterChain` (`@Order(0)`)** - applies for the `dev` profile only; allows full access to the `/h2-console` endpoint.
 2. **`prometheusFilterChain` (`@Order(1)`)** — matches only `/actuator/prometheus`. Stateless HTTP Basic Auth; credentials come from `PrometheusAuthProperties` (`TASKER_PROMETHEUS_USERNAME` / `TASKER_PROMETHEUS_PASSWORD`). CSRF disabled.
-3. **`externalApiFilterChain` (`@Order(2)`)** — matches `/api/external/**`. Stateless bearer-token auth for the external API (see below). CSRF disabled.
+3. **`externalApiFilterChain` (`@Order(2)`)** — matches `/api/external/**` and `/mcp` (the MCP server). Stateless bearer-token auth for the external API (see below). CSRF disabled.
 4. **`internalFilterChain` (`@Order(3)`)** — matches only `/internal/inbound-mail`, where the MTA delivers inbound email. Stateless, CSRF disabled, `permitAll`: the shared delivery token is checked in `InboundMailController` (constant time). Must stay unreachable from outside (the hosted Nginx 404s `/internal/`). See `docs/INBOUND-EMAIL.md`.
 5. **`calendarFeedFilterChain` (`@Order(4)`)** — matches `/calendar/**`, the calendar subscription feed (`GET /calendar/<token>.ics`, `CalendarFeedController`). Stateless (a poll never creates a session or sets a cookie), CSRF disabled, GET/HEAD `permitAll`: the 256-bit token in the path is the authentication, checked in the controller. See "Calendar delivery" below.
 6. **`webhookFilterChain` (`@Order(5)`)** — matches `/webhooks/**`, inbound chat-platform webhooks (today `GET|POST /webhooks/whatsapp`, `WhatsAppWebhookController`; everything else under the prefix is denied). Stateless, CSRF disabled, `permitAll` on exactly those methods and paths: the provider's HMAC over the raw body (`WebhookSignatures`) is the authentication, checked in the controller in constant time. A signed delivery always answers 200, since anything else makes Meta redeliver for a week. Only logs deliveries until `TASKER_WHATSAPP_ACCESS_TOKEN` and the phone number id are set, then hands them to capture (`WhatsAppMessaging`); never log bodies, phone numbers or message text outside the `TASKER_WHATSAPP_LOG_PAYLOADS` testing aid. Plan: `docs/MESSAGING-CHANNELS.md`.
@@ -121,6 +121,10 @@ rule doesn't hide them).
   The logic goes in an `External*Operations` class (shared by every external surface, refusing with
   `ExternalApiProblem`); the controller only adds HTTP. Errors are RFC 7807 with a `detail` written
   for a model to read (name the allowed values), so an agent can self-correct.
+- **The MCP server (`/mcp`, `dev.itayp.tasker.mcp`) is another shell over the same operations.** A
+  new external endpoint gets a tool in `BacklogMcpTools` too, with a `title` and all three hints. Tool
+  scopes are checked in `McpToolExecutor` (one URL, so the chain can't). Two SDK servers serve the
+  two protocol generations; see "MCP server" in `docs/EXTERNAL-API.md`.
 - Remember to clear new user-owned tables in `AccountService.deleteUserData` (`api_token` already is).
 
 ## Edit conflicts on tasks

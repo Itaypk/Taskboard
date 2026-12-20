@@ -165,5 +165,35 @@ sunset in 2024.
 - **No OpenAPI generation.** springdoc pulls swagger-core (Jackson 2) into a Jackson 3
   application, and its Spring Boot 4 line is new. The spec is hand-authored instead. Revisit if
   the surface outgrows ~20 endpoints.
-- **No MCP server.** This REST surface is the substrate one would sit on; worth building only
-  if a client appears that can't just read the skill.
+
+## MCP server (issue #257)
+
+`POST /mcp` serves the same operations as Model Context Protocol tools, for assistants that can't
+load the skill and for MCP registries. It is a third surface over the `External*Operations`
+classes, so rules and error wording stay shared.
+
+- **Same chain, same tokens.** `externalApiFilterChain` matches `/mcp` too, so the token filter,
+  the `TaskerPrincipal`, statelessness and the session-cookie isolation all carry over
+  (`McpEndpointIntegrationTest`). The chain only asks for a valid token there, because one URL
+  serves every tool: each tool's scope is checked in `McpToolExecutor`, and `tools/list` shows a
+  token only the tools its scope allows.
+- **Two protocol generations.** The MCP Java SDK (plain `mcp-core`, not Spring AI) has a modern
+  server for the stateless 2026-07-28 revision, which refuses `initialize`, and a classic stateless
+  server for 2025-11-25 and earlier. Both are built from one tool list (`BacklogMcpTools`), and
+  `McpEndpointServlet` routes on the `Mcp-Method` header, which only 2026-07-28 clients send.
+- **Identity travels in the transport context.** `McpCallerExtractor` captures the caller on the
+  request thread; handlers never read `SecurityContextHolder`.
+- **Errors are tool results** (`isError: true`) carrying the same `detail` as the REST API, so the
+  model reads them. A stale `expectedVersion` (the MCP form of `If-Match`) says to retry with the
+  current version.
+- **One rate limit.** The servlet is outside the DispatcherServlet, so it charges the external API
+  limiter itself; REST and MCP share the per-user budget.
+- **Hints.** Every tool sets `title` and explicit `readOnlyHint` / `destructiveHint` /
+  `openWorldHint`. Any write that modifies data is destructive (only `create_task` isn't), and the
+  plan tools are open-world because they email calendar invitations. The directories check these (#378).
+- `tasker.mcp.calls{tool, outcome, client}` counts calls; `client` is bucketed to a short list
+  (`McpClients`). It is the traction signal for the OAuth server (#379).
+- JSON responses only, no SSE streams, so the proxy needs nothing special. A request with a browser
+  `Origin` is refused (the SDK's DNS-rebinding guard); there is no CORS here, as on the REST API.
+- Not built yet: OAuth (#379, which adds protected-resource metadata and `resource_metadata` on the
+  401), output schemas, and the discovery documents and registry listing.

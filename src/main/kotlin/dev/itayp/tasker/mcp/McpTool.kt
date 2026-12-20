@@ -1,0 +1,40 @@
+package dev.itayp.tasker.mcp
+
+import dev.itayp.tasker.security.ApiTokenAuthenticationFilter
+import java.util.UUID
+
+/**
+ * Who is calling, captured from the security context on the request thread (the SDK may run tool
+ * handlers elsewhere, where `SecurityContextHolder` is empty). [authorities] are the token's
+ * `EXTERNAL_*` authorities; [client] is the bucketed client name for metrics.
+ */
+data class McpCaller(val userId: UUID, val authorities: Set<String>, val client: String) {
+    fun mayUse(tool: McpTool): Boolean = tool.scope.authority in authorities
+}
+
+/** The token scope a tool needs, each including the one before, as on the REST API. */
+enum class McpToolScope(val authority: String, val label: String) {
+    READ(ApiTokenAuthenticationFilter.EXTERNAL_READ, "read"),
+    WRITE(ApiTokenAuthenticationFilter.EXTERNAL_WRITE, "write"),
+    PLAN(ApiTokenAuthenticationFilter.EXTERNAL_PLAN, "plan"),
+}
+
+/**
+ * One tool, independent of the SDK's two protocol generations: [McpServerConfiguration] turns it
+ * into each one's own type. [handler] takes the parsed arguments and returns a DTO (rendered as
+ * JSON), or throws; [McpToolExecutor] turns exceptions into tool errors.
+ *
+ * The hints follow the directories' review rules (#378): every tool says all three explicitly, and
+ * any write that modifies data is destructive, reversible or not.
+ */
+data class McpTool(
+    val name: String,
+    val title: String,
+    val description: String,
+    val inputSchema: Map<String, Any>,
+    val scope: McpToolScope,
+    val readOnly: Boolean,
+    val destructive: Boolean,
+    val openWorld: Boolean,
+    val handler: (McpCaller, McpArguments) -> Any,
+)
