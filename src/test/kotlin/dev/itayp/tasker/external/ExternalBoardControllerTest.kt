@@ -29,7 +29,7 @@ import java.time.Instant
 import java.util.UUID
 
 @WebMvcTest(ExternalBoardController::class)
-@Import(SecurityConfiguration::class)
+@Import(SecurityConfiguration::class, ExternalBoardOperations::class)
 class ExternalBoardControllerTest(@Autowired val mockMvc: MockMvc) {
 
     @MockitoBean lateinit var boardService: BoardService

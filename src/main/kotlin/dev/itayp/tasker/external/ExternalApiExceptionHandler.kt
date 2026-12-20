@@ -47,6 +47,18 @@ class ExternalApiExceptionHandler {
             .apply { title = "Malformed request body" }
     }
 
+    /** A refusal from the external operations, already worded for the caller. */
+    @ExceptionHandler(ExternalApiProblem::class)
+    fun handleProblem(ex: ExternalApiProblem): ProblemDetail {
+        val detail = if (ex is StaleTaskVersionException) {
+            "${ex.detail} GET the task again, check whether your change still applies, and retry " +
+                "with the new ETag in If-Match."
+        } else {
+            ex.detail
+        }
+        return ProblemDetail.forStatusAndDetail(ex.status, detail)
+    }
+
     /** A path or query value of the wrong type — in practice a task or board id that isn't a UUID. */
     @ExceptionHandler(MethodArgumentTypeMismatchException::class)
     fun handleTypeMismatch(ex: MethodArgumentTypeMismatchException): ProblemDetail {

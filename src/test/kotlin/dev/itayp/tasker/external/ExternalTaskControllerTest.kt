@@ -56,7 +56,7 @@ import java.util.UUID
  * cannot silently destroy fields the caller didn't mention.
  */
 @WebMvcTest(ExternalTaskController::class)
-@Import(SecurityConfiguration::class)
+@Import(SecurityConfiguration::class, ExternalTaskOperations::class)
 class ExternalTaskControllerTest(@Autowired val mockMvc: MockMvc) {
 
     @MockitoBean lateinit var backlogTaskService: BacklogTaskService
@@ -476,7 +476,7 @@ class ExternalTaskControllerTest(@Autowired val mockMvc: MockMvc) {
                 .content("""{"priority":"high"}""")
         )
             .andExpect(status().isConflict)
-            .andExpect(jsonPath("$.detail", containsString("send the same PATCH again")))
+            .andExpect(jsonPath("$.detail", containsString("send the same request again")))
     }
 
     @Test
