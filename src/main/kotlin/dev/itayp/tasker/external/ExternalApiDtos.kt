@@ -102,8 +102,8 @@ data class ExternalCreateTaskRequest(
     /**
      * Required, but typed nullable on purpose: a non-null Kotlin field makes Jackson fail
      * construction before the controller runs, and that failure surfaces as a bodyless 400. Taking
-     * it as nullable lets [ExternalTaskController.createTask] answer with a problem detail that
-     * actually says which field is missing.
+     * it as nullable lets [ExternalTaskOperations.createTask] answer with a detail that actually
+     * says which field is missing.
      */
     @field:Size(max = 500) val title: String? = null,
     val boardId: String? = null,

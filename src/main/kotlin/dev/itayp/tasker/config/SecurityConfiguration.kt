@@ -116,8 +116,11 @@ class SecurityConfiguration(
         // and `ExternalApiSecurityIntegrationTest` covers the real wiring.
         val tokenFilter = apiTokenServices.getIfAvailable()?.let { ApiTokenAuthenticationFilter(it) }
         http {
-            securityMatcher("/api/external/**")
+            securityMatcher("/api/external/**", "/mcp")
             authorizeHttpRequests {
+                // The MCP endpoint (#257) needs any valid token: it is one URL for every tool, so
+                // each tool's scope is checked where the call is dispatched (`McpToolExecutor`).
+                authorize("/mcp", hasAuthority(ApiTokenAuthenticationFilter.EXTERNAL_READ))
                 // Reads need any valid token. A mutation that reaches the user's calendar (writing a
                 // plan, cancelling an event) needs a plan-scoped one; every other mutation, write.
                 authorize(HttpMethod.GET, "/api/external/**", hasAuthority(ApiTokenAuthenticationFilter.EXTERNAL_READ))

@@ -59,6 +59,10 @@ dependencies {
     implementation("com.github.jknack:handlebars:4.6.0")
     implementation("org.commonmark:commonmark:0.33.0")
     implementation("org.jsoup:jsoup:1.24.1")
+    // Remote MCP server (#257): the plain SDK, not Spring AI. Two artifacts: the protocol core and
+    // its Jackson 3 binding, which the SDK finds through ServiceLoader.
+    implementation("io.modelcontextprotocol.sdk:mcp-core:2.2.1")
+    implementation("io.modelcontextprotocol.sdk:mcp-json-jackson3:2.2.1")
     // Reading other calendars over ICS (GitHub issues #347, #413): parsing with recurrence expansion,
     // and an HTTP client whose DNS hook can refuse private addresses (SSRF guard). OkHttp is already
     // here through the Telegram client; Apache HttpClient would do too, but Spring would then pick
