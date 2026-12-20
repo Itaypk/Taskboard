@@ -25,7 +25,7 @@ import java.util.UUID
 
 data class CreateApiTokenRequest(
     @field:NotBlank @field:Size(max = 100) val name: String,
-    /** `read` or `write`. Defaults to read — the safer choice if a caller omits it. */
+    /** `read`, `write` or `plan`. Defaults to read — the safer choice if a caller omits it. */
     val scope: String = ApiTokenScope.READ,
     /** Lifetime in days; null means the token never expires. The SPA defaults to 90. */
     @field:Min(1) @field:Max(MAX_TOKEN_LIFETIME_DAYS) val expiresInDays: Long? = null,
