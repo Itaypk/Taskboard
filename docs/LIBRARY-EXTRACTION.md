@@ -77,14 +77,15 @@ DEK design keeps every key far below this.
 - **`AiCallListener`** — post-call `recordSuccess` / `recordFailure` for usage/metrics. App's
   `AiUsageTracker` (JPA + Micrometer) implements it.
 - **`ReasoningEffortSource`** — `effortFor(conversationType)`. App's
-  `AiPropertiesReasoningEffortSource` maps it from per-functionality config.
+  `AiPropertiesReasoningEffortSource` maps it from per-functionality config (since replaced by
+  `AiModelSelection`, which also picks the model per functionality).
 - **`AiClientProperties`** — `apiKey` / `baseUrl` / `configuredModels`, supplied by the app
   (`AiClientConfiguration` maps `AiProperties` onto it).
 
 ### Stays in the app (not extracted)
 - `AiConversationManager` (conversation persistence via `ConversationService`), the metered
   `parseAssistantJsonResponseOrNull`, `AiUsageTracker`, the `AiCallGate` default bean,
-  `AiPropertiesReasoningEffortSource`, `AiConversationType` (app-domain tags — the library treats
+  `AiPropertiesReasoningEffortSource` (now `AiModelSelection`), `AiConversationType` (app-domain tags — the library treats
   `conversationType` as an opaque string), `AiProperties`.
 
 ### Spring stance

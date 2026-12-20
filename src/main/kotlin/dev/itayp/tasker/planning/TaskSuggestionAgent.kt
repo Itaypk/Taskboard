@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonProperty
 import dev.itayp.nescioquid.openrouter.AiCallContext
+import dev.itayp.tasker.ai.AiModelRole
+import dev.itayp.tasker.ai.AiModelSelection
 import dev.itayp.tasker.ai.client.AiConversationType
 import dev.itayp.tasker.ai.ReasoningAwareAiClient
 import dev.itayp.nescioquid.openrouter.ChatMessage
@@ -32,7 +34,6 @@ import dev.itayp.tasker.service.BoardMembershipService
 import dev.itayp.tasker.service.UserSettingsService
 import io.micrometer.core.instrument.MeterRegistry
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
 import java.time.Clock
@@ -64,8 +65,7 @@ class TaskSuggestionAgent(
     private val objectMapper: ObjectMapper,
     private val clock: Clock,
     private val meterRegistry: MeterRegistry,
-    @Value("\${tasker.ai.task-assistant-model}")
-    private val model: String,
+    private val modelSelection: AiModelSelection,
 ) {
     private val log = LoggerFactory.getLogger(TaskSuggestionAgent::class.java)
 
@@ -92,7 +92,7 @@ class TaskSuggestionAgent(
             "task_sample" to renderSample(sample),
         ))
         val request = ChatRequest(
-            model = model,
+            model = modelSelection.model(AiModelRole.TASK_ASSISTANT),
             messages = listOf(
                 ChatMessage(role = "system", content = systemPrompt),
                 ChatMessage(role = "user", content = userMessage),
@@ -341,8 +341,9 @@ class TaskSuggestionAgent(
                 attachments = parts.map { it.toContentPart() },
             )
         }
+        val model = if (parts.isEmpty()) modelSelection.model(AiModelRole.TASK_ASSISTANT) else inputModalitySupport.visionModel
         val chatRequest = ChatRequest(
-            model = if (parts.isEmpty()) model else inputModalitySupport.visionModel,
+            model = model,
             messages = listOf(
                 ChatMessage(role = "system", content = systemPrompt),
                 userChatMessage,
@@ -361,7 +362,7 @@ class TaskSuggestionAgent(
                 "quick-add media capture: {} attachment(s) ({}), model={}",
                 attachments.size,
                 attachments.joinToString(",") { "${it.kind}:${it.bytes.size}B" },
-                if (parts.isEmpty()) model else inputModalitySupport.visionModel,
+                model,
             )
         }
         val choice = aiClient.chat(chatRequest, context).choices.firstOrNull()

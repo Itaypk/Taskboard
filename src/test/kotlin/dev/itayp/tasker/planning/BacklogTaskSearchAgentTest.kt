@@ -5,6 +5,7 @@ import dev.itayp.nescioquid.openrouter.ChatMessage
 import dev.itayp.nescioquid.openrouter.ChatResponse
 import dev.itayp.nescioquid.openrouter.Choice
 import dev.itayp.tasker.ai.prompt.PromptTemplateLoader
+import dev.itayp.tasker.ai.testModelSelection
 import dev.itayp.tasker.model.BacklogTask
 import dev.itayp.tasker.model.BacklogTaskCategory
 import dev.itayp.tasker.model.CategoryColor
@@ -30,7 +31,7 @@ class BacklogTaskSearchAgentTest {
     private val objectMapper = jacksonObjectMapper()
     private val meterRegistry = SimpleMeterRegistry()
     private val agent = BacklogTaskSearchAgent(
-        aiClient, backlogTaskService, PromptTemplateLoader(), objectMapper, meterRegistry, "test-model",
+        aiClient, backlogTaskService, PromptTemplateLoader(), objectMapper, meterRegistry, testModelSelection("test-model"),
     )
 
     @Test

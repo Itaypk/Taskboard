@@ -1,6 +1,8 @@
 package dev.itayp.tasker.notification
 
 import dev.itayp.nescioquid.openrouter.AiCallContext
+import dev.itayp.tasker.ai.AiModelRole
+import dev.itayp.tasker.ai.AiModelSelection
 import dev.itayp.tasker.ai.ReasoningAwareAiClient
 import dev.itayp.tasker.ai.client.AiConversationType
 import dev.itayp.nescioquid.openrouter.ChatMessage
@@ -9,7 +11,6 @@ import dev.itayp.tasker.ai.prompt.ExternalContent
 import dev.itayp.tasker.ai.prompt.PromptTemplateLoader
 import dev.itayp.tasker.service.UserSettingsService
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -32,8 +33,7 @@ class ReminderMessageAgent(
     private val aiClient: ReasoningAwareAiClient,
     private val userSettingsService: UserSettingsService,
     private val promptTemplateLoader: PromptTemplateLoader,
-    @Value("\${tasker.ai.task-assistant-model}")
-    private val model: String,
+    private val modelSelection: AiModelSelection,
 ) {
     private val log = LoggerFactory.getLogger(ReminderMessageAgent::class.java)
 
@@ -66,7 +66,7 @@ class ReminderMessageAgent(
             "user_context" to contextBlock,
         ))
         val request = ChatRequest(
-            model = model,
+            model = modelSelection.model(AiModelRole.TASK_ASSISTANT),
             messages = listOf(
                 ChatMessage(role = "system", content = systemPrompt),
                 ChatMessage(role = "user", content = userMessage),

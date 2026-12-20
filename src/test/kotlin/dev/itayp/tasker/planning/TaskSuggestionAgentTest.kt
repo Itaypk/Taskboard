@@ -1,5 +1,6 @@
 package dev.itayp.tasker.planning
 
+import dev.itayp.tasker.ai.testModelSelection
 import dev.itayp.tasker.calendar.CalendarDelivery
 import dev.itayp.tasker.ai.AudioTranscriber
 import dev.itayp.tasker.ai.InputModalitySupport
@@ -72,7 +73,7 @@ class TaskSuggestionAgentTest {
     private val agent = TaskSuggestionAgent(
         aiClient, backlogTaskService, categoryService, tagService, boardMembershipService, aiAccessService,
         QuickAddBoardsProvider(boardService, aiAccessService), userSettingsService,
-        PromptTemplateLoader(), inputModalitySupport, audioTranscriber, objectMapper, clock, meterRegistry, "test-model",
+        PromptTemplateLoader(), inputModalitySupport, audioTranscriber, objectMapper, clock, meterRegistry, testModelSelection("test-model"),
     )
 
     private val userId = UUID.randomUUID()

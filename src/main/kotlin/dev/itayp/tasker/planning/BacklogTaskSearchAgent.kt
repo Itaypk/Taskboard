@@ -3,6 +3,8 @@ package dev.itayp.tasker.planning
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonProperty
 import dev.itayp.nescioquid.openrouter.AiCallContext
+import dev.itayp.tasker.ai.AiModelRole
+import dev.itayp.tasker.ai.AiModelSelection
 import dev.itayp.tasker.ai.client.AiConversationType
 import dev.itayp.tasker.ai.ReasoningAwareAiClient
 import dev.itayp.nescioquid.openrouter.ChatMessage
@@ -14,7 +16,6 @@ import dev.itayp.tasker.model.BacklogTask
 import dev.itayp.tasker.service.BacklogTaskService
 import io.micrometer.core.instrument.MeterRegistry
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
 import java.util.UUID
@@ -32,8 +33,7 @@ class BacklogTaskSearchAgent(
     private val promptTemplateLoader: PromptTemplateLoader,
     private val objectMapper: ObjectMapper,
     private val meterRegistry: MeterRegistry,
-    @Value("\${tasker.ai.task-assistant-model}")
-    private val model: String,
+    private val modelSelection: AiModelSelection,
 ) {
     private val log = LoggerFactory.getLogger(BacklogTaskSearchAgent::class.java)
 
@@ -49,7 +49,7 @@ class BacklogTaskSearchAgent(
             "task_list" to ExternalContent.wrap("tasks", renderTaskList(tasks)),
         ))
         val request = ChatRequest(
-            model = model,
+            model = modelSelection.model(AiModelRole.TASK_ASSISTANT),
             messages = listOf(
                 ChatMessage(role = "system", content = systemPrompt),
                 ChatMessage(role = "user", content = userMessage),

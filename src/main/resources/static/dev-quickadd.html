@@ -146,6 +146,7 @@
     <span id="phase-label"></span>
     <a href="/dev-planning.html">→ planning console</a>
   </header>
+  <div id="ai-selection" style="display:none"></div>
   <main>
     <div id="setup">
       <button id="btn-setup" class="primary">Login + seed</button>
@@ -166,6 +167,7 @@
     </div>
   </main>
 
+  <script src="dev-ai-selection.js"></script>
   <script>
     let busy = false;
     let active = false;
@@ -260,6 +262,10 @@
         logSpinner('Logging in as dev user…');
         await api('POST', '/api/auth/dev-login');
         setStatus('logged in', 'logged-in');
+        DevAiSelection.mount(document.getElementById('ai-selection'), api, {
+          models: [{ role: 'TASK_ASSISTANT', label: 'Task assistant model' }],
+          reasoning: [{ type: 'task_suggestion', label: 'Quick-add reasoning' }],
+        });
         logSpinner('Seeding backlog (idempotent)…');
         const seed = await api('POST', '/api/dev/planning/seed');
         logText(seed.seeded

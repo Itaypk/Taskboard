@@ -1,6 +1,8 @@
 package dev.itayp.tasker.planning
 
 import dev.itayp.tasker.ai.AiConversationManager
+import dev.itayp.tasker.ai.AiModelRole
+import dev.itayp.tasker.ai.AiModelSelection
 import dev.itayp.tasker.ai.ConversationConfig
 import dev.itayp.tasker.ai.RequestedToolCall
 import dev.itayp.tasker.ai.TurnOutcome
@@ -18,7 +20,6 @@ import dev.itayp.tasker.service.BacklogTaskService
 import dev.itayp.tasker.service.UserSettingsService
 import com.fasterxml.jackson.annotation.JsonProperty
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.MessageSource
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
@@ -67,8 +68,7 @@ class WeeklyPlanningOrchestrator(
     private val recapRenderer: PlanRecapRenderer,
     private val stuckTaskHelper: StuckTaskHelper,
     private val clock: Clock,
-    @Value("\${tasker.ai.weekly-planning-model}")
-    private val model: String,
+    private val modelSelection: AiModelSelection,
 ) {
     private val log = LoggerFactory.getLogger(WeeklyPlanningOrchestrator::class.java)
     private val state = ConcurrentHashMap<UUID, OrchestratorState>()
@@ -171,7 +171,7 @@ class WeeklyPlanningOrchestrator(
             userId = userId,
             config = ConversationConfig(
                 conversationType = CONVERSATION_TYPE,
-                model = model,
+                model = modelSelection.model(AiModelRole.WEEKLY_PLANNING),
                 temperature = 0.3,
                 systemPrompt = systemPrompt,
             ),
@@ -325,7 +325,7 @@ class WeeklyPlanningOrchestrator(
             userId = current.userId,
             config = ConversationConfig(
                 conversationType = CONVERSATION_TYPE,
-                model = model,
+                model = modelSelection.model(AiModelRole.WEEKLY_PLANNING),
                 temperature = 0.3,
                 systemPrompt = systemPrompt,
             ),

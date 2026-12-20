@@ -4,6 +4,7 @@ import dev.itayp.tasker.ai.AiConversationManager
 import dev.itayp.tasker.ai.RequestedToolCall
 import dev.itayp.tasker.ai.TurnOutcome
 import dev.itayp.nescioquid.openrouter.tool.ToolRegistry
+import dev.itayp.tasker.ai.testModelSelection
 import dev.itayp.tasker.channel.BufferedConversationChannel
 import dev.itayp.tasker.channel.ChannelMessage
 import dev.itayp.tasker.service.BacklogTaskService
@@ -61,7 +62,7 @@ class WeeklyPlanningMalformedToolCallTest {
         recapRenderer = mock(),
         stuckTaskHelper = mock(),
         clock = Clock.systemUTC(),
-        model = "test-model",
+        modelSelection = testModelSelection("test-model"),
     )
 
     private val userId = UUID.randomUUID()

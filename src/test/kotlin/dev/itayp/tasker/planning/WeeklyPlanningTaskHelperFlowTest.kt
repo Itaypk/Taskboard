@@ -3,6 +3,7 @@ package dev.itayp.tasker.planning
 import dev.itayp.nescioquid.openrouter.tool.ToolRegistry
 import dev.itayp.tasker.ai.AiConversationManager
 import dev.itayp.tasker.ai.TurnOutcome
+import dev.itayp.tasker.ai.testModelSelection
 import dev.itayp.tasker.calendar.CalendarDelivery
 import dev.itayp.tasker.channel.BufferedConversationChannel
 import dev.itayp.tasker.channel.ChannelInbound
@@ -70,7 +71,7 @@ class WeeklyPlanningTaskHelperFlowTest {
         recapRenderer = mock(),
         stuckTaskHelper = stuckTaskHelper,
         clock = clock,
-        model = "test-model",
+        modelSelection = testModelSelection("test-model"),
     )
 
     private val stuck = StuckTask(
