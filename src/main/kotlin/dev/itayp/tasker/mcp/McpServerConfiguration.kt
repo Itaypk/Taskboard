@@ -141,7 +141,7 @@ class McpServerConfiguration(
         tool.description,
         tool.inputSchema,
         null,
-        Modern.ToolAnnotations(tool.title, tool.readOnly, tool.destructive, null, tool.openWorld),
+        Modern.ToolAnnotations(tool.title, tool.readOnly, tool.destructive, tool.idempotent, tool.openWorld),
         null,
         null,
     )
@@ -153,7 +153,7 @@ class McpServerConfiguration(
             tool.description,
             tool.inputSchema,
             null,
-            Legacy.ToolAnnotations(tool.title, tool.readOnly, tool.destructive, null, tool.openWorld, null),
+            Legacy.ToolAnnotations(tool.title, tool.readOnly, tool.destructive, tool.idempotent, tool.openWorld, null),
             null,
             null,
         ),

@@ -24,8 +24,10 @@ enum class McpToolScope(val authority: String, val label: String) {
  * into each one's own type. [handler] takes the parsed arguments and returns a DTO (rendered as
  * JSON), or throws; [McpToolExecutor] turns exceptions into tool errors.
  *
- * The hints follow the directories' review rules (#378): every tool says all three explicitly, and
- * any write that modifies data is destructive, reversible or not.
+ * The hints follow the directories' review rules (#378): every tool states each hint explicitly, and
+ * any write that modifies data is destructive, reversible or not. [idempotent] means a repeat of
+ * the same call (a client retry) changes nothing more, so `update_task` isn't: each write bumps the
+ * task's version.
  */
 data class McpTool(
     val name: String,
@@ -35,6 +37,7 @@ data class McpTool(
     val scope: McpToolScope,
     val readOnly: Boolean,
     val destructive: Boolean,
+    val idempotent: Boolean,
     val openWorld: Boolean,
     val handler: (McpCaller, McpArguments) -> Any,
 )

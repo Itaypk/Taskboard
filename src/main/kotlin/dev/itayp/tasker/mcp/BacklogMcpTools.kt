@@ -111,8 +111,14 @@ class BacklogMcpTools(
                 "first category unless boardId or categoryId says otherwise. Search first when the " +
                 "user's phrasing suggests the task may already exist. Dates are YYYY-MM-DD in the " +
                 "user's time zone.",
-            inputSchema = obj(TASK_FIELDS + mapOf("boardId" to string("Board id; default board when omitted.")), required = listOf("title")),
-            scope = McpToolScope.WRITE, readOnly = false, destructive = false, openWorld = false,
+            inputSchema = obj(
+                TASK_FIELDS + mapOf(
+                    "boardId" to string("Board id; default board when omitted."),
+                    "categoryId" to string("Category id on the task's board; the board's first category when omitted."),
+                ),
+                required = listOf("title"),
+            ),
+            scope = McpToolScope.WRITE, readOnly = false, destructive = false, idempotent = false, openWorld = false,
         ) { caller, args -> tasks.createTask(caller.userId, args.bind(ExternalCreateTaskRequest::class.java)) },
 
         McpTool(
@@ -135,7 +141,7 @@ class BacklogMcpTools(
                 ),
                 required = listOf("taskId"),
             ),
-            scope = McpToolScope.WRITE, readOnly = false, destructive = true, openWorld = false,
+            scope = McpToolScope.WRITE, readOnly = false, destructive = true, idempotent = false, openWorld = false,
         ) { caller, args ->
             tasks.updateTask(
                 caller.userId,
@@ -151,7 +157,7 @@ class BacklogMcpTools(
                 "schedules its next occurrence). Idempotent. Check with the user before completing " +
                 "several tasks at once.",
             inputSchema = obj(mapOf("taskId" to string("The task's id.")), required = listOf("taskId")),
-            scope = McpToolScope.WRITE, readOnly = false, destructive = true, openWorld = false,
+            scope = McpToolScope.WRITE, readOnly = false, destructive = true, idempotent = true, openWorld = false,
         ) { caller, args -> tasks.completeTask(caller.userId, args.uuid("taskId")) },
 
         McpTool(
@@ -160,7 +166,7 @@ class BacklogMcpTools(
                 "wants a task gone for good, they do that in the app. Check with the user before " +
                 "archiving several tasks at once.",
             inputSchema = obj(mapOf("taskId" to string("The task's id.")), required = listOf("taskId")),
-            scope = McpToolScope.WRITE, readOnly = false, destructive = true, openWorld = false,
+            scope = McpToolScope.WRITE, readOnly = false, destructive = true, idempotent = true, openWorld = false,
         ) { caller, args -> tasks.archiveTask(caller.userId, args.uuid("taskId")) },
 
         McpTool(
@@ -175,7 +181,7 @@ class BacklogMcpTools(
                 ),
                 required = listOf("week"),
             ),
-            scope = McpToolScope.PLAN, readOnly = true, destructive = false, openWorld = false,
+            scope = McpToolScope.PLAN, readOnly = true, destructive = false, idempotent = true, openWorld = false,
         ) { caller, args -> plans.getWeek(caller.userId, args.requiredString("week"), args.boolean("includeHidden") ?: false) },
 
         McpTool(
@@ -221,7 +227,7 @@ class BacklogMcpTools(
                 ),
                 required = listOf("week", "tasks"),
             ),
-            scope = McpToolScope.PLAN, readOnly = false, destructive = true, openWorld = true,
+            scope = McpToolScope.PLAN, readOnly = false, destructive = true, idempotent = true, openWorld = true,
         ) { caller, args ->
             plans.submitPlan(
                 caller.userId,
@@ -236,7 +242,7 @@ class BacklogMcpTools(
             description = "Cancel a one-off event before it starts; the user's calendar gets a cancellation. " +
                 "Cancelling an already-cancelled event succeeds.",
             inputSchema = obj(mapOf("eventId" to string("The event's id, from get_week_plan.")), required = listOf("eventId")),
-            scope = McpToolScope.PLAN, readOnly = false, destructive = true, openWorld = true,
+            scope = McpToolScope.PLAN, readOnly = false, destructive = true, idempotent = true, openWorld = true,
         ) { caller, args ->
             val eventId = args.uuid("eventId")
             plans.cancelEvent(caller.userId, eventId)
@@ -250,7 +256,7 @@ class BacklogMcpTools(
         description: String,
         inputSchema: Map<String, Any>,
         handler: (McpCaller, McpArguments) -> Any,
-    ) = McpTool(name, title, description, inputSchema, McpToolScope.READ, readOnly = true, destructive = false, openWorld = false, handler)
+    ) = McpTool(name, title, description, inputSchema, McpToolScope.READ, readOnly = true, destructive = false, idempotent = true, openWorld = false, handler)
 
     private companion object {
         val PRIORITIES = listOf("low", "medium", "high")

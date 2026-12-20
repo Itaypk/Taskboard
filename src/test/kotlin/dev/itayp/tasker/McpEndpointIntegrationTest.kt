@@ -143,7 +143,7 @@ class McpEndpointIntegrationTest(
         assertThat(tools(plan)).hasSize(13)
         tools(plan).forEach { tool ->
             assertThat(tool["title"].asString()).isNotBlank()
-            listOf("readOnlyHint", "destructiveHint", "openWorldHint").forEach { hint ->
+            listOf("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint").forEach { hint ->
                 assertThat(tool["annotations"][hint].isBoolean).describedAs("${tool["name"]} $hint").isTrue()
             }
         }
