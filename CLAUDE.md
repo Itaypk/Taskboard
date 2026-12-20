@@ -118,8 +118,9 @@ rule doesn't hide them).
   links, invitations, email verification, API tokens) with `CapabilityTokens`; never store the plaintext.
 - **New endpoints go in `dev.itayp.tasker.external` as thin adapters** — DTO shaping and argument
   validation only, delegating to the existing services. Never reimplement access checks there.
-  Errors are RFC 7807 with a `detail` written for a model to read (name the allowed values), so
-  an agent can self-correct.
+  The logic goes in an `External*Operations` class (shared by every external surface, refusing with
+  `ExternalApiProblem`); the controller only adds HTTP. Errors are RFC 7807 with a `detail` written
+  for a model to read (name the allowed values), so an agent can self-correct.
 - Remember to clear new user-owned tables in `AccountService.deleteUserData` (`api_token` already is).
 
 ## Edit conflicts on tasks

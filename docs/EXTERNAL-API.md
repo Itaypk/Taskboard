@@ -77,9 +77,18 @@ the per-user rate limiter keep working with no change. Only the granted authorit
 
 ## Adding an endpoint
 
-Controllers under `dev.itayp.tasker.external` are thin adapters — argument validation and DTO
-shaping only. All authorization and business rules stay in the existing services, each of which
-opens with `requireMember`. Do not reimplement access checks here.
+Each endpoint is two layers in `dev.itayp.tasker.external`:
+
+- **Operations** (`ExternalTaskOperations`, `ExternalBoardOperations`, `ExternalPlanOperations`):
+  argument validation and DTO shaping, refusing with `ExternalApiProblem` (a status plus a `detail`).
+  They are shared by every external surface, so a rule or a message lives in one place. All
+  authorization and business rules stay in the existing services, each of which opens with
+  `requireMember`. Do not reimplement access checks here.
+- **Controllers**: HTTP only. They map parameters onto an operation and add what only HTTP has
+  (status codes, `ETag` / `If-Match`). `ExternalApiExceptionHandler` turns `ExternalApiProblem`
+  into RFC 7807.
+
+A new endpoint adds its operation first, then the controller method.
 
 Error responses are RFC 7807. Write `detail` for a model to read: name what was wrong and what
 the allowed values are, so an agent can self-correct without a human.

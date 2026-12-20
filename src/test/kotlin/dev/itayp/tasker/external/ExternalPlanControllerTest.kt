@@ -43,7 +43,7 @@ import java.util.UUID
 
 /** Slice test for the plan endpoints: argument parsing, error shapes and scope wiring. */
 @WebMvcTest(ExternalPlanController::class)
-@Import(SecurityConfiguration::class)
+@Import(SecurityConfiguration::class, ExternalPlanOperations::class)
 class ExternalPlanControllerTest(@Autowired val mockMvc: MockMvc) {
 
     @MockitoBean lateinit var directPlanService: DirectPlanService
