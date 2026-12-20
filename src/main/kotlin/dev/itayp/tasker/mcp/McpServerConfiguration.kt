@@ -50,10 +50,12 @@ class McpServerConfiguration(
             fix it; correct and retry rather than guessing. Errors naming a scope mean the user needs a new token.
         """.trimIndent().replace("\n", " ")
 
+    private val serverVersion: String get() = McpVersion.forBuild(appVersion.commit)
+
     @Bean
     fun modernMcpServer(): ModernServer =
         ModernServer.builder()
-            .serverInfo(Modern.Implementation(SERVER_NAME, appProperties.name, appVersion.commit, null, null, appProperties.baseUrl))
+            .serverInfo(Modern.Implementation(SERVER_NAME, appProperties.name, serverVersion, null, null, appProperties.baseUrl))
             .instructions(instructions)
             .feature(ToolsFeature.ofSync(ModernToolRepository()))
             // Sealed request state carries multi-round-trip input, which no tool here asks for. A
@@ -77,7 +79,7 @@ class McpServerConfiguration(
     @Bean(destroyMethod = "closeGracefully")
     fun legacyMcpServer(legacyMcpTransport: HttpServletStatelessServerTransport): McpStatelessSyncServer =
         LegacyServer.sync(legacyMcpTransport)
-            .serverInfo(SERVER_NAME, appVersion.commit)
+            .serverInfo(SERVER_NAME, serverVersion)
             .instructions(instructions)
             .capabilities(Legacy.ServerCapabilities.builder().tools(false).build())
             .tools(executor.allTools.map(::legacySpecification))
