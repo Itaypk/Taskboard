@@ -358,6 +358,18 @@ Deadlines took a different route: rather than a per-task `NotificationType`, the
 needs no queue rows to keep in sync with deadline edits. It reuses this feature's channel gate,
 `tasker.notification.*` metrics and self-describing button routing (`dig:<code>:<digestId>`).
 
+One-off events (the `/add` events) took the same route for the same reason. They used to get
+no heads-up when delivered through the subscribed calendar, which can't carry an alarm
+(`CalendarFeedRenderer`). Now `OneOffEventReminderScheduler` polls `one_off_event` itself every
+minute for live events starting within 15 minutes whose `reminder_handled_at` is null, and
+`OneOffEventReminderDispatcher` sends one plain message (title, local start time, location), with
+no buttons, no AI copy and no snooze. That column is stamped once the event is dealt with (sent,
+skipped as ineligible, or created inside the 15-minute window, where a reminder would be noise); a
+failed send leaves it null, so the next poll retries until the event starts. A cancelled event just
+stops matching, so there is nothing to sync. It goes out under every calendar delivery mode, the
+same gate as slot reminders (`ReminderDeliveryResolver`), so invitation users also get the
+invitation's own alarm, like they do for tasks. Metrics: `tasker.notification.sent{type="event_reminder"}`.
+
 `NotificationType` is an enum on purpose. Other kinds — e.g. a deadline approaching, a weekly plan
 ready to review, a stale-task nudge — can ride the same queue + poller + event seam. Each new type
 adds a materializer (the equivalent of `SlotReminderService`) and a branch in the dispatcher; the

@@ -961,7 +961,7 @@
       "taskHelperToggle": "عرض المساعدة في المهام العالقة"
     },
     "reminders": {
-      "beforeTask": "قبل بدء مهمة مخطَّطة",
+      "beforeTask": "قبل بدء مهمة مخطَّطة أو حدث",
       "sendReminder": "إرسال تذكير",
       "mutedPrompt": "هل تم كتم بعضها؟",
       "sentOnTelegram": "يُرسَل عبر Telegram.",

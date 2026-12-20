@@ -44,4 +44,8 @@ class OneOffEventEntity {
 
     @Column(name = "cancelled_at")
     var cancelledAt: Instant? = null
+
+    /** When the reminder poller dealt with this event (sent its reminder or skipped it); null = not yet. */
+    @Column(name = "reminder_handled_at")
+    var reminderHandledAt: Instant? = null
 }

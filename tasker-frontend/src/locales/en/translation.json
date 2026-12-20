@@ -849,7 +849,7 @@
       "taskHelperToggle": "Offer help with stuck tasks"
     },
     "reminders": {
-      "beforeTask": "Before a planned task starts",
+      "beforeTask": "Before a planned task or event starts",
       "sendReminder": "Send me a reminder",
       "mutedPrompt": "Muted some of these?",
       "sentOnTelegram": "Sent on Telegram.",
