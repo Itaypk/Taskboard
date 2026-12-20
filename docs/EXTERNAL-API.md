@@ -233,5 +233,5 @@ classes, so rules and error wording stay shared.
 
   Nothing enforces the bump: a PR that changes `BacklogMcpTools` says which of these it is. A
   version not yet deployed and published absorbs further changes without another bump.
-- Not built yet: OAuth (#379, which adds protected-resource metadata and `resource_metadata` on the
-  401) and output schemas.
+- Not built yet: OAuth (#379, planned in `docs/MCP-OAUTH.md`, which adds protected-resource
+  metadata and `resource_metadata` on the 401) and output schemas.
