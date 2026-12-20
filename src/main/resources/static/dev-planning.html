@@ -409,6 +409,7 @@
   <button class="btn-primary" id="btn-revise" style="display:none" onclick="revise()">Revise plan</button>
   <button class="btn-secondary" id="btn-restart" style="display:none" onclick="restart()">Restart</button>
 </header>
+<div id="ai-selection" style="display:none"></div>
 
 <main>
   <div id="setup-panel">
@@ -478,6 +479,7 @@
   </div>
 </main>
 
+<script src="dev-ai-selection.js"></script>
 <script>
   let sessionId = null;
   let busy = false;
@@ -610,6 +612,17 @@
       logSpinner('Logging in as dev user…');
       await api('POST', '/api/auth/dev-login');
       setStatus('logged in', 'logged-in');
+      // Changes apply to the next AI call; the planning model is fixed when a session starts.
+      DevAiSelection.mount(document.getElementById('ai-selection'), api, {
+        models: [
+          { role: 'WEEKLY_PLANNING', label: 'Planning model' },
+          { role: 'TASK_ASSISTANT', label: 'Task assistant model' },
+        ],
+        reasoning: [
+          { type: 'weekly_planning', label: 'Planning reasoning' },
+          { type: 'task_search', label: 'Task search reasoning' },
+        ],
+      });
 
       logSpinner('Checking backlog…');
       const seed = await api('POST', '/api/dev/planning/seed');

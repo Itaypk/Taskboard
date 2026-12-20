@@ -16,7 +16,7 @@ class ReasoningResolverTest {
     }
 
     private fun resolver(reasoning: AiReasoningProperties) =
-        ReasoningResolver(AiPropertiesReasoningEffortSource(AiProperties(reasoning = reasoning)), capabilities)
+        ReasoningResolver(AiModelSelection(AiProperties(reasoning = reasoning)), capabilities)
 
     @Test
     fun `a functionality's own level wins over the default`() {
@@ -36,5 +36,24 @@ class ReasoningResolverTest {
     @Test
     fun `without a default, an unlisted functionality sends no reasoning`() {
         assertNull(resolver(AiReasoningProperties(weeklyPlanning = "low")).resolve("quick_add", "reasoner"))
+    }
+
+    @Test
+    fun `an overridden level is sent as is, even to a model whose capabilities are unknown`() {
+        val selection = AiModelSelection(AiProperties(reasoning = AiReasoningProperties(weeklyPlanning = "low")))
+        selection.overrideEffort(AiConversationType.WEEKLY_PLANNING, "High")
+
+        val resolved = ReasoningResolver(selection, capabilities).resolve(AiConversationType.WEEKLY_PLANNING, "unknown-model")
+
+        assertEquals("high", resolved?.effort)
+    }
+
+    @Test
+    fun `a cleared override falls back to the configured level`() {
+        val selection = AiModelSelection(AiProperties(reasoning = AiReasoningProperties(weeklyPlanning = "low")))
+        selection.overrideEffort(AiConversationType.WEEKLY_PLANNING, "high")
+        selection.overrideEffort(AiConversationType.WEEKLY_PLANNING, " ")
+
+        assertEquals("low", ReasoningResolver(selection, capabilities).resolve(AiConversationType.WEEKLY_PLANNING, "reasoner")?.effort)
     }
 }

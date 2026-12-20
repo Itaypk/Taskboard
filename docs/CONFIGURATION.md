@@ -138,6 +138,14 @@ verified it; otherwise the user is told to sign in their usual way and connect G
   budget-limited OpenRouter key. Enforced in `UserSettingsService.initializeForNewUser` and
   `upgradeToStandardOnClaim`. Read via `AiProperties.tierCap` / `AiTierCapProperties`.
 
+In local development (`dev` profile), the dev consoles (`/dev-planning.html`, `/dev-quickadd.html`)
+have an "AI" bar that overrides the planning and task-assistant models and the per-functionality
+reasoning levels without a restart (`DevAiSelectionController` → `AiModelSelection`). The overrides
+are in memory and instance-wide (every user and channel, until reset or restart). An overridden
+level is sent as is, without checking the model's capabilities, and a model with no
+zero-data-retention endpoint fails while that setting is on; the model field suggests the ones that
+have one. Vision and transcription models stay configuration-only.
+
 ### OpenAI-compatible servers
 
 With `TASKER_AI_PROVIDER=openai-compatible`, requests go to `TASKER_AI_BASE_URL` without OpenRouter's

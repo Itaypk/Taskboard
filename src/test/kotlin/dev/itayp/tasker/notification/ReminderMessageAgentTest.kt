@@ -1,5 +1,6 @@
 package dev.itayp.tasker.notification
 
+import dev.itayp.tasker.ai.testModelSelection
 import dev.itayp.tasker.calendar.CalendarDelivery
 import dev.itayp.tasker.ai.ReasoningAwareAiClient
 import dev.itayp.nescioquid.openrouter.ChatMessage
@@ -23,7 +24,7 @@ class ReminderMessageAgentTest {
 
     private val aiClient: ReasoningAwareAiClient = mock()
     private val userSettingsService: UserSettingsService = mock()
-    private val agent = ReminderMessageAgent(aiClient, userSettingsService, PromptTemplateLoader(), "test-model")
+    private val agent = ReminderMessageAgent(aiClient, userSettingsService, PromptTemplateLoader(), testModelSelection("test-model"))
 
     private val userId = UUID.randomUUID()
 

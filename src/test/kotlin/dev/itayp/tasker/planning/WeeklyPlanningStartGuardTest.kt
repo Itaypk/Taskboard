@@ -1,5 +1,6 @@
 package dev.itayp.tasker.planning
 
+import dev.itayp.tasker.ai.testModelSelection
 import dev.itayp.tasker.calendar.CalendarDelivery
 import dev.itayp.tasker.ai.AiConversationManager
 import dev.itayp.nescioquid.openrouter.tool.ToolRegistry
@@ -99,7 +100,7 @@ class WeeklyPlanningStartGuardTest {
         recapRenderer = mock(),
         stuckTaskHelper = mock(),
         clock = clock,
-        model = "test-model",
+        modelSelection = testModelSelection("test-model"),
     )
 
     @Test
