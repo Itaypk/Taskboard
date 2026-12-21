@@ -226,8 +226,10 @@ class SecurityConfiguration(
         return http.build()
     }
 
+    // Order 6 is the MCP OAuth authorization server's chain (`McpOAuthConfiguration`), present
+    // only when `tasker.mcp.oauth.enabled` is on.
     @Bean
-    @Order(6)
+    @Order(7)
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
         http {
             authorizeHttpRequests {

@@ -166,6 +166,10 @@ tasker:
     # checked-in key so the app boots without configuration. Prod MUST set
     # TASKER_DATA_KEK — never reuse the dev key for any data that matters.
     kek: ${TASKER_DATA_KEK:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=}
+  mcp:
+    oauth:
+      # OAuth for MCP clients (#379, docs/MCP-OAUTH.md): off until the consent page and Settings land.
+      enabled: ${TASKER_MCP_OAUTH_ENABLED:false}
   session:
     # Absolute cap on a session's life, no matter how active it is — the counterweight to the
     # sliding 30-day idle timeout above, which on its own never expires a session an attacker

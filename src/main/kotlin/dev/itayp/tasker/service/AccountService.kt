@@ -79,6 +79,12 @@ class AccountService(
         jdbcTemplate.update("DELETE FROM ai_usage_event WHERE user_id = ?", userId)
         // Agent API tokens FK users(id) with no cascade, so they must go before the user row.
         jdbcTemplate.update("DELETE FROM api_token WHERE user_id = ?", userId)
+        // Connected MCP clients (OAuth grants and their hashed tokens) FK users(id) with no cascade.
+        // The clients themselves aren't the user's: other users may have grants to the same one.
+        jdbcTemplate.update(
+            "DELETE FROM oauth_token WHERE grant_id IN (SELECT id FROM oauth_grant WHERE user_id = ?)", userId,
+        )
+        jdbcTemplate.update("DELETE FROM oauth_grant WHERE user_id = ?", userId)
         // The inbound email address FKs users(id) with no cascade.
         jdbcTemplate.update("DELETE FROM inbound_mail_address WHERE user_id = ?", userId)
         // The calendar feed link FKs users(id) with no cascade.

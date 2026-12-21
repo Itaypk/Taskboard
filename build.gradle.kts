@@ -45,6 +45,7 @@ dependencies {
     implementation("com.github.Itaypk.Nescioquid:openrouter-client:0.18.0")
     implementation("com.github.Itaypk.Nescioquid:telegram-oidc-login:0.16.0")
     implementation("org.springframework.boot:spring-boot-starter-security")
+    implementation("org.springframework.security:spring-security-oauth2-authorization-server")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.session:spring-session-jdbc")
