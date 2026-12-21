@@ -214,8 +214,9 @@ and the errors that can't go back to the app:
 - **Sign-in.** A signed-out browser at the authorization endpoint is redirected to
   `/connect?next=<the authorization URL>` (`McpSignInEntryPoint`). The route renders `LoginPage`
   with that `next`, in its `connecting` form: the hero says an app is waiting to be connected
-  instead of pitching the product, and the sandbox isn't offered (an unclaimed account can't
-  connect). It doesn't name the app: the name is self-asserted, and only the consent page shows it
+  instead of pitching the product ("No account yet? Signing in creates one." when a sign-in can
+  register), and neither the sandbox (an unclaimed account can't connect) nor the "session ended"
+  note is shown. It doesn't name the app: the name is self-asserted, and only the consent page shows it
   next to the host it can be judged by. Google and Telegram follow `next` with a server redirect and the email magic
   link with `window.location.replace`, both full page loads that keep the query string. After a
   password or demo sign-in the page re-renders signed in and sends the browser there itself. `next`

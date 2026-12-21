@@ -55,6 +55,7 @@ function demoErrorKey(e: unknown): string {
 /**
  * `connecting`: signing in on the way to connecting an app (`/connect?next=…`). The hero says so
  * instead of selling the product, and the sandbox isn't offered: an unclaimed account can't connect.
+ * Nor is the "session ended" note: whoever is here is on their way somewhere else.
  */
 export function LoginPage({ next, connecting = false }: { next?: string; connecting?: boolean } = {}) {
     const { t } = useTranslation();
@@ -79,6 +80,8 @@ export function LoginPage({ next, connecting = false }: { next?: string; connect
     };
     // The menu marks the method they used, unless it can't sign them back in (a sandbox has none).
     const lastUsed = lastSignIn?.claimed ? lastSignIn.method : null;
+    // Operator-listed password users are the only kind no sign-in can create.
+    const canRegister = config.registrationOpen && (config.login.email || config.login.google || config.login.telegram);
 
     // Strip the notice from the URL so a refresh doesn't re-show it.
     useEffect(() => {
@@ -138,7 +141,7 @@ export function LoginPage({ next, connecting = false }: { next?: string; connect
                 </nav>
             </header>
 
-            {lastSignIn && (
+            {lastSignIn && !connecting && (
                 <SessionEndedNote
                     lastSignIn={lastSignIn}
                     config={config}
@@ -158,7 +161,10 @@ export function LoginPage({ next, connecting = false }: { next?: string; connect
                             <>
                                 <div className={styles.heroTag}>{t('connectPage.tag')}</div>
                                 <h1 className={styles.heroH1}>{t('connectPage.signIn.title', { appName: config.branding.name })}</h1>
-                                <p className={styles.heroSub}>{t('connectPage.signIn.body', { appName: config.branding.name })}</p>
+                                <p className={styles.heroSub}>
+                                    {t('connectPage.signIn.body')}
+                                    {canRegister && <> {t('connectPage.signIn.newAccount')}</>}
+                                </p>
                             </>
                         ) : (
                             <>

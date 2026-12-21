@@ -219,6 +219,15 @@ describe('LoginPage', () => {
         expect(screen.queryAllByRole('heading', { level: 2 })).toHaveLength(0);
         fireEvent.click(screen.getByRole('button', { name: /^Sign in/ }));
         expect(await screen.findByLabelText('Username')).toBeInTheDocument();
+        // Password users can't register, so nobody is promised an account.
+        expect(screen.queryByText(/No account yet/)).not.toBeInTheDocument();
+    });
+
+    it('tells a newcomer on the way to connecting that signing in creates an account', () => {
+        withInlineConfig({ ...selfHosted, registrationOpen: true, login: { ...selfHosted.login, email: true } });
+        render(<MemoryRouter><LoginPage next="/oauth2/authorize?client_id=x" connecting /></MemoryRouter>);
+
+        expect(screen.getByText('Sign in to continue. No account yet? Signing in creates one.')).toBeInTheDocument();
     });
 
     it('keeps the hosted landing page when there is no usable inline config', () => {
@@ -252,6 +261,14 @@ describe('LoginPage', () => {
             expect(screen.getByText(/signed out because your session ended/i)).toBeInTheDocument();
             const again = screen.getByRole('link', { name: /sign in again/i });
             expect(again.getAttribute('href')).toMatch(/^\/api\/auth\/google\/start\?/);
+        });
+
+        it('leaves the note out on the way to connecting an app', () => {
+            withInlineConfig(hosted);
+            remember({ method: 'google', claimed: true });
+            render(<MemoryRouter><LoginPage next="/oauth2/authorize?client_id=x" connecting /></MemoryRouter>);
+
+            expect(screen.queryByText(/your session ended/i)).toBeNull();
         });
 
         it('marks the method used last in the sign-in menu', async () => {

@@ -414,7 +414,8 @@
     "tag": "Connect an app",
     "signIn": {
       "title": "Sign in to connect an app to {{appName}}",
-      "body": "An app asked to use your {{appName}} account. After you sign in, you'll see which app it is and choose what it may do."
+      "body": "Sign in to continue.",
+      "newAccount": "No account yet? Signing in creates one."
     },
     "gone": {
       "title": "This request has expired",
