@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        OAuth for MCP clients, phase 3 (#379, docs/MCP-OAUTH.md): when a cached Client ID Metadata
+        Document must be fetched again. Its server's Cache-Control decides, within a floor and a
+        ceiling, so it differs per client and can't be derived from metadata_fetched_at alone.
+        Null for dynamically registered clients.
+    -->
+    <changeSet id="032-1-oauth-client-metadata-expires" author="tasker">
+        <addColumn tableName="oauth_client">
+            <column name="metadata_expires_at" type="TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

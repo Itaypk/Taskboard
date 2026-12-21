@@ -12,6 +12,18 @@ import java.util.UUID
 
 interface OAuthClientRepository : JpaRepository<OAuthClientEntity, UUID> {
     fun findByClientId(clientId: String): OAuthClientEntity?
+
+    /**
+     * Clients with no grant left, created before [createdBefore]: registered and never used, or
+     * whose connections have all ended and been cleaned up. A metadata-document client is only a
+     * cache, fetched again on its next use; a dynamic one registers again.
+     */
+    @Modifying
+    @Query(
+        "DELETE FROM OAuthClientEntity c WHERE c.createdAt < :createdBefore " +
+            "AND NOT EXISTS (SELECT 1 FROM OAuthGrantEntity g WHERE g.clientRef = c.id)"
+    )
+    fun deleteUnused(@Param("createdBefore") createdBefore: Instant): Int
 }
 
 interface OAuthGrantRepository : JpaRepository<OAuthGrantEntity, UUID> {

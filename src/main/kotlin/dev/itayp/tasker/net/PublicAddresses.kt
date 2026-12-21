@@ -1,4 +1,4 @@
-package dev.itayp.tasker.calendar.source
+package dev.itayp.tasker.net
 
 import java.net.Inet4Address
 import java.net.Inet6Address

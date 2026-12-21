@@ -1,6 +1,9 @@
 package dev.itayp.tasker.mcp.oauth
 
 import dev.itayp.tasker.config.AppProperties
+import dev.itayp.tasker.net.GuardedHttpClient
+import dev.itayp.tasker.net.PublicAddresses
+import dev.itayp.tasker.ratelimit.InMemoryRateLimiter
 import dev.itayp.tasker.repository.OAuthClientRepository
 import dev.itayp.tasker.repository.OAuthGrantRepository
 import dev.itayp.tasker.repository.OAuthTokenRepository
@@ -14,13 +17,22 @@ import org.springframework.security.config.annotation.web.configurers.oauth2.ser
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsent
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsentService
+import org.springframework.security.oauth2.jwt.BadJwtException
+import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2ClientRegistrationAuthenticationProvider
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.access.intercept.AuthorizationFilter
 import org.springframework.security.web.authentication.HttpStatusEntryPoint
+import org.springframework.security.web.util.matcher.OrRequestMatcher
+import org.springframework.security.web.util.matcher.RequestMatcher
+import org.springframework.web.cors.CorsConfiguration
+import org.springframework.web.cors.CorsConfigurationSource
 import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
+import java.time.Duration
 
 /**
  * Backlog as an OAuth authorization server for MCP clients (#379, `docs/MCP-OAUTH.md`), on
@@ -31,7 +43,9 @@ import java.time.Clock
  * (hashes only, refresh replay detection), [OpaqueTokenGenerator] (refresh tokens for public
  * clients), [PublicClientAuthenticationConverter] (public clients can refresh and revoke),
  * [McpAuthorizationRequestValidator] (`localhost` on any port, resource binding),
- * [IssuerAuthorizationResponseHandlers] (`iss`) and [McpAuthorizationServerMetadata].
+ * [IssuerAuthorizationResponseHandlers] (`iss`), [McpAuthorizationServerMetadata], and for client
+ * registration [McpRegisteredClientRepository] (metadata documents), [McpClientRegistrationValidator]
+ * and [McpClientRegistrationConverter] (open dynamic registration, public clients only).
  */
 @Configuration
 @ConditionalOnBooleanProperty("tasker.mcp.oauth.enabled")
@@ -41,9 +55,29 @@ class McpOAuthConfiguration(
     private val clock: Clock,
 ) {
 
+    /**
+     * Client ID Metadata Documents are fetched from URLs whoever starts an authorization picks, so
+     * only from public addresses, with no setting to loosen that (unlike calendars, a document has
+     * no reason to live on a LAN).
+     */
     @Bean
-    fun mcpRegisteredClientRepository(clients: OAuthClientRepository): RegisteredClientRepository =
-        McpRegisteredClientRepository(clients, properties, clock)
+    fun clientMetadataDocuments(jsonMapper: JsonMapper): ClientMetadataDocuments = ClientMetadataDocuments(
+        GuardedHttpClient(
+            userAgent = "${appProperties.name} OAuth server (+${appProperties.baseUrl})",
+            limits = ClientMetadataDocuments.LIMITS,
+            addressAllowed = PublicAddresses::isPublic,
+            requireHttps = true,
+        ),
+        jsonMapper,
+    )
+
+    @Bean
+    fun mcpRegisteredClientRepository(clients: OAuthClientRepository, documents: ClientMetadataDocuments): McpRegisteredClientRepository =
+        McpRegisteredClientRepository(
+            clients, documents,
+            InMemoryRateLimiter(properties.documentFetchesPerHost, Duration.ofMinutes(10).toMillis()),
+            properties, clock,
+        )
 
     @Bean
     fun mcpAuthorizationService(
@@ -87,14 +121,23 @@ class McpOAuthConfiguration(
     @Order(6)
     fun mcpAuthorizationServerFilterChain(
         http: HttpSecurity,
-        clients: RegisteredClientRepository,
+        clients: McpRegisteredClientRepository,
         authorizations: OAuth2AuthorizationService,
         consents: OAuth2AuthorizationConsentService,
         settings: AuthorizationServerSettings,
     ): SecurityFilterChain {
         val responses = IssuerAuthorizationResponseHandlers(appProperties.baseUrl)
         val configurer = OAuth2AuthorizationServerConfigurer()
-        http.securityMatcher(configurer.endpointsMatcher)
+        val crossOriginPaths = setOf(
+            AUTHORIZATION_SERVER_METADATA_PATH,
+            settings.tokenEndpoint,
+            settings.tokenRevocationEndpoint,
+            settings.clientRegistrationEndpoint,
+        )
+        // The library's matchers name methods (POST for registration), so a CORS preflight to those
+        // paths would otherwise fall through to the session chain.
+        val preflight = RequestMatcher { it.method == "OPTIONS" && it.requestURI in crossOriginPaths }
+        http.securityMatcher(OrRequestMatcher(configurer.endpointsMatcher, preflight))
             .with(configurer) { server ->
                 server.registeredClientRepository(clients)
                     .authorizationService(authorizations)
@@ -112,12 +155,35 @@ class McpOAuthConfiguration(
                         client.authenticationConverter(PublicClientAuthenticationConverter(settings.tokenRevocationEndpoint))
                         client.authenticationProvider(PublicClientAuthenticationProvider(clients))
                     }
+                    .clientRegistrationEndpoint { registration ->
+                        registration.openRegistrationAllowed(true)
+                        registration.authenticationProviders { providers ->
+                            providers.filterIsInstance<OAuth2ClientRegistrationAuthenticationProvider>().forEach {
+                                it.setAuthenticationValidator(McpClientRegistrationValidator)
+                                it.setRegisteredClientConverter(McpClientRegistrationConverter(clients, clock))
+                            }
+                        }
+                    }
             }
+            // The registration endpoint brings a resource server for "initial access tokens", which
+            // open registration doesn't use. Without a decoder of its own it would pick up the app's
+            // Telegram or Google one, so it gets one that accepts nothing.
+            .oauth2ResourceServer { resourceServer -> resourceServer.jwt { it.decoder(refuseAllJwts) } }
+            .addFilterBefore(
+                ClientRegistrationRateLimitFilter(
+                    settings.clientRegistrationEndpoint,
+                    perIp = InMemoryRateLimiter(properties.registrationsPerIpPerHour, Duration.ofHours(1).toMillis()),
+                    overall = InMemoryRateLimiter(properties.registrationsPerDay, Duration.ofDays(1).toMillis()),
+                ),
+                AuthorizationFilter::class.java,
+            )
             .authorizeHttpRequests {
                 // Introspection is for resource servers holding client credentials; ours is this app.
                 it.requestMatchers(settings.tokenIntrospectionEndpoint).denyAll()
+                it.requestMatchers(settings.clientRegistrationEndpoint).permitAll()
                 it.anyRequest().authenticated()
             }
+            .cors { it.configurationSource(crossOriginClients(crossOriginPaths)) }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.NEVER) }
             .csrf { it.disable() }
             // Spring Security's default `Cache-Control: no-store` stays on: RFC 6749 requires it on
@@ -128,8 +194,28 @@ class McpOAuthConfiguration(
         return http.build()
     }
 
+    /**
+     * Browser-based clients (MCP Inspector's web UI, for one) read the metadata, register, and
+     * exchange codes from their own origin. Those endpoints take no cookie, so any origin may call
+     * them, without credentials. Not the authorization endpoint: that's a page the browser navigates to.
+     */
+    private fun crossOriginClients(paths: Set<String>): CorsConfigurationSource =
+        CorsConfigurationSource { request ->
+            if (request.requestURI !in paths) return@CorsConfigurationSource null
+            CorsConfiguration().apply {
+                allowedOrigins = listOf("*")
+                allowedMethods = listOf("GET", "POST")
+                allowedHeaders = listOf("Content-Type", "Authorization", "MCP-Protocol-Version")
+            }
+        }
+
     companion object {
         /** The protected resource these tokens are for. */
         const val MCP_PATH = "/mcp"
+
+        /** RFC 8414's well-known path for an issuer with no path component. */
+        const val AUTHORIZATION_SERVER_METADATA_PATH = "/.well-known/oauth-authorization-server"
+
+        private val refuseAllJwts = JwtDecoder { throw BadJwtException("Initial access tokens are not used") }
     }
 }

@@ -131,6 +131,8 @@ rule doesn't hide them).
 - **OAuth access tokens (`blo_`) authenticate `/mcp` only** (#379, while `tasker.mcp.oauth.enabled`):
   `ApiTokenAuthenticationFilter` resolves them through `OAuthAccessTokenResolver` to the same
   principal and scope authorities, and refuses them on `/api/external/**` like unknown tokens.
+  Clients come from open dynamic registration or a Client ID Metadata Document (an `https`
+  `client_id`, fetched through `GuardedHttpClient` and cached in `oauth_client`).
 - Remember to clear new user-owned tables in `AccountService.deleteUserData` (`api_token` already is).
 
 ## Edit conflicts on tasks
@@ -231,9 +233,10 @@ Users can give the planner up to five secret iCal addresses (`calendar_source`, 
 `KnownEventsCalendarWindowProvider`. What bites:
 
 - **The address is a server-side request a user chooses.** Fetch only through `IcsFetcher`, which
-  checks every resolved address (in OkHttp's `Dns` hook, so the checked address is the one connected
-  to, plus IP literals separately) and follows redirects by hand. Never fetch a user URL with
-  `RestClient` or another client. Don't add Apache HttpClient 5 to the classpath either: Spring then
+  sends every hop through `GuardedHttpClient` (`dev.itayp.tasker.net`, also used for MCP clients'
+  metadata documents). That checks every resolved address (in OkHttp's `Dns` hook, so the checked
+  address is the one connected to, plus IP literals separately); `IcsFetcher` follows redirects by
+  hand. Never fetch a user URL with `RestClient` or another client. Don't add Apache HttpClient 5 to the classpath either: Spring then
   picks it for every `RestClient`/`TestRestTemplate`, which broke the session tests.
 - **The address is a credential.** It's encrypted under the user's DEK, never sent back (Settings shows
   the host), and never logged; the same goes for labels and event text. Log ids and `IcsFetchError` codes.

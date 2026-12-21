@@ -6,6 +6,7 @@ import dev.itayp.tasker.config.AppProperties
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import dev.itayp.tasker.net.PublicAddresses
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.URI

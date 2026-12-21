@@ -18,6 +18,12 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository
 import org.springframework.test.annotation.DirtiesContext
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.net.URI
@@ -186,6 +192,9 @@ abstract class McpOAuthFlowSupport {
 @DirtiesContext
 class McpOAuthIntegrationTest : McpOAuthFlowSupport() {
 
+    @MockitoBean lateinit var documents: ClientMetadataDocuments
+    @Autowired lateinit var cleanup: McpOAuthCleanupTask
+
     @Test
     fun `metadata states only what we support`() {
         val metadata = json.readTree(send(HttpRequest.newBuilder(url("/.well-known/oauth-authorization-server"))).body())
@@ -197,6 +206,8 @@ class McpOAuthIntegrationTest : McpOAuthFlowSupport() {
         assertThat(strings(metadata["scopes_supported"])).containsExactly("read", "write", "plan")
         assertThat(strings(metadata["code_challenge_methods_supported"])).containsExactly("S256")
         assertThat(metadata["authorization_response_iss_parameter_supported"].asBoolean()).isTrue()
+        assertThat(metadata["client_id_metadata_document_supported"].asBoolean()).isTrue()
+        assertThat(metadata["registration_endpoint"].asString()).isEqualTo("$issuer/oauth2/register")
         assertThat(metadata.propertyNames()).doesNotContain(
             "jwks_uri", "introspection_endpoint", "device_authorization_endpoint", "dpop_signing_alg_values_supported",
             "tls_client_certificate_bound_access_tokens", "pushed_authorization_request_endpoint",
@@ -386,6 +397,128 @@ class McpOAuthIntegrationTest : McpOAuthFlowSupport() {
     fun `a signed-out browser is refused for now`() {
         assertThat(authorize(signedIn = false).statusCode()).isEqualTo(401)
     }
+
+    // Client registration (phase 3)
+
+    private fun register(body: String, origin: String? = null): HttpResponse<String> {
+        val request = HttpRequest.newBuilder(url("/oauth2/register"))
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+        origin?.let { request.header("Origin", it) }
+        return send(request)
+    }
+
+    @Test
+    fun `dynamic registration makes a public client with every scope, which can connect`() {
+        val response = register(
+            """{"client_name":"MCP Inspector","redirect_uris":["http://localhost/callback"],
+               "grant_types":["authorization_code","refresh_token"],"response_types":["code"],
+               "token_endpoint_auth_method":"client_secret_basic","scope":"read write"}""",
+            origin = "http://localhost:6274",
+        )
+
+        assertThat(response.statusCode()).describedAs(response.body()).isEqualTo(201)
+        // Browser-based clients register from their own origin.
+        assertThat(response.headers().firstValue("access-control-allow-origin")).hasValue("*")
+        val registered = json.readTree(response.body())
+        assertThat(registered["client_id"].asString()).startsWith(McpClientRegistrationConverter.CLIENT_ID_PREFIX)
+        assertThat(registered["token_endpoint_auth_method"].asString()).isEqualTo("none")
+        assertThat(registered.has("client_secret")).isFalse()
+        assertThat(registered["scope"].asString().split(" ")).containsExactlyInAnyOrder("read", "write", "plan")
+        assertThat(strings(registered["grant_types"])).containsExactlyInAnyOrder("authorization_code", "refresh_token")
+
+        clientId = registered["client_id"].asString()
+        assertThat(connect(listOf("write"))["access_token"].asString()).startsWith("blo_")
+    }
+
+    @Test
+    fun `browsers may call the registration and token endpoints from any origin`() {
+        listOf("/oauth2/register", "/oauth2/token").forEach { path ->
+            val preflight = send(
+                HttpRequest.newBuilder(url(path)).method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+                    .header("Origin", "http://localhost:6274")
+                    .header("Access-Control-Request-Method", "POST")
+                    .header("Access-Control-Request-Headers", "content-type"),
+            )
+            assertThat(preflight.statusCode()).describedAs(path).isEqualTo(200)
+            assertThat(preflight.headers().firstValue("access-control-allow-origin")).describedAs(path).hasValue("*")
+        }
+    }
+
+    @Test
+    fun `registration refuses what we wouldn't send a code to`() {
+        val remoteHttp = register("""{"redirect_uris":["http://client.example/callback"]}""")
+        val none = register("""{"client_name":"x"}""")
+        val credentials = register("""{"redirect_uris":["http://localhost/callback"],"grant_types":["client_credentials"]}""")
+
+        assertThat(remoteHttp.statusCode()).isEqualTo(400)
+        assertThat(json.readTree(remoteHttp.body())["error"].asString()).isEqualTo("invalid_redirect_uri")
+        assertThat(none.statusCode()).isEqualTo(400)
+        assertThat(credentials.statusCode()).isEqualTo(400)
+        assertThat(json.readTree(credentials.body())["error"].asString()).isEqualTo("invalid_client_metadata")
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM oauth_client", Int::class.java)).isEqualTo(1)
+    }
+
+    private val documentUrl = "https://client.example/oauth/client.json"
+
+    private fun document(maxAge: java.time.Duration? = null) = ClientMetadataDocuments.Document(
+        clientId = documentUrl,
+        clientName = "Document client",
+        redirectUris = listOf("http://localhost/callback"),
+        maxAge = maxAge,
+    )
+
+    @Test
+    fun `a metadata document client connects without registering, fetched once`() {
+        whenever(documents.fetch(documentUrl)).thenReturn(document())
+        clientId = documentUrl
+
+        assertThat(connect()["access_token"].asString()).startsWith("blo_")
+
+        verify(documents, times(1)).fetch(any())
+        val row = jdbc.queryForMap("SELECT kind, client_name, metadata_expires_at FROM oauth_client WHERE client_id = ?", documentUrl)
+        assertThat(row["KIND"]).isEqualTo("CIMD")
+        assertThat(row["CLIENT_NAME"]).isEqualTo("Document client")
+        assertThat(row["METADATA_EXPIRES_AT"]).isNotNull()
+    }
+
+    @Test
+    fun `a document that can't be used refuses the client without redirecting to it`() {
+        whenever(documents.fetch(documentUrl)).thenThrow(ClientMetadataDocuments.Failure("status 404", transient = false))
+        clientId = documentUrl
+
+        val response = authorize()
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.headers().firstValue("location")).isEmpty()
+    }
+
+    @Test
+    fun `an expired copy stays in use through a transient failure, not a permanent one`() {
+        whenever(documents.fetch(documentUrl)).thenReturn(document())
+        clientId = documentUrl
+        assertThat(authorize().statusCode()).isEqualTo(200)
+        jdbc.update("UPDATE oauth_client SET metadata_expires_at = ? WHERE client_id = ?", java.sql.Timestamp(0), documentUrl)
+
+        whenever(documents.fetch(documentUrl)).thenThrow(ClientMetadataDocuments.Failure("fetch failed: TIMEOUT", transient = true))
+        assertThat(authorize().statusCode()).isEqualTo(200)
+
+        // doThrow: stubbing through a call would run the previous stub and throw.
+        doThrow(ClientMetadataDocuments.Failure("status 410", transient = false)).whenever(documents).fetch(documentUrl)
+        assertThat(authorize().statusCode()).isEqualTo(400)
+    }
+
+    @Test
+    fun `cleanup deletes clients that never got a grant, a day on`() {
+        val unused = json.readTree(register("""{"redirect_uris":["http://localhost/callback"]}""").body())["client_id"].asString()
+        connect()
+        jdbc.update("UPDATE oauth_client SET created_at = ?", java.sql.Timestamp.from(java.time.Instant.now().minus(java.time.Duration.ofDays(2))))
+
+        cleanup.cleanUp()
+
+        val remaining = jdbc.queryForList("SELECT client_id FROM oauth_client", String::class.java)
+        assertThat(remaining).containsExactly(clientId).doesNotContain(unused)
+    }
 }
 
 // Configured like the other dev-profile integration tests, so it shares their cached context.
@@ -431,5 +564,13 @@ class McpOAuthDisabledIntegrationTest {
         assertThat(mcp.headers().firstValue("www-authenticate")).isEmpty()
         assertThat(token.statusCode()).isNotEqualTo(200)
         assertThat(token.body()).doesNotContain("invalid_grant")
+        val registration = http.send(
+            HttpRequest.newBuilder(URI.create("http://localhost:$port/oauth2/register"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("""{"redirect_uris":["http://localhost/callback"]}"""))
+                .build(),
+            HttpResponse.BodyHandlers.ofString(),
+        )
+        assertThat(registration.statusCode()).isNotEqualTo(201)
     }
 }

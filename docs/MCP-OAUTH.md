@@ -5,7 +5,7 @@ clients that can't take a pasted token (claude.ai and ChatGPT connectors, and th
 #378) can connect on the user's behalf. Bearer API tokens stay as they are; this adds a second
 way to obtain a credential for `/mcp`, nothing else.
 
-Status: **phases 1–2 built**, behind `tasker.mcp.oauth.enabled` (off). Phase 0's integration test
+Status: **phases 1–3 built**, behind `tasker.mcp.oauth.enabled` (off). Phase 0's integration test
 found what the library covers; its findings are below, and the test is on the
 `claude/mcp-oauth-spike` branch (throwaway, not for merging). Taking MCP Inspector through
 the flow moved to phase 7, since it needs phases 1–2. Requirements change quickly
@@ -37,7 +37,7 @@ is built keeps that signal coming.
 2. **Both client-registration methods.** Client ID Metadata Documents (CIMD) are the 2026-07-28
    standard and come first in the metadata, but dynamic registration (RFC 7591, `/register`) ships
    too: the library provides it, MCP Inspector uses it, and CIMD support in clients is still
-   patchy. Open registration is rate-limited, and clients that never complete a grant are deleted.
+   patchy. Open registration is rate-limited, and clients left without a grant are deleted.
    (This revises #379's "CIMD first, DCR only if needed".)
 3. **Token lifetimes**, following the OAuth security BCP (RFC 9700) and OAuth 2.1 for public clients:
    - Access tokens: **1 hour**, opaque. They are looked up in the database on every request, as API
@@ -136,7 +136,7 @@ being accepted (we record and enforce it ourselves).
 | `/.well-known/oauth-authorization-server` | public | RFC 8414. |
 | `/oauth2/authorize` | authorization server, session | Reads the `SESSION` cookie. Signed out → SPA sign-in → back here. Consent → SPA page. |
 | `/oauth2/token` | authorization server, stateless | Form-encoded, no CSRF, no session. Claude allows 10 s here and 30 s on refresh. |
-| `/oauth2/register` | authorization server, stateless | Open, rate-limited per IP. |
+| `/oauth2/register` | authorization server, stateless | Open, rate-limited per IP and overall. |
 | `/oauth2/revoke` | authorization server, stateless | RFC 7009, so a client can disconnect itself. |
 | `/mcp` | external API chain | Unchanged except: `401` carries `WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource/mcp"`, and the bearer filter also resolves OAuth tokens. |
 
@@ -169,14 +169,39 @@ it does API tokens. Text columns follow the `LONGVARCHAR` rule; the library's ow
 
 ### Client registration
 
-- **CIMD**: a `client_id` that is an `https` URL is fetched, and its document must name the same
-  `client_id`; its `redirect_uris` are then matched exactly as for any client. The fetch is a
-  request to an address the client picked, so it goes through the same address guard as
-  `IcsFetcher` (resolved addresses checked in OkHttp's `Dns` hook, redirects followed by hand),
-  pulled out into a shared fetcher; never `RestClient`, and no Apache HttpClient 5 on the
-  classpath. Capped size, short timeouts, cached for a day.
-- **Dynamic registration**: public clients only (`none`); confidential clients aren't needed by
-  any MCP client we target. Rate-limited per IP; clients with no grant after 24 hours are deleted.
+- **CIMD** (`McpRegisteredClientRepository`, `ClientMetadataDocuments`; draft -03): a `client_id`
+  that is an `https` URL is fetched, and its document must name the same `client_id` (compared as
+  strings, no normalization). The URL must have a path other than `/` and no user info, fragment or
+  dot segments. The document must not carry a secret or ask for a secret-based auth method, must
+  allow the code grant if it lists grants, and its `redirect_uris` follow the same rules as a
+  dynamic registration's; they are then matched exactly, as for any client.
+  - The fetch is a request to an address whoever starts an authorization picked, so it goes through
+    `GuardedHttpClient` (`dev.itayp.tasker.net`), shared with `IcsFetcher`: resolved addresses checked
+    in OkHttp's `Dns` hook, public addresses only, no proxy, never `RestClient`, and no Apache
+    HttpClient 5 on the classpath. Unlike a calendar, redirects are **not** followed (the draft
+    forbids it), only `200` counts, the body is capped at the draft's recommended 5 KB, and the whole
+    request at 5 seconds.
+  - The `oauth_client` row is a cache, fetched again when it expires: after the response's
+    `Cache-Control` `max-age`, clamped between 5 minutes and a day (a day when it says nothing;
+    `metadata_expires_at`, changeset 032). A transient failure (timeout, unreachable, `5xx`, `429`)
+    keeps an expired copy in use; anything else makes the client unknown, so the authorization
+    endpoint answers `400` without redirecting, and refreshes get `invalid_client`.
+  - One host is fetched at most 20 times in 10 minutes, so authorization requests can't make the
+    server hammer a site. Over that, a client whose copy has run out is unknown until it may be
+    fetched again (a stale copy may be stale because its document went away).
+- **Dynamic registration** (`McpClientRegistration.kt`): open, public clients only. A request for a
+  secret-based auth method gets `none` back rather than an error (RFC 7591 lets the server replace
+  values), and a requested `scope` is ignored: every client may ask for all three, and the user
+  decides at consent. Redirect URIs: 1 to 10, `https`, `http` on `localhost` or a loopback IP, or a
+  private-use scheme (`cursor://…`), never a fragment or a scheme like `javascript:` or `file:`.
+  Rate-limited to 10 registrations per client IP per hour and 500 a day overall (`429`).
+- **Cleanup**: a client with no grant left is deleted a day after it was registered or first
+  cached, by the daily job. That covers registrations that never connected and clients whose
+  connections all ended; a metadata-document client is fetched again on next use, and a dynamic
+  one registers again (clients do that on `invalid_client`).
+- The metadata, token, revocation and registration endpoints answer CORS from any origin, without
+  credentials, for browser-based clients such as MCP Inspector's web UI. The authorization endpoint
+  is navigated to, so it needs none.
 - Client names are self-asserted either way, so the consent page shows the redirect URI's host
   (or the CIMD URL's host) next to the name, and that host is what a user should trust.
 
@@ -207,7 +232,7 @@ Working days of focused work; the total excludes phase 0.
 | 0 | Trial run (done) | — |
 | 1 | Storage, token generator, our `OAuth2AuthorizationService`, refresh for public clients, replay detection, `iss`, metadata customizer, the authorization server chain, `localhost` redirects (done) | 2.5–3.5 |
 | 2 | Resource side: bearer filter for both token kinds, resource binding, protected resource metadata, `WWW-Authenticate`; tests that an OAuth token is refused on `/api/v1` and `/api/external` (in `McpOAuthIntegrationTest`, which has the flag on) (done) | 1–1.5 |
-| 3 | Client registration: CIMD with the shared guarded fetcher, dynamic registration validator, rate limit, cleanup job | 2–2.5 |
+| 3 | Client registration: CIMD with the shared guarded fetcher, dynamic registration validator, rate limit, cleanup job (done) | 2–2.5 |
 | 4 | Consent page, sign-in hand-off, translations | 2–3 |
 | 5 | Settings → Connected apps; account deletion | 1–1.5 |
 | 6 | Docs (`EXTERNAL-API.md`, `llms.txt`, server card), `DiscoveryIntegrationTest`, an end-to-end flow test; the ops repo's Nginx passes the new paths | 1.5–2 |
