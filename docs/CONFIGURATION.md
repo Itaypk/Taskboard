@@ -351,6 +351,14 @@ up to a week if Google can't be reached). No user data goes with the request.
 - `TASKER_HOLIDAY_CALENDARS_ENABLED` — toggle holidays (default: `true`). Like calendars, it only
   shows when AI is configured. Turn it off on an instance that mustn't call out to Google.
 
+## OAuth for MCP clients (`McpOAuthProperties`, GitHub issue #379)
+
+- `TASKER_MCP_OAUTH_ENABLED` — turns on Backlog as an OAuth authorization server for MCP clients
+  (default `false`; plan and status in `docs/MCP-OAUTH.md`). Off, none of its endpoints or metadata
+  exist. Leave it off until the consent page and Settings → Connected apps have landed. The lifetimes
+  (`tasker.mcp.oauth.access-token-lifetime` 1 h, `idle-lifetime` 30 d, `max-lifetime` 365 d,
+  `refresh-reuse-grace` 10 s) have no environment variable of their own.
+
 ## Frontend
 
 The SPA reads no `VITE_*` variables: everything instance-specific (login methods, name, contact

@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        OAuth for MCP clients (#379, docs/MCP-OAUTH.md). Backlog is the authorization server; these
+        tables replace the library's own JDBC schema, which stores tokens in plaintext.
+
+          - oauth_client : clients that can ask for a grant, registered dynamically (RFC 7591) or
+                           resolved from a Client ID Metadata Document (then client_id is its URL
+                           and this row is a cache of the fetched document).
+          - oauth_grant  : one authorization flow, from the authorization request to a connection
+                           the user can see and revoke. request_json keeps the pending request
+                           (redirect URI, PKCE challenge) the code exchange checks against.
+          - oauth_token  : every secret issued under a grant, by SHA-256 hash only (CapabilityTokens):
+                           consent state, authorization code, access and refresh tokens. A refresh
+                           token rotated out stays, with rotated_at set, so a replay can be detected.
+
+        No user content lives here, so nothing needs at-rest encryption.
+    -->
+    <changeSet id="031-1-oauth-client" author="tasker">
+        <createTable tableName="oauth_client">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="client_id" type="VARCHAR(512)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_oauth_client_client_id"/>
+            </column>
+            <column name="client_name" type="VARCHAR(200)"/>
+            <!-- One URI per line. -->
+            <column name="redirect_uris" type="LONGVARCHAR">
+                <constraints nullable="false"/>
+            </column>
+            <column name="kind" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_used_at" type="TIMESTAMP"/>
+            <column name="metadata_fetched_at" type="TIMESTAMP"/>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="031-2-oauth-grant" author="tasker">
+        <createTable tableName="oauth_grant">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="client_ref" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Space-separated, as OAuth writes scopes. -->
+            <column name="scope" type="VARCHAR(64)"/>
+            <column name="resource" type="VARCHAR(512)"/>
+            <column name="request_json" type="LONGVARCHAR"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_used_at" type="TIMESTAMP"/>
+            <!-- When the connection lapses unless refreshed; null until the first token is issued. -->
+            <column name="expires_at" type="TIMESTAMP"/>
+            <column name="revoked_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <!-- Settings listing + account-deletion cleanup. -->
+        <createIndex tableName="oauth_grant" indexName="idx_oauth_grant_user">
+            <column name="user_id"/>
+        </createIndex>
+        <createIndex tableName="oauth_grant" indexName="idx_oauth_grant_client">
+            <column name="client_ref"/>
+        </createIndex>
+
+        <addForeignKeyConstraint
+                baseTableName="oauth_grant"
+                baseColumnNames="user_id"
+                constraintName="fk_oauth_grant_user"
+                referencedTableName="users"
+                referencedColumnNames="id"/>
+        <addForeignKeyConstraint
+                baseTableName="oauth_grant"
+                baseColumnNames="client_ref"
+                constraintName="fk_oauth_grant_client"
+                referencedTableName="oauth_client"
+                referencedColumnNames="id"/>
+    </changeSet>
+
+    <changeSet id="031-3-oauth-token" author="tasker">
+        <createTable tableName="oauth_token">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="grant_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <!-- STATE, CODE, ACCESS or REFRESH. -->
+            <column name="kind" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="token_hash" type="VARCHAR(64)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_oauth_token_hash"/>
+            </column>
+            <column name="scope" type="VARCHAR(64)"/>
+            <column name="issued_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expires_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="invalidated_at" type="TIMESTAMP"/>
+            <column name="rotated_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createIndex tableName="oauth_token" indexName="idx_oauth_token_grant">
+            <column name="grant_id"/>
+        </createIndex>
+
+        <addForeignKeyConstraint
+                baseTableName="oauth_token"
+                baseColumnNames="grant_id"
+                constraintName="fk_oauth_token_grant"
+                referencedTableName="oauth_grant"
+                referencedColumnNames="id"/>
+    </changeSet>
+
+</databaseChangeLog>

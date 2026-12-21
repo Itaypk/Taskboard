@@ -5,18 +5,25 @@ clients that can't take a pasted token (claude.ai and ChatGPT connectors, and th
 #378) can connect on the user's behalf. Bearer API tokens stay as they are; this adds a second
 way to obtain a credential for `/mcp`, nothing else.
 
-Status: **planned**. Phase 0's integration test is done; its findings are below, and the test is
-on the `claude/mcp-oauth-spike` branch (throwaway, not for merging). Taking MCP Inspector through
+Status: **phase 1 built**, behind `tasker.mcp.oauth.enabled` (off). Phase 0's integration test
+found what the library covers; its findings are below, and the test is on the
+`claude/mcp-oauth-spike` branch (throwaway, not for merging). Taking MCP Inspector through
 the flow moved to phase 7, since it needs phases 1–2. Requirements change quickly
 (the research in #378 is from November 2026), so re-check the MCP authorization spec and the
 directories' docs before each phase.
 
 ## Why now
 
-Bearer tokens cover developer clients (Claude Code, Cursor, MCP Inspector with a pasted token).
-They don't cover the web assistants: a custom connector in claude.ai or ChatGPT needs OAuth or no
-auth at all (static headers are a limited organization beta). So without this, a user of either
-can't connect Backlog, directory or not.
+Bearer tokens cover developer clients (Claude Code, Cursor, MCP Inspector with a pasted token),
+and since late 2026 claude.ai too: its custom connectors take a static `Authorization` header on
+every plan, Free included ([Claude's connector auth docs](https://claude.com/docs/connectors/building/authentication)).
+What a pasted token can't reach:
+
+- **ChatGPT**, which takes OAuth or nothing: no API keys, no custom headers.
+- **The directories** (#378), which need OAuth from both vendors.
+- **People who won't copy a token around.** OAuth is a sign-in and a consent screen.
+
+So OAuth is mostly a ChatGPT and directory play now, plus a friendlier way in on claude.ai.
 
 The counter-argument stands too: `tasker.mcp.calls` was meant to measure demand first, and it has
 no data yet because the MCP server isn't deployed. Deploying #257 with bearer tokens while this
@@ -41,9 +48,15 @@ is built keeps that signal coming.
      safeguard the BCP asks for). A grant expires after **30 days unused**, and in any case
      **365 days** after consent, matching the session's absolute lifetime
      (`tasker.session.max-lifetime`); the user then consents again.
-   - Replay detection has a **grace window of a few seconds**: the token just rotated out is
-     accepted once more inside it (returning the same new pair), so a client that refreshes twice
-     concurrently isn't disconnected. Outside the window, a replay revokes the grant.
+   - Replay detection has a **grace window of 10 seconds**: the token just rotated out is
+     accepted again inside it, so a client that refreshes twice in a row isn't disconnected. It
+     gets a fresh pair, and the pair the first refresh handed out keeps working, since the client
+     may have kept either. (Returning the same pair, as first planned, would need the plaintext,
+     and only hashes are stored.) Outside the window, a replay revokes the grant.
+   - Two refreshes with the same token that **overlap** (the second arrives while the first is
+     still running) both fail, and the grant is revoked. That's the library's single-use registry
+     (RFC 6749 says a refresh token is processed once at any time), not something we added. If a
+     client turns out to do this, phase 7 will show it.
    - Authorization codes: single use, **5 minutes** (the library default).
 4. **Only claimed accounts can connect.** A demo account is reclaimed after inactivity, and its
    connected app would stop working without explanation. The consent page asks the user to claim the
@@ -107,6 +120,7 @@ Needs our code (all included in the estimates below):
 | **Metadata advertises things we don't do**: `client_credentials` and token exchange, `jwks_uri`, mTLS and DPoP, and not `none` among the token endpoint's auth methods. | A metadata customizer that states only what we support, plus `client_id_metadata_document_supported`. |
 | **The consent page is the library's own** (Bootstrap from a CDN, client ids and user UUIDs). | Our SPA consent page via `consentPage(...)` (phase 4). |
 | **The `WWW-Authenticate` header points at protected resource metadata that isn't served.** | We serve RFC 9728 metadata for `/mcp` ourselves (phase 2). |
+| **`localhost` redirects must match exactly**, port included: the library allows any port only for loopback IP literals (`127.0.0.1`, `[::1]`). Claude Code's metadata document declares `http://localhost/callback` and redirects to an ephemeral port. (The trial run only tried `127.0.0.1`; found reviewing Claude's docs afterwards.) | A request validator that also matches `localhost` on any port (`McpAuthorizationRequestValidator`). |
 
 Not checked in the trial run: Jackson 3 serialization of the authorization state (we store it
 ourselves, so the library's JSON mixins don't come into it), and the `resource` parameter beyond
@@ -132,15 +146,23 @@ The authorization server chain goes ahead of the session chain, matching only it
 The issuer is `TASKER_APP_BASE_URL`. Self-hosted instances get all of this with no extra
 configuration; the `standalone` profile must keep working with none.
 
-### Storage (Liquibase, from changeset 031)
+### Storage (Liquibase changeset 031)
 
-- `oauth_client`: registered clients, both kinds. Dynamic ones carry `registered_at` and
-  `last_used_at` for cleanup; CIMD ones are a cache of the fetched document with `fetched_at`.
-- `oauth_grant`: one row per user and client: granted scope, resource, `created_at`,
-  `last_used_at`, `revoked_at`. This is what Settings lists and revokes.
-- `oauth_token`: SHA-256 hash, kind (code / access / refresh / rotated-out refresh), grant id,
-  expiry. Pending authorization state (the code's PKCE challenge, redirect URI, requested scope)
-  lives with the code and is deleted on exchange or expiry.
+- `oauth_client`: registered clients, both kinds (`kind` = `DYNAMIC` or `CIMD`), with
+  `created_at` and `last_used_at` for cleanup; CIMD ones are a cache of the fetched document with
+  `metadata_fetched_at`. Only identity and redirect URIs are stored; the policy (public, code and
+  refresh grants, all three scopes allowed, consent every time) is applied in code.
+- `oauth_grant`: one row per authorization flow, which becomes a connection once tokens are issued:
+  granted scope, resource, the pending authorization request (redirect URI, PKCE challenge) as
+  JSON, `created_at`, `last_used_at`, `expires_at` (the newest refresh token's), `revoked_at`.
+  Connecting the same client twice makes two rows; Settings can group them by client.
+- `oauth_token`: SHA-256 hash, kind (consent state / code / access / refresh), grant id, scope,
+  expiry, `invalidated_at`, and for refresh tokens `rotated_at`. Rotated-out refresh tokens stay
+  until their grant goes, since they're what detects a replay.
+
+A daily job deletes states, codes and access tokens a day past expiry, and grants (with their
+tokens) a week after they were revoked or lapsed, or a day after a flow was started and never
+finished.
 
 `AccountService.deleteUserData` clears grants and tokens. The data export leaves them out, as
 it does API tokens. Text columns follow the `LONGVARCHAR` rule; the library's own DDL isn't used.
@@ -183,7 +205,7 @@ Working days of focused work; the total excludes phase 0.
 | # | Phase | Days |
 |---|---|---|
 | 0 | Trial run (done) | — |
-| 1 | Storage, token generator, our `OAuth2AuthorizationService`, refresh for public clients, replay detection, `iss`, metadata customizer, the authorization server chain | 2.5–3.5 |
+| 1 | Storage, token generator, our `OAuth2AuthorizationService`, refresh for public clients, replay detection, `iss`, metadata customizer, the authorization server chain, `localhost` redirects (done) | 2.5–3.5 |
 | 2 | Resource side: bearer filter for both token kinds, resource binding, protected resource metadata, `WWW-Authenticate`; `ExternalApiSecurityIntegrationTest` cases (an OAuth token refused on `/api/v1` and `/api/external`) | 1–1.5 |
 | 3 | Client registration: CIMD with the shared guarded fetcher, dynamic registration validator, rate limit, cleanup job | 2–2.5 |
 | 4 | Consent page, sign-in hand-off, translations | 2–3 |
@@ -194,6 +216,14 @@ Working days of focused work; the total excludes phase 0.
 
 Deferred, tracked in #379 until picked up: scope step-up (about a day; see decision 6),
 confidential clients, token introspection.
+
+Open for phase 2: whether to list `offline_access` in `scopes_supported`. Claude appends it to the
+requested scope when it's listed; we issue refresh tokens without it, so leaving it out is simpler
+unless a client turns out to need it.
+
+Also for phase 4: narrowing works only among the scopes the client requested (the library
+intersects consent with the request), so a client asking for `plan` alone can't be narrowed to
+`write`. Since our scopes nest, the consent step needs to accept any level up to the requested one.
 
 **Everything sits behind a switch, `tasker.mcp.oauth.enabled`, off by default**, until phases 4
 and 5 land. Serving any of it early isn't dark: a client that gets a `401` and finds no protected

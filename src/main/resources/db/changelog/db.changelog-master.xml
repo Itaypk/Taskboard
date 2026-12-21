@@ -34,5 +34,6 @@
     <include file="db/changelog/changesets/028-task-decline-count.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/changesets/029-task-helper.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/changesets/030-one-off-event-reminder.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/changesets/031-mcp-oauth.xml" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>
