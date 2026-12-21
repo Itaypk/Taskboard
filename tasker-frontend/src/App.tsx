@@ -26,6 +26,7 @@ const EmailLoginConfirmPage = lazy(() => import('./auth/EmailLoginConfirmPage').
 const EmailVerifyConfirmPage = lazy(() => import('./auth/EmailVerifyConfirmPage').then(m => ({ default: m.EmailVerifyConfirmPage })));
 const DigestUnsubscribePage = lazy(() => import('./auth/DigestUnsubscribePage').then(m => ({ default: m.DigestUnsubscribePage })));
 const InvitePage = lazy(() => import('./auth/InvitePage').then(m => ({ default: m.InvitePage })));
+const ConnectPage = lazy(() => import('./auth/ConnectPage').then(m => ({ default: m.ConnectPage })));
 const TermsPage = lazy(() => import('./auth/PolicyPage').then(m => ({ default: m.TermsPage })));
 const PrivacyPage = lazy(() => import('./auth/PolicyPage').then(m => ({ default: m.PrivacyPage })));
 const AboutPage = lazy(() => import('./auth/PolicyPage').then(m => ({ default: m.AboutPage })));
@@ -76,6 +77,7 @@ export default function App() {
         <Route path="/email-login" element={<Lazy><EmailLoginConfirmPage /></Lazy>} />
         <Route path="/email-verify" element={<Lazy><EmailVerifyConfirmPage /></Lazy>} />
         <Route path="/invite" element={<Lazy><InvitePage /></Lazy>} />
+        <Route path="/connect" element={<Lazy><ConnectPage /></Lazy>} />
         <Route path="/digest/unsubscribe" element={<Lazy><DigestUnsubscribePage /></Lazy>} />
         <Route path="/" element={<AuthShell />} />
         <Route path="/settings" element={<AuthShell />} />

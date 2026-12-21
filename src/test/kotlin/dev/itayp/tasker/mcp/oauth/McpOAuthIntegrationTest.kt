@@ -48,7 +48,7 @@ abstract class McpOAuthFlowSupport {
     @Autowired lateinit var appProperties: AppProperties
 
     lateinit var clientId: String
-    private lateinit var session: String
+    lateinit var session: String
 
     private val http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build()
 
@@ -123,10 +123,17 @@ abstract class McpOAuthFlowSupport {
         return send(request)
     }
 
-    /** Consents on the library's page (ours replaces it in phase 4) and returns the redirect. */
-    fun consent(page: HttpResponse<String>, scopes: List<String>): HttpResponse<String> {
-        assertThat(page.statusCode()).isEqualTo(200)
-        val state = Regex("name=\"state\" value=\"([^\"]+)\"").find(page.body())!!.groupValues[1]
+    /** The state the authorization endpoint handed to the consent page, asserting it went there. */
+    fun consentState(authorization: HttpResponse<String>): String {
+        assertThat(authorization.statusCode()).describedAs(authorization.body()).isEqualTo(302)
+        val location = authorization.headers().firstValue("location").orElseThrow()
+        assertThat(URI(location).path).isEqualTo(CONNECT_PAGE)
+        return queryParam(location, "state")!!
+    }
+
+    /** Posts the consent form the way the SPA's consent page does, and returns the redirect. */
+    fun consent(authorization: HttpResponse<String>, scopes: List<String>): HttpResponse<String> {
+        val state = consentState(authorization)
         val body = (listOf("client_id" to clientId, "state" to state) + scopes.map { "scope" to it }).toTypedArray()
         return postForm("/oauth2/authorize", form(*body), cookie = session)
     }
@@ -168,9 +175,10 @@ abstract class McpOAuthFlowSupport {
         return send(request)
     }
 
-    fun get(path: String, bearer: String? = null): HttpResponse<String> {
+    fun get(path: String, bearer: String? = null, cookie: String? = null): HttpResponse<String> {
         val request = HttpRequest.newBuilder(url(path))
         bearer?.let { request.header("Authorization", "Bearer $it") }
+        cookie?.let { request.header("Cookie", it) }
         return send(request)
     }
 
@@ -393,9 +401,88 @@ class McpOAuthIntegrationTest : McpOAuthFlowSupport() {
         assertThat(listTools(first["access_token"].asString()).statusCode()).isEqualTo(200)
     }
 
+    // The browser's part (phase 4)
+
     @Test
-    fun `a signed-out browser is refused for now`() {
-        assertThat(authorize(signedIn = false).statusCode()).isEqualTo(401)
+    fun `a signed-out browser is sent to sign in, and back to the same authorization afterwards`() {
+        val response = authorize(signedIn = false)
+
+        assertThat(response.statusCode()).isEqualTo(302)
+        val location = response.headers().firstValue("location").orElseThrow()
+        assertThat(URI(location).path).isEqualTo(CONNECT_PAGE)
+        val next = queryParam(location, "next")!!
+        assertThat(next).startsWith("/oauth2/authorize?")
+        assertThat(queryParam(next, "client_id")).isEqualTo(clientId)
+        assertThat(queryParam(next, "code_challenge")).isEqualTo(challenge)
+        assertThat(queryParam(next, "resource")).isEqualTo(resource)
+    }
+
+    @Test
+    fun `the consent page learns who is asking and for what, and only for its own user`() {
+        val state = consentState(authorize(scope = "read write"))
+
+        val details = json.readTree(get("/api/oauth/consent?state=" + URLEncoder.encode(state, Charsets.UTF_8), cookie = session).body())
+        val someoneElse = get("/api/oauth/consent?state=" + URLEncoder.encode(state, Charsets.UTF_8))
+        val unknown = get("/api/oauth/consent?state=nope", cookie = session)
+
+        assertThat(details["clientName"].asString()).isEqualTo("Test client")
+        assertThat(details["localApp"].asBoolean()).isTrue()
+        assertThat(details["requestedScope"].asString()).isEqualTo("write")
+        assertThat(details["claimed"].asBoolean()).isTrue()
+        assertThat(someoneElse.statusCode()).isEqualTo(401)
+        assertThat(unknown.statusCode()).isEqualTo(404)
+    }
+
+    @Test
+    fun `a client asking only for plan can still be narrowed to write`() {
+        val location = consent(authorize(scope = "plan"), listOf("write")).headers().firstValue("location").orElseThrow()
+
+        assertThat(tokens(exchange(queryParam(location, "code")!!))["scope"].asString()).isEqualTo("write")
+    }
+
+    @Test
+    fun `a client naming no scope is offered all three`() {
+        val state = consentState(authorize(scope = ""))
+
+        val details = json.readTree(get("/api/oauth/consent?state=" + URLEncoder.encode(state, Charsets.UTF_8), cookie = session).body())
+        assertThat(details["requestedScope"].asString()).isEqualTo("plan")
+    }
+
+    @Test
+    fun `the consent page's own post gets the redirect as JSON, which the CSP's form-action can't block`() {
+        val state = consentState(authorize())
+
+        val response = send(
+            HttpRequest.newBuilder(url("/oauth2/authorize"))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .header("Accept", "application/json")
+                .header("Cookie", session)
+                .POST(HttpRequest.BodyPublishers.ofString(form("client_id" to clientId, "state" to state, "scope" to "read"))),
+        )
+
+        assertThat(response.statusCode()).isEqualTo(200)
+        val redirect = json.readTree(response.body())["redirect"].asString()
+        assertThat(redirect).startsWith("http://localhost:53682/callback?")
+        assertThat(tokens(exchange(queryParam(redirect, "code")!!))["scope"].asString()).isEqualTo("read")
+    }
+
+    @Test
+    fun `denying sends the client access_denied`() {
+        val location = consent(authorize(), emptyList()).headers().firstValue("location").orElseThrow()
+
+        assertThat(location).startsWith("http://localhost:53682/callback?")
+        assertThat(queryParam(location, "error")).isEqualTo("access_denied")
+    }
+
+    @Test
+    fun `an account that isn't claimed can't connect`() {
+        jdbc.update("UPDATE users SET claimed = false WHERE id = ?", DEV_USER_ID)
+        try {
+            val location = consent(authorize(), listOf("read")).headers().firstValue("location").orElseThrow()
+            assertThat(queryParam(location, "error")).isEqualTo("access_denied")
+        } finally {
+            jdbc.update("UPDATE users SET claimed = true WHERE id = ?", DEV_USER_ID)
+        }
     }
 
     // Client registration (phase 3)
@@ -497,11 +584,11 @@ class McpOAuthIntegrationTest : McpOAuthFlowSupport() {
     fun `an expired copy stays in use through a transient failure, not a permanent one`() {
         whenever(documents.fetch(documentUrl)).thenReturn(document())
         clientId = documentUrl
-        assertThat(authorize().statusCode()).isEqualTo(200)
+        consentState(authorize())
         jdbc.update("UPDATE oauth_client SET metadata_expires_at = ? WHERE client_id = ?", java.sql.Timestamp(0), documentUrl)
 
         whenever(documents.fetch(documentUrl)).thenThrow(ClientMetadataDocuments.Failure("fetch failed: TIMEOUT", transient = true))
-        assertThat(authorize().statusCode()).isEqualTo(200)
+        consentState(authorize())
 
         // doThrow: stubbing through a call would run the previous stub and throw.
         doThrow(ClientMetadataDocuments.Failure("status 410", transient = false)).whenever(documents).fetch(documentUrl)

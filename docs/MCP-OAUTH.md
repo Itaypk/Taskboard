@@ -5,7 +5,7 @@ clients that can't take a pasted token (claude.ai and ChatGPT connectors, and th
 #378) can connect on the user's behalf. Bearer API tokens stay as they are; this adds a second
 way to obtain a credential for `/mcp`, nothing else.
 
-Status: **phases 1–3 built**, behind `tasker.mcp.oauth.enabled` (off). Phase 0's integration test
+Status: **phases 1–4 built**, behind `tasker.mcp.oauth.enabled` (off). Phase 0's integration test
 found what the library covers; its findings are below, and the test is on the
 `claude/mcp-oauth-spike` branch (throwaway, not for merging). Taking MCP Inspector through
 the flow moved to phase 7, since it needs phases 1–2. Requirements change quickly
@@ -118,7 +118,7 @@ Needs our code (all included in the estimates below):
 | **Signed-out browsers get `401 Bearer`** on `/oauth2/authorize` (the resource server's entry point), not a sign-in page. | An entry point that sends HTML requests to the SPA's sign-in with the authorization URL as `next`. |
 | **No `iss` on the authorization response** (RFC 9207), which 2026-07-28 clients validate. | A custom authorization response handler that adds it, and `authorization_response_iss_parameter_supported: true` in the metadata. |
 | **Metadata advertises things we don't do**: `client_credentials` and token exchange, `jwks_uri`, mTLS and DPoP, and not `none` among the token endpoint's auth methods. | A metadata customizer that states only what we support, plus `client_id_metadata_document_supported`. |
-| **The consent page is the library's own** (Bootstrap from a CDN, client ids and user UUIDs). | Our SPA consent page via `consentPage(...)` (phase 4). |
+| **The consent page is the library's own** (Bootstrap from a CDN, client ids and user UUIDs). | Our SPA consent page via `consentPage(...)` (phase 4, `/connect`). |
 | **The `WWW-Authenticate` header points at protected resource metadata that isn't served.** | We serve RFC 9728 metadata for `/mcp` ourselves (phase 2). |
 | **`localhost` redirects must match exactly**, port included: the library allows any port only for loopback IP literals (`127.0.0.1`, `[::1]`). Claude Code's metadata document declares `http://localhost/callback` and redirects to an ephemeral port. (The trial run only tried `127.0.0.1`; found reviewing Claude's docs afterwards.) | A request validator that also matches `localhost` on any port (`McpAuthorizationRequestValidator`). |
 
@@ -207,16 +207,38 @@ it does API tokens. Text columns follow the `LONGVARCHAR` rule; the library's ow
 
 ### Consent page (SPA)
 
-A new top-level route (in `SpaForwardController` too). The authorization server's sign-in entry
-point sends a signed-out browser there with the authorization URL. The route renders `LoginPage`
-with `next` set to that URL. Google and Telegram follow `next` with a server redirect and the email
-magic link with `window.location.replace`, both full page loads that keep the query string, so
-signing up from inside the flow mostly comes for free. Password login doesn't use `next`. The route
-re-renders signed in, and then sends the browser to the authorization URL itself, the way
-`InvitePage` continues after sign-in. Signed in to an
-unclaimed account, it asks the user to claim it first (decision 4). Otherwise: the client's name
-and host, the requested scope with a picker to narrow it, Allow / Deny. Strings in all four
-launched languages plus en-GB overrides where spelling differs; logical CSS properties.
+`/connect` (`auth/ConnectPage.tsx`, also in `SpaForwardController`) serves both browser steps:
+
+- **Sign-in.** A signed-out browser at the authorization endpoint is redirected to
+  `/connect?next=<the authorization URL>` (`McpSignInEntryPoint`). The route renders `LoginPage`
+  with that `next`. Google and Telegram follow `next` with a server redirect and the email magic
+  link with `window.location.replace`, both full page loads that keep the query string. After a
+  password or demo sign-in the page re-renders signed in and sends the browser there itself. `next`
+  must start with `/oauth2/authorize?`.
+- **Consent.** The library redirects to `/connect?client_id&state&scope` (`consentPage`). The page
+  asks `GET /api/oauth/consent?state=…` (`McpConsentController`, session chain) for:
+  - the client's name;
+  - the host to judge it by (the metadata document's host, else the redirect URI's, or "an app on
+    this computer" for loopback);
+  - the widest requested scope;
+  - whether the account is claimed.
+
+  The `state` finds an authorization only for the user who started it; anything else is a 404.
+- **What the page offers.** It shows a scope picker up to the requested level, Allow and Don't
+  allow. An unclaimed account is asked to save itself first and offered only Don't allow (decision
+  4). `ClaimedAccountsOnly` is the server's backstop: it turns an unclaimed account's consent into
+  `access_denied`.
+- **The answer is a `fetch`, not a form post.** The hosted CSP has `form-action 'self'`, which
+  browsers also apply to the redirects after a form submission, so a native post would be stopped
+  on its way to the app's redirect URI. With `Accept: application/json` the authorization endpoint
+  answers `{"redirect": "…"}` instead of a `302` (`IssuerAuthorizationResponseHandlers`), and the
+  page navigates there. Denying posts no scope, which the library turns into `access_denied`.
+- **Scopes nest at the request.** `NestedScopeRequestConverter` widens an authorization request to
+  every scope up to the widest it named, and to all three when it named none. That is how a client
+  asking for `plan` alone can be narrowed to `write`: the library only lets consent grant requested
+  scopes.
+- **Strings** are in all four launched languages (no en-GB spelling differences), and the CSS uses
+  logical properties.
 
 ### Settings
 
@@ -233,7 +255,7 @@ Working days of focused work; the total excludes phase 0.
 | 1 | Storage, token generator, our `OAuth2AuthorizationService`, refresh for public clients, replay detection, `iss`, metadata customizer, the authorization server chain, `localhost` redirects (done) | 2.5–3.5 |
 | 2 | Resource side: bearer filter for both token kinds, resource binding, protected resource metadata, `WWW-Authenticate`; tests that an OAuth token is refused on `/api/v1` and `/api/external` (in `McpOAuthIntegrationTest`, which has the flag on) (done) | 1–1.5 |
 | 3 | Client registration: CIMD with the shared guarded fetcher, dynamic registration validator, rate limit, cleanup job (done) | 2–2.5 |
-| 4 | Consent page, sign-in hand-off, translations | 2–3 |
+| 4 | Consent page, sign-in hand-off, translations (done) | 2–3 |
 | 5 | Settings → Connected apps; account deletion | 1–1.5 |
 | 6 | Docs (`EXTERNAL-API.md`, `llms.txt`, server card), `DiscoveryIntegrationTest`, an end-to-end flow test; the ops repo's Nginx passes the new paths | 1.5–2 |
 | 7 | Interop on a public host: MCP Inspector, Claude Code, a claude.ai custom connector, ChatGPT | 1–2 |
@@ -253,10 +275,6 @@ token is refused like an unknown one. The `401` on `/mcp` carries
 sent, so a client refreshes rather than starting over; other paths keep a bare `401`. The challenge
 names no `scope`, so clients ask for all three and the user picks at consent. A refresh doesn't cut
 off the previous access token: it runs out within the hour.
-
-Also for phase 4: narrowing works only among the scopes the client requested (the library
-intersects consent with the request), so a client asking for `plan` alone can't be narrowed to
-`write`. Since our scopes nest, the consent step needs to accept any level up to the requested one.
 
 **Everything sits behind a switch, `tasker.mcp.oauth.enabled`, off by default**, until phases 4
 and 5 land. Serving any of it early isn't dark: a client that gets a `401` and finds no protected

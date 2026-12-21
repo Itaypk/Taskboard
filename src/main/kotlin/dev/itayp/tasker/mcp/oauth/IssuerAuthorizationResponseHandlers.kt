@@ -3,6 +3,7 @@ package dev.itayp.tasker.mcp.oauth
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.AuthenticationException
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException
@@ -21,6 +22,11 @@ import org.springframework.web.util.UriUtils
  * discovered, which defeats authorization server mix-up; ChatGPT uses its stable client identity
  * only with servers that send it. The metadata advertises it
  * (`authorization_response_iss_parameter_supported`).
+ *
+ * The SPA's consent page posts with `Accept: application/json` and gets the redirect as JSON
+ * (`{"redirect": "…"}`) to navigate to itself. A native form post can't be used: the hosted CSP's
+ * `form-action 'self'` also applies to the redirects that follow a form submission, so the browser
+ * would refuse to go on to the app's redirect URI.
  */
 class IssuerAuthorizationResponseHandlers(private val issuer: String) {
 
@@ -40,7 +46,7 @@ class IssuerAuthorizationResponseHandlers(private val issuer: String) {
             .queryParam(OAuth2ParameterNames.CODE, requireNotNull(result.authorizationCode).tokenValue)
         result.state?.takeIf { it.isNotEmpty() }?.let { uri.queryParam(OAuth2ParameterNames.STATE, encode(it)) }
         uri.queryParam(ISS, encode(issuer))
-        redirectStrategy.sendRedirect(request, response, uri.build(true).toUriString())
+        answer(request, response, uri.build(true).toUriString())
     }
 
     private fun sendError(request: HttpServletRequest, response: HttpServletResponse, exception: AuthenticationException) {
@@ -57,8 +63,23 @@ class IssuerAuthorizationResponseHandlers(private val issuer: String) {
         error.uri?.takeIf { it.isNotEmpty() }?.let { uri.queryParam(OAuth2ParameterNames.ERROR_URI, encode(it)) }
         requestToken.state?.takeIf { it.isNotEmpty() }?.let { uri.queryParam(OAuth2ParameterNames.STATE, encode(it)) }
         uri.queryParam(ISS, encode(issuer))
-        redirectStrategy.sendRedirect(request, response, uri.build(true).toUriString())
+        answer(request, response, uri.build(true).toUriString())
     }
+
+    private fun answer(request: HttpServletRequest, response: HttpServletResponse, location: String) {
+        if (!wantsJson(request)) {
+            redirectStrategy.sendRedirect(request, response, location)
+            return
+        }
+        response.status = HttpStatus.OK.value()
+        response.contentType = MediaType.APPLICATION_JSON_VALUE
+        response.characterEncoding = Charsets.UTF_8.name()
+        response.writer.write("""{"redirect":"${location.replace("\\", "\\\\").replace("\"", "\\\"")}"}""")
+    }
+
+    /** The consent page's own post; the library's GET flow and anything else get a plain redirect. */
+    private fun wantsJson(request: HttpServletRequest) =
+        request.method == "POST" && request.getHeader("Accept")?.contains(MediaType.APPLICATION_JSON_VALUE) == true
 
     private fun encode(value: String) = UriUtils.encode(value, Charsets.UTF_8)
 

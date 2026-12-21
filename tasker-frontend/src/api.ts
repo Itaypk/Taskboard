@@ -309,6 +309,44 @@ export const fetchInvitationPreview = (token: string): Promise<InvitationPreview
 export const acceptInvitation = (token: string): Promise<AcceptedInvitation> =>
     apiRequest(`/invitations/${token}/accept`, { method: 'POST' });
 
+// --- OAuth consent for MCP clients (/connect) ---
+
+export type OAuthScope = 'read' | 'write' | 'plan';
+
+export interface OAuthConsentDetails {
+    /** Self-asserted by the client: always shown with [clientHost]. */
+    clientName: string | null;
+    clientHost: string | null;
+    /** The client redirects to this computer (a loopback address), so there's no host to vouch for it. */
+    localApp: boolean;
+    requestedScope: OAuthScope;
+    claimed: boolean;
+}
+
+/** The page shows its own error (an expired or someone else's request is a 404), so no toast. */
+export const fetchOAuthConsent = (state: string): Promise<OAuthConsentDetails> =>
+    request(`/api/oauth/consent?state=${encodeURIComponent(state)}`, {}, { emitErrors: false });
+
+/**
+ * Answers the consent request: [scope] to allow, none to deny. Resolves to where the browser goes
+ * next (the app's redirect URI, with a code or `access_denied`). Not a native form post: the
+ * hosted CSP's `form-action 'self'` would also block the redirect to the app that follows one, so
+ * the server answers this one with JSON and the page navigates itself.
+ */
+export async function answerOAuthConsent(clientId: string, state: string, scope?: OAuthScope): Promise<string> {
+    const body = new URLSearchParams({ client_id: clientId, state });
+    if (scope) body.set('scope', scope);
+    const res = await fetch('/oauth2/authorize', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+        body,
+    });
+    if (!res.ok) throw new Error(`Consent answer failed: HTTP ${res.status}`);
+    const { redirect } = await res.json() as { redirect: string };
+    return redirect;
+}
+
 // --- Tasks ---
 
 export type TaskStatusFilter = 'todo' | 'done' | 'all' | 'archived';
