@@ -7,11 +7,11 @@ import dev.itayp.tasker.ratelimit.InMemoryRateLimiter
 import dev.itayp.tasker.repository.OAuthClientRepository
 import dev.itayp.tasker.repository.OAuthGrantRepository
 import dev.itayp.tasker.repository.OAuthTokenRepository
+import dev.itayp.tasker.repository.UserRepository
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.annotation.Order
-import org.springframework.http.HttpStatus
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer
 import org.springframework.security.config.http.SessionCreationPolicy
@@ -20,12 +20,12 @@ import org.springframework.security.oauth2.server.authorization.OAuth2Authorizat
 import org.springframework.security.oauth2.jwt.BadJwtException
 import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationConsentAuthenticationProvider
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2ClientRegistrationAuthenticationProvider
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.access.intercept.AuthorizationFilter
-import org.springframework.security.web.authentication.HttpStatusEntryPoint
 import org.springframework.security.web.util.matcher.OrRequestMatcher
 import org.springframework.security.web.util.matcher.RequestMatcher
 import org.springframework.web.cors.CorsConfiguration
@@ -125,6 +125,7 @@ class McpOAuthConfiguration(
         authorizations: OAuth2AuthorizationService,
         consents: OAuth2AuthorizationConsentService,
         settings: AuthorizationServerSettings,
+        users: UserRepository,
     ): SecurityFilterChain {
         val responses = IssuerAuthorizationResponseHandlers(appProperties.baseUrl)
         val configurer = OAuth2AuthorizationServerConfigurer()
@@ -150,6 +151,14 @@ class McpOAuthConfiguration(
                         )
                         endpoint.authorizationResponseHandler(responses.success)
                         endpoint.errorResponseHandler(responses.failure)
+                        endpoint.consentPage(CONNECT_PAGE)
+                        endpoint.authorizationRequestConverters { converters ->
+                            converters.replaceAll(::NestedScopeRequestConverter)
+                        }
+                        endpoint.authenticationProviders { providers ->
+                            providers.filterIsInstance<OAuth2AuthorizationConsentAuthenticationProvider>()
+                                .forEach { it.setAuthorizationConsentCustomizer(ClaimedAccountsOnly(users)) }
+                        }
                     }
                     .clientAuthentication { client ->
                         client.authenticationConverter(PublicClientAuthenticationConverter(settings.tokenRevocationEndpoint))
@@ -188,9 +197,8 @@ class McpOAuthConfiguration(
             .csrf { it.disable() }
             // Spring Security's default `Cache-Control: no-store` stays on: RFC 6749 requires it on
             // token responses, and Nginx sets nothing on these paths.
-            // Signed out at the authorization endpoint: a plain 401 until the consent page (phase 4
-            // of docs/MCP-OAUTH.md) sends the browser to sign in and back.
-            .exceptionHandling { it.authenticationEntryPoint(HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)) }
+            // Signed out at the authorization endpoint: to the SPA's sign-in, and back here after.
+            .exceptionHandling { it.authenticationEntryPoint(McpSignInEntryPoint(settings.authorizationEndpoint)) }
         return http.build()
     }
 

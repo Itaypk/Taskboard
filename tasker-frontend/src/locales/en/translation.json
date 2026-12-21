@@ -395,6 +395,30 @@
       "acceptFailed": "We couldn’t accept this invitation. It may have expired or been revoked."
     }
   },
+  "connectPage": {
+    "loading": "Loading…",
+    "tag": "Connect an app",
+    "gone": {
+      "title": "This request has expired",
+      "body": "It may have been answered already, or it waited too long. Start connecting again from the app."
+    },
+    "backHome": "Go to {{appName}}",
+    "unnamedApp": "An unnamed app",
+    "title": "Allow {{clientName}} to use your {{appName}} account?",
+    "fromHost": "Requested through <strong>{{host}}</strong>. Only allow it if you just started connecting there.",
+    "fromLocalApp": "Requested by an app on this computer. Only allow it if you just started connecting there.",
+    "unclaimed": "Save your account first: open {{appName}}, add a way to sign in, then connect again from the app. Accounts that aren't saved are removed after a while, and the app would lose access with them.",
+    "body": "{{clientName}} will be able to act as you on every board you're a member of, within the access level you choose.",
+    "scopeLegend": "Access level",
+    "scopeHints": {
+      "read": "See your tasks, boards and weekly plan.",
+      "write": "Also add, change and complete tasks.",
+      "plan": "Also set your weekly plan, which puts time blocks on your calendar."
+    },
+    "allow": "Allow",
+    "deny": "Don't allow",
+    "revokeHint": "You can disconnect it any time in Settings."
+  },
   "scheduleTaskModal": {
     "scheduleTitle": "Schedule task",
     "rescheduleTitle": "Reschedule task",
