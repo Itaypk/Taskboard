@@ -20,6 +20,8 @@ import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.provisioning.InMemoryUserDetailsManager
 import dev.itayp.tasker.security.ApiTokenAuthenticationFilter
 import dev.itayp.tasker.security.ExternalScopeDeniedHandler
+import dev.itayp.tasker.mcp.oauth.McpBearerChallengeEntryPoint
+import dev.itayp.tasker.mcp.oauth.OAuthAccessTokenResolver
 import dev.itayp.tasker.service.ApiTokenService
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.security.web.SecurityFilterChain
@@ -108,13 +110,16 @@ class SecurityConfiguration(
     fun externalApiFilterChain(
         http: HttpSecurity,
         apiTokenServices: ObjectProvider<ApiTokenService>,
+        oauthTokens: ObjectProvider<OAuthAccessTokenResolver>,
     ): SecurityFilterChain {
         // The service is optional purely so `@WebMvcTest` slices keep working: they `@Import` this
         // class but have no service layer, and a hard dependency would fail every slice's context.
         // Without it the chain still matches and simply accepts no credential — the right default
         // for slices, which never call this API. The running application always has the `@Service`,
         // and `ExternalApiSecurityIntegrationTest` covers the real wiring.
-        val tokenFilter = apiTokenServices.getIfAvailable()?.let { ApiTokenAuthenticationFilter(it) }
+        // The OAuth resolver exists only while MCP OAuth is on (`McpOAuthConfiguration`).
+        val oauthResolver = oauthTokens.getIfAvailable()
+        val tokenFilter = apiTokenServices.getIfAvailable()?.let { ApiTokenAuthenticationFilter(it, oauthResolver) }
         http {
             securityMatcher("/api/external/**", "/mcp")
             authorizeHttpRequests {
@@ -138,7 +143,11 @@ class SecurityConfiguration(
                 cacheControl { disable() }
             }
             exceptionHandling {
-                authenticationEntryPoint = HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)
+                authenticationEntryPoint = if (oauthResolver != null) {
+                    McpBearerChallengeEntryPoint(appProperties.baseUrl)
+                } else {
+                    HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)
+                }
                 accessDeniedHandler = ExternalScopeDeniedHandler()
             }
         }
@@ -328,9 +337,12 @@ class SecurityConfiguration(
                             config.allowCredentials = true
                             return@CorsConfigurationSource config
                         }
-                        // The MCP Server Card is public metadata that browser-based clients may read from
-                        // any origin (the Server Card extension asks for exactly this policy). No credentials.
-                        if (request.requestURI == "/mcp/server-card") {
+                        // The MCP Server Card and the protected resource metadata are public metadata that
+                        // browser-based clients may read from any origin (the Server Card extension asks for
+                        // exactly this policy). No credentials.
+                        if (request.requestURI == "/mcp/server-card" ||
+                            request.requestURI.startsWith("/.well-known/oauth-protected-resource")
+                        ) {
                             val config = CorsConfiguration()
                             config.allowedOrigins = listOf("*")
                             config.allowedMethods = listOf("GET")

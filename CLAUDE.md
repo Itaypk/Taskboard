@@ -128,6 +128,9 @@ rule doesn't hide them).
   new external endpoint gets a tool in `BacklogMcpTools` too, with a `title` and all three hints. Tool
   scopes are checked in `McpToolExecutor` (one URL, so the chain can't). Two SDK servers serve the
   two protocol generations; see "MCP server" in `docs/EXTERNAL-API.md`.
+- **OAuth access tokens (`blo_`) authenticate `/mcp` only** (#379, while `tasker.mcp.oauth.enabled`):
+  `ApiTokenAuthenticationFilter` resolves them through `OAuthAccessTokenResolver` to the same
+  principal and scope authorities, and refuses them on `/api/external/**` like unknown tokens.
 - Remember to clear new user-owned tables in `AccountService.deleteUserData` (`api_token` already is).
 
 ## Edit conflicts on tasks

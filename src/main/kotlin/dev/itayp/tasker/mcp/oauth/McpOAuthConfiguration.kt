@@ -53,6 +53,11 @@ class McpOAuthConfiguration(
         jsonMapper: JsonMapper,
     ): OAuth2AuthorizationService = HashedOAuth2AuthorizationService(grants, tokens, clients, jsonMapper, properties, clock)
 
+    /** OAuth access tokens on `/mcp`, for `ApiTokenAuthenticationFilter` on the external chain. */
+    @Bean
+    fun oauthAccessTokenResolver(grants: OAuthGrantRepository, tokens: OAuthTokenRepository): OAuthAccessTokenResolver =
+        OAuthAccessTokenResolver(grants, tokens, appProperties, clock)
+
     /**
      * Remembers no consent, so every authorization asks. A client's name is self-asserted, and
      * asking each time is also where the user picks the scope for this connection.
