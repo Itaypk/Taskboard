@@ -7,6 +7,8 @@ import org.springframework.http.MediaType
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.AuthenticationException
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException
+import org.springframework.security.oauth2.core.OAuth2Error
+import org.springframework.security.oauth2.core.OAuth2ErrorCodes
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeRequestAuthenticationException
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeRequestAuthenticationToken
@@ -55,7 +57,11 @@ class IssuerAuthorizationResponseHandlers(private val issuer: String) {
         val redirectUri = requestToken?.redirectUri
         // No (validated) redirect URI: the error goes to the browser, never to an unchecked address.
         if (error == null || redirectUri.isNullOrEmpty()) {
-            response.sendError(HttpStatus.BAD_REQUEST.value(), error?.toString())
+            if (isBrowserNavigation(request)) {
+                redirectStrategy.sendRedirect(request, response, errorPage(error))
+            } else {
+                response.sendError(HttpStatus.BAD_REQUEST.value(), error?.toString())
+            }
             return
         }
         val uri = UriComponentsBuilder.fromUriString(redirectUri).queryParam(OAuth2ParameterNames.ERROR, error.errorCode)
@@ -81,9 +87,31 @@ class IssuerAuthorizationResponseHandlers(private val issuer: String) {
     private fun wantsJson(request: HttpServletRequest) =
         request.method == "POST" && request.getHeader("Accept")?.contains(MediaType.APPLICATION_JSON_VALUE) == true
 
+    /**
+     * A plain 400 would reach the browser as the SPA's "page not found" (`SpaErrorController`
+     * forwards every 4xx there), with nothing saying that the app has to start again.
+     */
+    private fun isBrowserNavigation(request: HttpServletRequest) =
+        request.method == "GET" && request.getHeader("Accept")?.contains(MediaType.TEXT_HTML_VALUE) == true
+
+    /**
+     * The consent page, saying what went wrong. An unknown `client_id` is singled out: it's what a
+     * client sees after its registration was cleaned up (`McpOAuthCleanupTask`) while it still holds
+     * on to it, and the fix is on the client's side.
+     */
+    private fun errorPage(error: OAuth2Error?): String {
+        val unknownClient = error?.description == "OAuth 2.0 Parameter: ${OAuth2ParameterNames.CLIENT_ID}"
+        return UriComponentsBuilder.fromPath(CONNECT_PAGE)
+            .queryParam(OAuth2ParameterNames.ERROR, if (unknownClient) UNKNOWN_CLIENT else OAuth2ErrorCodes.INVALID_REQUEST)
+            .build().toUriString()
+    }
+
     private fun encode(value: String) = UriUtils.encode(value, Charsets.UTF_8)
 
     companion object {
         const val ISS = "iss"
+
+        /** The consent page's `error` for an authorization naming a client we don't know. */
+        const val UNKNOWN_CLIENT = "unknown_client"
     }
 }

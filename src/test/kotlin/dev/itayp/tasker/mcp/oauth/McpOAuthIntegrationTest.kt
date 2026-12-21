@@ -36,6 +36,9 @@ import java.security.MessageDigest
 import java.util.Base64
 import java.util.UUID
 
+/** What a browser's address-bar navigation sends. */
+const val BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+
 /** Shared plumbing: a client, a signed-in browser, and the authorization code flow over real HTTP. */
 abstract class McpOAuthFlowSupport {
 
@@ -105,6 +108,7 @@ abstract class McpOAuthFlowSupport {
         withPkce: Boolean = true,
         resourceParam: String? = resource,
         signedIn: Boolean = true,
+        accept: String? = null,
     ): HttpResponse<String> {
         val query = buildList {
             add("response_type" to "code")
@@ -120,6 +124,7 @@ abstract class McpOAuthFlowSupport {
         }
         val request = HttpRequest.newBuilder(url("/oauth2/authorize?" + form(*query.toTypedArray())))
         if (signedIn) request.header("Cookie", session)
+        accept?.let { request.header("Accept", it) }
         return send(request)
     }
 
@@ -331,6 +336,26 @@ class McpOAuthIntegrationTest : McpOAuthFlowSupport() {
         // An unregistered redirect URI gets no redirect at all.
         assertThat(response.statusCode()).isEqualTo(400)
         assertThat(response.headers().firstValue("location")).isEmpty()
+    }
+
+    @Test
+    fun `a browser sent with an unknown client gets a page saying so, not a bare 400`() {
+        clientId = "mcp_registration-cleaned-up-long-ago"
+
+        for (signedIn in listOf(true, false)) {
+            val response = authorize(signedIn = signedIn, accept = BROWSER_ACCEPT)
+
+            assertThat(response.statusCode()).isEqualTo(302)
+            assertThat(response.headers().firstValue("location").orElseThrow()).isEqualTo("$CONNECT_PAGE?error=unknown_client")
+        }
+    }
+
+    @Test
+    fun `a browser sent with an unregistered redirect URI gets the consent page's error, never the address`() {
+        val response = authorize(redirectUri = "https://client.example:8443/callback", accept = BROWSER_ACCEPT)
+
+        assertThat(response.statusCode()).isEqualTo(302)
+        assertThat(response.headers().firstValue("location").orElseThrow()).isEqualTo("$CONNECT_PAGE?error=invalid_request")
     }
 
     // --- The resource side: /mcp ---

@@ -28,6 +28,8 @@ type AnswerState = 'idle' | 'sending' | 'failed';
  *   password or demo sign-in this page does).
  * - `?client_id=…&state=…`: the authorization endpoint asks for consent. The answer is posted back
  *   to it, which says where to send the browser next (see `answerOAuthConsent`).
+ * - `?error=…`: the authorization endpoint refused a request it can't send back to the app (an
+ *   unknown client, an unregistered redirect address), so the user is told here instead.
  */
 export function ConnectPage() {
     const { state: auth } = useAuth();
@@ -35,13 +37,15 @@ export function ConnectPage() {
     const next = authorizationNext(params.get('next'));
     const clientId = params.get('client_id');
     const consentState = params.get('state');
+    const error = params.get('error');
 
     useEffect(() => {
         if (next && auth.status === 'authenticated') leavePage.replace(next);
     }, [next, auth.status]);
 
+    if (error) return <Frame><Refused reason={error === 'unknown_client' ? 'unknownClient' : 'invalidRequest'} /></Frame>;
     if (next) {
-        return auth.status === 'unauthenticated' ? <LoginPage next={next} /> : <Waiting />;
+        return auth.status === 'unauthenticated' ? <LoginPage next={next} connecting /> : <Waiting />;
     }
     if (!clientId || !consentState || auth.status === 'unauthenticated') {
         return <Frame><Gone /></Frame>;
@@ -81,12 +85,24 @@ function Waiting() {
 /** An expired, finished or someone else's request: there's nothing to approve here any more. */
 function Gone() {
     const { t } = useTranslation();
+    return <Dead title={t('connectPage.gone.title')} body={t('connectPage.gone.body')} />;
+}
+
+/** A request the server refused before it got to consent, with no way to tell the app. */
+function Refused({ reason }: { reason: 'unknownClient' | 'invalidRequest' }) {
+    const { t } = useTranslation();
+    const { name: appName } = useBranding();
+    return <Dead title={t(`connectPage.error.${reason}.title`)} body={t(`connectPage.error.${reason}.body`, { appName })} />;
+}
+
+function Dead({ title, body }: { title: string; body: string }) {
+    const { t } = useTranslation();
     const { name: appName } = useBranding();
     return (
         <div className={card.card} aria-live="polite">
             <div className={card.cardTag}>{t('connectPage.tag')}</div>
-            <h1 className={card.cardH}>{t('connectPage.gone.title')}</h1>
-            <p className={card.cardBody}>{t('connectPage.gone.body')}</p>
+            <h1 className={card.cardH}>{title}</h1>
+            <p className={card.cardBody}>{body}</p>
             <Link to="/" className={card.backLink}><Arrow direction="back" /> {t('connectPage.backHome', { appName })}</Link>
         </div>
     );

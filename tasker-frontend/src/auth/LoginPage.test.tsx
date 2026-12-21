@@ -210,6 +210,17 @@ describe('LoginPage', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
+    it('says why on the way to connecting an app, without the sandbox or the pitch', async () => {
+        withInlineConfig({ ...selfHosted, login: { ...selfHosted.login, demo: true } });
+        render(<MemoryRouter><LoginPage next="/oauth2/authorize?client_id=x" connecting /></MemoryRouter>);
+
+        expect(screen.getByRole('heading', { level: 1, name: 'Sign in to connect an app to Acme Tasks' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Start now/i })).not.toBeInTheDocument();
+        expect(screen.queryAllByRole('heading', { level: 2 })).toHaveLength(0);
+        fireEvent.click(screen.getByRole('button', { name: /^Sign in/ }));
+        expect(await screen.findByLabelText('Username')).toBeInTheDocument();
+    });
+
     it('keeps the hosted landing page when there is no usable inline config', () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         withInlineConfig('{{json config}}');

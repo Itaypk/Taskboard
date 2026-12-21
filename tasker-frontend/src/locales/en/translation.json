@@ -412,9 +412,23 @@
   "connectPage": {
     "loading": "Loading…",
     "tag": "Connect an app",
+    "signIn": {
+      "title": "Sign in to connect an app to {{appName}}",
+      "body": "An app asked to use your {{appName}} account. After you sign in, you'll see which app it is and choose what it may do."
+    },
     "gone": {
       "title": "This request has expired",
       "body": "It may have been answered already, or it waited too long. Start connecting again from the app."
+    },
+    "error": {
+      "unknownClient": {
+        "title": "This app isn't recognized",
+        "body": "It may be holding on to old connection details. Remove {{appName}} from the app's connections, add it again, and connect from there."
+      },
+      "invalidRequest": {
+        "title": "This request can't be used",
+        "body": "The app sent a request that isn't valid. Start connecting again from the app."
+      }
     },
     "backHome": "Go to {{appName}}",
     "unnamedApp": "An unnamed app",

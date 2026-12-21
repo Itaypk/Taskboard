@@ -34,5 +34,12 @@
     "override": {
       "body": "Planning {{week}} from scratch starts a new session that will replace the existing plan when you finalise it. Revise the current plan instead to keep what's already scheduled."
     }
+  },
+  "connectPage": {
+    "error": {
+      "unknownClient": {
+        "title": "This app isn't recognised"
+      }
+    }
   }
 }
