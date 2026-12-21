@@ -5,7 +5,7 @@ clients that can't take a pasted token (claude.ai and ChatGPT connectors, and th
 #378) can connect on the user's behalf. Bearer API tokens stay as they are; this adds a second
 way to obtain a credential for `/mcp`, nothing else.
 
-Status: **phases 1–4 built**, behind `tasker.mcp.oauth.enabled` (off). Phase 0's integration test
+Status: **phases 1–5 built**, behind `tasker.mcp.oauth.enabled` (off). Phase 0's integration test
 found what the library covers; its findings are below, and the test is on the
 `claude/mcp-oauth-spike` branch (throwaway, not for merging). Taking MCP Inspector through
 the flow moved to phase 7, since it needs phases 1–2. Requirements change quickly
@@ -242,8 +242,25 @@ it does API tokens. Text columns follow the `LONGVARCHAR` rule; the library's ow
 
 ### Settings
 
-"Connected apps" next to API tokens under Connections: client name and host, scope, connected
-and last used dates, and Revoke (which revokes the grant and every token under it).
+"Connected apps" sits above API tokens under Connections, shown only while the flag is on
+(`connectedApps` in the public config). `ConnectedApps.kt` serves it on the session chain
+(`GET /api/v1/connected-apps`, `DELETE /api/v1/connected-apps/{id}` with CSRF), so no token, OAuth
+or API, can list or end connections.
+
+- **One row per connection**: a grant that got as far as its first token. A flow left at consent
+  isn't one. The same client connected twice shows twice; that's rare enough not to group.
+- **What a row says**: the client's name, the host from the consent page (`ClientDisplay`, shared
+  with it) or "app on your computer", the widest scope granted, when it connected, and when it was
+  last used. "Last used" is the grant's `last_used_at`, written when an access token is issued, so
+  it's accurate to the access token's hour; writing it on every MCP call would cost a write per
+  request for no real gain.
+- **Ended connections** (revoked after a refresh replay, revoked by the client, or lapsed) stay
+  listed as "stopped working" until the cleanup job deletes them a week on, so a client that
+  stopped working explains itself. They're removed without a confirmation.
+- **Disconnect deletes** the grant with every token under it rather than marking it revoked: a
+  missing token fails exactly as a revoked one does, and there's nothing left to explain to the
+  user who did it.
+- Account deletion already clears grants and tokens (phase 1).
 
 ## Phases and estimate
 
@@ -256,7 +273,7 @@ Working days of focused work; the total excludes phase 0.
 | 2 | Resource side: bearer filter for both token kinds, resource binding, protected resource metadata, `WWW-Authenticate`; tests that an OAuth token is refused on `/api/v1` and `/api/external` (in `McpOAuthIntegrationTest`, which has the flag on) (done) | 1–1.5 |
 | 3 | Client registration: CIMD with the shared guarded fetcher, dynamic registration validator, rate limit, cleanup job (done) | 2–2.5 |
 | 4 | Consent page, sign-in hand-off, translations (done) | 2–3 |
-| 5 | Settings → Connected apps; account deletion | 1–1.5 |
+| 5 | Settings → Connected apps; account deletion (done) | 1–1.5 |
 | 6 | Docs (`EXTERNAL-API.md`, `llms.txt`, server card), `DiscoveryIntegrationTest`, an end-to-end flow test; the ops repo's Nginx passes the new paths | 1.5–2 |
 | 7 | Interop on a public host: MCP Inspector, Claude Code, a claude.ai custom connector, ChatGPT | 1–2 |
 | | **Total** | **11–16** |

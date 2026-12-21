@@ -33,6 +33,7 @@ const selfHosted: PublicConfig = {
     holidayCalendars: false,
     contentPages: ['terms', 'privacy', 'about', 'faq'],
     delivery: { telegramBot: false, email: false, calendarFeed: false },
+    connectedApps: false,
 };
 
 /** What IndexHtmlController inlines into the served page. */

@@ -244,6 +244,20 @@
       "revokeFailed": "Could not revoke the token. Please try again."
     }
   },
+  "connectedApps": {
+    "label": "Connected apps",
+    "hint": "AI assistants you connected by signing in here, like Claude or ChatGPT. Each one acts as you, at the access level you chose.",
+    "none": "No apps connected yet.",
+    "localApp": "app on your computer",
+    "connectedOn": "connected {{date}}",
+    "endedOn": "stopped working {{date}}",
+    "disconnect": "Disconnect",
+    "remove": "Remove",
+    "confirmDisconnect": "Disconnect “{{name}}”? It loses access right away. To use it again, connect it from the app.",
+    "errors": {
+      "disconnectFailed": "Could not disconnect the app. Please try again."
+    }
+  },
   "inboundMail": {
     "label": "Email to tasks",
     "hint": "Send or forward an email to your personal address, and it becomes a task on your board.",

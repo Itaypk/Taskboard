@@ -23,6 +23,8 @@ data class PublicConfigResponse(
     val contentPages: List<String>,
     /** What the instance can send users, so Settings doesn't offer a channel that can't work; see `InstanceCapabilities`. */
     val delivery: DeliveryResponse,
+    /** True when MCP clients can connect by signing in (`tasker.mcp.oauth.enabled`), so Settings lists them. */
+    val connectedApps: Boolean,
 )
 
 data class DeliveryResponse(

@@ -48,6 +48,8 @@ export interface PublicConfig {
         /** The instance isn't on a loopback address, so calendar services can poll a subscription. */
         calendarFeed: boolean;
     };
+    /** MCP clients can connect by signing in (`tasker.mcp.oauth.enabled`), so Settings lists them. */
+    connectedApps: boolean;
 }
 
 export type ContentPageSlug = 'terms' | 'privacy' | 'about' | 'faq';
@@ -72,6 +74,7 @@ export const DEFAULT_PUBLIC_CONFIG: PublicConfig = {
     holidayCalendars: true,
     contentPages: ['terms', 'privacy', 'about', 'faq'],
     delivery: { telegramBot: true, email: true, calendarFeed: true },
+    connectedApps: false,
 };
 
 let cached: PublicConfig | null = null;

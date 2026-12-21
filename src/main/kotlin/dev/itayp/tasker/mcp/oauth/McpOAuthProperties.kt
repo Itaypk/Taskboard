@@ -4,7 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 import java.time.Duration
 
 /**
- * OAuth for MCP clients (#379, `docs/MCP-OAUTH.md`). Off until the consent page and Settings land:
+ * OAuth for MCP clients (#379, `docs/MCP-OAUTH.md`). Off until tried with real clients (phase 7):
  * with [enabled] false, none of the authorization server's endpoints or metadata exist.
  */
 @ConfigurationProperties("tasker.mcp.oauth")
