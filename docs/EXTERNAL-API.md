@@ -233,5 +233,16 @@ classes, so rules and error wording stay shared.
 
   Nothing enforces the bump: a PR that changes `BacklogMcpTools` says which of these it is. A
   version not yet deployed and published absorbs further changes without another bump.
-- Not built yet: OAuth (#379, planned in `docs/MCP-OAUTH.md`, which adds protected-resource
-  metadata and `resource_metadata` on the 401) and output schemas.
+- **Signing in instead of a token** (#379, `docs/MCP-OAUTH.md`, behind `tasker.mcp.oauth.enabled`).
+  Backlog is then also an OAuth authorization server for `/mcp`. A client that supports MCP
+  authorization needs only the MCP URL: the `401` names the protected resource metadata
+  (`/.well-known/oauth-protected-resource/mcp`), which names the authorization server, whose
+  metadata names the rest. The client registers itself (open dynamic registration, or a Client ID
+  Metadata Document as its `client_id`), the user signs in and picks a scope on `/connect`, and the
+  client gets a `blo_` access token (an hour) and a rotating refresh token. Those work on `/mcp`
+  only, never on `/api/external/**`, and map to the same scopes and principal as an API token, so
+  nothing below the filter changes. Users see and disconnect them in Settings → Connected apps.
+  `McpOAuthIntegrationTest` walks the whole flow from the `401`, following only the metadata.
+  With the switch on, the Server Card marks the `Authorization` header optional; `server.json` and
+  `/llms.txt` describe the hosted instance and change only when it turns the switch on.
+- Not built yet: output schemas.

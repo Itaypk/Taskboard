@@ -1,6 +1,7 @@
 package dev.itayp.tasker.mcp
 
 import dev.itayp.tasker.config.AppProperties
+import dev.itayp.tasker.mcp.oauth.McpOAuthProperties
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
@@ -20,6 +21,11 @@ import java.util.HexFormat
  * them to `tools/list`, where they depend on the token's scope). Its name and version match the
  * official MCP Registry entry, `server.json` at the repository root, on the hosted instance.
  *
+ * The `Authorization` header is required unless MCP clients can sign in (`tasker.mcp.oauth.enabled`):
+ * then a client that supports MCP authorization finds its way from the `401` on `/mcp`, and the
+ * header is only for API tokens. The card has no field for OAuth itself; the protected resource
+ * metadata is where clients look.
+ *
  * Public: it says nothing a visitor couldn't read on the home page. The open CORS policy the
  * extension asks for is in `SecurityConfiguration`; `Cache-Control` is Nginx's, like everywhere else.
  */
@@ -27,6 +33,7 @@ import java.util.HexFormat
 class McpServerCardController(
     private val appProperties: AppProperties,
     private val jsonMapper: JsonMapper,
+    private val oauthProperties: McpOAuthProperties,
 ) {
 
     @GetMapping("/mcp/server-card", produces = [SERVER_CARD_JSON])
@@ -54,8 +61,8 @@ class McpServerCardController(
                     "headers" to listOf(
                         mapOf(
                             "name" to "Authorization",
-                            "description" to "Bearer <token>, with a token created under Settings → Connections.",
-                            "isRequired" to true,
+                            "description" to if (oauthProperties.enabled) TOKEN_OR_SIGN_IN else TOKEN_ONLY,
+                            "isRequired" to !oauthProperties.enabled,
                             "isSecret" to true,
                         ),
                     ),
@@ -69,6 +76,10 @@ class McpServerCardController(
         const val SCHEMA = "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json"
 
         /** At most 100 characters (the card schema's limit). */
+        const val TOKEN_ONLY = "Bearer <token>, with a token created under Settings → Connections."
+        const val TOKEN_OR_SIGN_IN =
+            "Bearer <token>, with a token created under Settings → Connections. Not needed by clients that sign in with MCP authorization."
+
         const val DESCRIPTION = "A personal task manager and AI weekly planner: search, add and update tasks, and plan the week."
 
         /**

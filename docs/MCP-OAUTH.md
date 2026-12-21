@@ -5,7 +5,7 @@ clients that can't take a pasted token (claude.ai and ChatGPT connectors, and th
 #378) can connect on the user's behalf. Bearer API tokens stay as they are; this adds a second
 way to obtain a credential for `/mcp`, nothing else.
 
-Status: **phases 1–5 built**, behind `tasker.mcp.oauth.enabled` (off). Phase 0's integration test
+Status: **phases 1–6 built**, behind `tasker.mcp.oauth.enabled` (off). Phase 0's integration test
 found what the library covers; its findings are below, and the test is on the
 `claude/mcp-oauth-spike` branch (throwaway, not for merging). Taking MCP Inspector through
 the flow moved to phase 7, since it needs phases 1–2. Requirements change quickly
@@ -274,9 +274,32 @@ Working days of focused work; the total excludes phase 0.
 | 3 | Client registration: CIMD with the shared guarded fetcher, dynamic registration validator, rate limit, cleanup job (done) | 2–2.5 |
 | 4 | Consent page, sign-in hand-off, translations (done) | 2–3 |
 | 5 | Settings → Connected apps; account deletion (done) | 1–1.5 |
-| 6 | Docs (`EXTERNAL-API.md`, `llms.txt`, server card), `DiscoveryIntegrationTest`, an end-to-end flow test; the ops repo's Nginx passes the new paths | 1.5–2 |
+| 6 | Docs (`EXTERNAL-API.md`, `llms.txt`, server card), `DiscoveryIntegrationTest`, an end-to-end flow test; the ops repo's Nginx passes the new paths (done; Nginx needed no change) | 1.5–2 |
 | 7 | Interop on a public host: MCP Inspector, Claude Code, a claude.ai custom connector, ChatGPT | 1–2 |
 | | **Total** | **11–16** |
+
+Phase 6 notes:
+
+- **The card follows the switch.** With it on, the Server Card's `Authorization` header is optional
+  and says clients that sign in don't need it (the card has no field for OAuth; the protected
+  resource metadata is where clients look). `server.json` and `/llms.txt` are static and describe
+  the hosted instance, so they stay token-only until it turns the switch on (below).
+- **End-to-end test.** `McpOAuthIntegrationTest` starts from a bare `401` on `/mcp` and follows only
+  the metadata: protected resource metadata, authorization server metadata, registration, a
+  signed-out authorization that returns after sign-in, consent narrowed to `write`, the code
+  exchange, tools within scope, a refresh, and the connection in Settings.
+- **Nginx needs nothing.** `/oauth2/*` and `/connect` fall to the vhost's catch-all proxy, the
+  scanner block exempts `/.well-known`, and the CSP's `connect-src 'self'` covers the consent
+  page's fetch (checked against itayp-dev on 2026-12-21).
+
+Turning it on for the hosted instance (phase 7, after interop):
+
+1. `TASKER_MCP_OAUTH_ENABLED=true` in the service's credentials, then deploy.
+2. `server.json`: the header's `isRequired` to `false` and its description to the card's
+   (`McpServerCardController.TOKEN_OR_SIGN_IN`), with a minor `McpVersion.CONTRACT` bump (a new
+   way to connect); `DiscoveryIntegrationTest` then needs the switch on to compare them.
+3. `/llms.txt`: say that MCP clients can sign in instead of using a token.
+4. `mcp-publisher publish` (`docs/EXTERNAL-API.md`).
 
 Deferred, tracked in #379 until picked up: scope step-up (about a day; see decision 6),
 confidential clients, token introspection.

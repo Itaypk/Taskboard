@@ -543,6 +543,89 @@ class McpOAuthIntegrationTest : McpOAuthFlowSupport() {
         assertThat(json.readTree(get("/api/public/config").body())["connectedApps"].asBoolean()).isTrue()
     }
 
+    // End to end (phase 6): a client that knows only the MCP URL, as one would after reading the card
+
+    /** The issuer's absolute URLs, pointed at this test server. */
+    fun local(absolute: String): String {
+        assertThat(absolute).startsWith(issuer)
+        return absolute.removePrefix(issuer)
+    }
+
+    @Test
+    fun `a client that knows only the MCP URL finds its way to working tools, by the metadata alone`() {
+        // 1. The 401 names the protected resource metadata.
+        val challenge401 = listTools(null).headers().firstValue("www-authenticate").orElseThrow()
+        val resourceMetadataUrl = Regex("resource_metadata=\"([^\"]+)\"").find(challenge401)!!.groupValues[1]
+
+        // 2. That names the resource and its one authorization server.
+        val resourceMetadata = json.readTree(get(local(resourceMetadataUrl)).body())
+        assertThat(resourceMetadata["resource"].asString()).isEqualTo(resource)
+        val authorizationServer = resourceMetadata["authorization_servers"][0].asString()
+
+        // 3. Whose metadata names every endpoint the client needs.
+        val server = json.readTree(get(local("$authorizationServer/.well-known/oauth-authorization-server")).body())
+        assertThat(server["issuer"].asString()).isEqualTo(authorizationServer)
+        assertThat(strings(server["code_challenge_methods_supported"])).contains("S256")
+        assertThat(server["client_id_metadata_document_supported"].asBoolean()).isTrue()
+
+        // 4. Register, with nothing but a loopback redirect.
+        val registration = send(
+            HttpRequest.newBuilder(url(local(server["registration_endpoint"].asString())))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("""{"client_name":"Some MCP client","redirect_uris":["http://localhost/callback"]}""")),
+        )
+        assertThat(registration.statusCode()).describedAs(registration.body()).isEqualTo(201)
+        clientId = json.readTree(registration.body())["client_id"].asString()
+
+        // 5. The browser starts signed out, signs in, and comes back to the same authorization.
+        val authorizeQuery = "?" + form(
+            "response_type" to "code", "client_id" to clientId, "scope" to "read write plan", "state" to "client-state",
+            "redirect_uri" to "http://localhost:53682/callback", "code_challenge" to challenge,
+            "code_challenge_method" to "S256", "resource" to resourceMetadata["resource"].asString(),
+        )
+        val authorizationEndpoint = local(server["authorization_endpoint"].asString())
+        val signedOut = get(authorizationEndpoint + authorizeQuery)
+        val next = queryParam(signedOut.headers().firstValue("location").orElseThrow(), "next")!!
+        val state = consentState(get(next, cookie = session))
+
+        // 6. The consent page asks, and the user allows write (not plan).
+        val details = json.readTree(get("/api/oauth/consent?state=" + URLEncoder.encode(state, Charsets.UTF_8), cookie = session).body())
+        assertThat(details["clientName"].asString()).isEqualTo("Some MCP client")
+        assertThat(details["requestedScope"].asString()).isEqualTo("plan")
+        val answer = send(
+            HttpRequest.newBuilder(url(authorizationEndpoint))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .header("Accept", "application/json")
+                .header("Cookie", session)
+                .POST(HttpRequest.BodyPublishers.ofString(form("client_id" to clientId, "state" to state, "scope" to "read", "scope" to "write"))),
+        )
+        val redirect = json.readTree(answer.body())["redirect"].asString()
+        assertThat(queryParam(redirect, "state")).isEqualTo("client-state")
+        assertThat(queryParam(redirect, "iss")).isEqualTo(authorizationServer)
+
+        // 7. The code becomes tokens at the advertised token endpoint.
+        assertThat(server["token_endpoint"].asString()).isEqualTo("$authorizationServer/oauth2/token")
+        val issued = tokens(exchange(queryParam(redirect, "code")!!))
+        assertThat(issued["scope"].asString().split(" ")).containsExactlyInAnyOrder("read", "write")
+
+        // 8. The tools work within that scope, and keep working across a refresh.
+        val tools = listTools(issued["access_token"].asString())
+        assertThat(tools.statusCode()).describedAs(tools.body()).isEqualTo(200)
+        assertThat(tools.body()).contains("\"name\":\"create_task\"").doesNotContain("\"name\":\"submit_week_plan\"")
+        val refreshed = tokens(refresh(issued["refresh_token"].asString()))
+        assertThat(listTools(refreshed["access_token"].asString()).statusCode()).isEqualTo(200)
+
+        // 9. And the user sees the connection in Settings.
+        assertThat(connectedApps()[0]["clientName"].asString()).isEqualTo("Some MCP client")
+    }
+
+    @Test
+    fun `the server card says a token is optional once clients can sign in`() {
+        val header = json.readTree(get("/mcp/server-card").body())["remotes"][0]["headers"][0]
+        assertThat(header["isRequired"].asBoolean()).isFalse()
+        assertThat(header["description"].asString()).contains("MCP authorization")
+    }
+
     // Client registration (phase 3)
 
     private fun register(body: String, origin: String? = null): HttpResponse<String> {
