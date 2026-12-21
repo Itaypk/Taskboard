@@ -168,7 +168,7 @@ tasker:
     kek: ${TASKER_DATA_KEK:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=}
   mcp:
     oauth:
-      # OAuth for MCP clients (#379, docs/MCP-OAUTH.md): off until the consent page and Settings land.
+      # OAuth for MCP clients (#379, docs/MCP-OAUTH.md): off until tried with real clients (phase 7).
       enabled: ${TASKER_MCP_OAUTH_ENABLED:false}
   session:
     # Absolute cap on a session's life, no matter how active it is — the counterweight to the

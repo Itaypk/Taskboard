@@ -6,6 +6,7 @@ import dev.itayp.tasker.config.AppProperties
 import dev.itayp.tasker.config.InboundMailProperties
 import dev.itayp.tasker.config.InstanceCapabilities
 import dev.itayp.tasker.controller.ContentPages
+import dev.itayp.tasker.mcp.oauth.McpOAuthProperties
 import dev.itayp.tasker.model.response.BrandingResponse
 import dev.itayp.tasker.model.response.DeliveryResponse
 import dev.itayp.tasker.model.response.LoginMethodsResponse
@@ -27,6 +28,7 @@ class PublicConfigProvider(
     private val calendarSourceProperties: CalendarSourceProperties,
     private val contentPages: ContentPages,
     private val capabilities: InstanceCapabilities,
+    private val mcpOAuthProperties: McpOAuthProperties,
 ) {
     fun config(): PublicConfigResponse = PublicConfigResponse(
         login = LoginMethodsResponse(
@@ -54,5 +56,6 @@ class PublicConfigProvider(
             email = capabilities.email,
             calendarFeed = capabilities.calendarFeed,
         ),
+        connectedApps = mcpOAuthProperties.enabled,
     )
 }

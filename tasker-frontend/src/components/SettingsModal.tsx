@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthContext';
 import { fetchIdentities } from '../auth/authApi';
 import { fetchSettingsOptions } from '../api';
 import { ApiTokens } from './ApiTokens';
+import { ConnectedApps } from './ConnectedApps';
 import { InboundMailAddress } from './InboundMailAddress';
 import { MessagingApps } from './MessagingApps';
 import { CalendarDeliverySection } from './CalendarDeliverySection';
@@ -78,7 +79,7 @@ export function SettingsModal(props: SettingsModalProps) {
 
 function SettingsDialog({ settings, open, section, onNavigate, onClose, onSave, onAccountDeleted }: SettingsModalProps) {
   const { t, i18n } = useTranslation();
-  const { inboundMail: inboundMailEnabled, ai: instanceAi, calendarSources: calendarSourcesEnabled, holidayCalendars: holidayCalendarsEnabled, delivery: instanceDelivery } = usePublicConfig();
+  const { inboundMail: inboundMailEnabled, ai: instanceAi, calendarSources: calendarSourcesEnabled, holidayCalendars: holidayCalendarsEnabled, delivery: instanceDelivery, connectedApps: connectedAppsEnabled } = usePublicConfig();
   const { state: authState } = useAuth();
   // Telegram-delivered features need a chat the user has opened, not just a linked account.
   const telegramChatReady = authState.status === 'authenticated' && authState.user.telegramChatReady;
@@ -192,6 +193,7 @@ function SettingsDialog({ settings, open, section, onNavigate, onClose, onSave, 
           <>
             {inboundMailEnabled && <InboundMailAddress />}
             <MessagingApps />
+            {connectedAppsEnabled && <ConnectedApps />}
             <ApiTokens />
           </>
         );

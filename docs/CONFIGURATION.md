@@ -355,7 +355,8 @@ up to a week if Google can't be reached). No user data goes with the request.
 
 - `TASKER_MCP_OAUTH_ENABLED` — turns on Backlog as an OAuth authorization server for MCP clients
   (default `false`; plan and status in `docs/MCP-OAUTH.md`). Off, none of its endpoints or metadata
-  exist. Leave it off until the consent page and Settings → Connected apps have landed. The lifetimes
+  exist. Leave it off in production until the hosted Nginx passes its paths and it has been tried
+  with real clients (phases 6–7). The lifetimes
   (`tasker.mcp.oauth.access-token-lifetime` 1 h, `idle-lifetime` 30 d, `max-lifetime` 365 d,
   `refresh-reuse-grace` 10 s) have no environment variable of their own, nor do the limits on client
   registration (`registrations-per-ip-per-hour` 10, `registrations-per-day` 500,

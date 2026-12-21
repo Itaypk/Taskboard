@@ -1,6 +1,5 @@
 package dev.itayp.tasker.mcp.oauth
 
-import dev.itayp.tasker.jpa.OAuthClientKind
 import dev.itayp.tasker.repository.OAuthClientRepository
 import dev.itayp.tasker.repository.UserRepository
 import dev.itayp.tasker.security.TaskerPrincipal
@@ -15,7 +14,6 @@ import org.springframework.security.oauth2.server.authorization.OAuth2TokenType
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
-import java.net.URI
 import java.util.UUID
 
 /**
@@ -53,18 +51,12 @@ class McpConsentController(
         val client = clients.findById(UUID.fromString(authorization.registeredClientId)).orElse(null)
             ?: return ResponseEntity.status(HttpStatus.NOT_FOUND).build()
 
-        val redirect = request.redirectUri?.let { runCatching { URI(it) }.getOrNull() }
-        val localApp = redirect?.scheme == "http" && redirect.host?.lowercase() in LOOPBACK_HOSTS
-        val host = when {
-            client.kind == OAuthClientKind.METADATA_DOCUMENT -> runCatching { URI(client.clientId!!).host }.getOrNull()
-            localApp -> null
-            else -> redirect?.host ?: redirect?.scheme
-        }
+        val display = ClientDisplay.of(client, request.redirectUri)
         return ResponseEntity.ok(
             ConsentDetails(
                 clientName = client.clientName,
-                clientHost = host,
-                localApp = localApp,
+                clientHost = display.host,
+                localApp = display.localApp,
                 requestedScope = NestedScopeRequestConverter.widest(request.scopes) ?: NestedScopeRequestConverter.LEVELS.first(),
                 claimed = users.findById(principal.userId).orElse(null)?.claimed == true,
             ),
@@ -73,6 +65,5 @@ class McpConsentController(
 
     companion object {
         private val STATE = OAuth2TokenType(OAuth2ParameterNames.STATE)
-        private val LOOPBACK_HOSTS = setOf("localhost", "127.0.0.1", "[::1]")
     }
 }

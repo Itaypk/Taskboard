@@ -789,6 +789,26 @@ export const createApiToken = (
 export const revokeApiToken = (id: string): Promise<void> =>
     apiRequest(`/api-tokens/${id}`, { method: 'DELETE' });
 
+/** An MCP client the user connected by signing in (OAuth), from Settings → Connected apps. */
+export interface ConnectedApp {
+    id: string;
+    clientName: string | null;
+    /** The host to judge the app by; null for an app on the user's own computer. */
+    clientHost: string | null;
+    localApp: boolean;
+    scope: ApiTokenScope;
+    connectedAt: string;
+    lastUsedAt: string | null;
+    /** Set once the connection stopped working (it lapsed unused, or was cut off after a token replay). */
+    endedAt: string | null;
+}
+
+export const fetchConnectedApps = (): Promise<ConnectedApp[]> =>
+    apiRequest('/connected-apps');
+
+export const disconnectConnectedApp = (id: string): Promise<void> =>
+    apiRequest(`/connected-apps/${id}`, { method: 'DELETE' });
+
 // --- Inbound email address ---
 
 /** Both null when the user has no address (never created, or turned off). */

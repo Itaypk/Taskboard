@@ -28,6 +28,9 @@ interface OAuthClientRepository : JpaRepository<OAuthClientEntity, UUID> {
 
 interface OAuthGrantRepository : JpaRepository<OAuthGrantEntity, UUID> {
 
+    /** A user's connections: grants that got as far as a token (a pending flow has no expiry yet). */
+    fun findAllByUserIdAndExpiresAtIsNotNullOrderByCreatedAtDesc(userId: UUID): List<OAuthGrantEntity>
+
     /**
      * Grants nobody can use any more, kept a week past the end so a revoked connection still
      * explains itself in Settings for a while: revoked, lapsed, or abandoned before the first token.

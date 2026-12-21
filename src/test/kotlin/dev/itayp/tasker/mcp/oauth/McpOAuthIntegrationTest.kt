@@ -485,6 +485,64 @@ class McpOAuthIntegrationTest : McpOAuthFlowSupport() {
         }
     }
 
+    // Settings → Connected apps (phase 5)
+
+    fun connectedApps(): JsonNode {
+        val response = get("/api/v1/connected-apps", cookie = session)
+        assertThat(response.statusCode()).describedAs(response.body()).isEqualTo(200)
+        return json.readTree(response.body())
+    }
+
+    /** A session-chain DELETE, with the CSRF cookie the first GET handed out echoed as a header. */
+    fun deleteWithCsrf(path: String, csrf: Boolean = true): HttpResponse<String> {
+        val probe = get("/api/v1/connected-apps", cookie = session)
+        val xsrf = probe.headers().allValues("set-cookie").first { it.startsWith("XSRF-TOKEN=") }.substringBefore(';')
+        val request = HttpRequest.newBuilder(url(path)).DELETE().header("Cookie", "$session; $xsrf")
+        if (csrf) request.header("X-XSRF-TOKEN", xsrf.substringAfter('='))
+        return send(request)
+    }
+
+    @Test
+    fun `Settings lists a connection, and disconnecting it cuts its tokens off at once`() {
+        val tokens = connect(listOf("read", "write"))
+        consentState(authorize()) // a flow left at consent is not a connection
+
+        val apps = connectedApps()
+        assertThat(apps.size()).isEqualTo(1)
+        val app = apps[0]
+        assertThat(app["clientName"].asString()).isEqualTo("Test client")
+        assertThat(app["localApp"].asBoolean()).isTrue()
+        assertThat(app["clientHost"].isNull).isTrue()
+        assertThat(app["scope"].asString()).isEqualTo("write")
+        assertThat(app["lastUsedAt"].isNull).isFalse()
+        assertThat(app["endedAt"].isNull).isTrue()
+
+        val path = "/api/v1/connected-apps/" + app["id"].asString()
+        assertThat(deleteWithCsrf(path, csrf = false).statusCode()).isEqualTo(403)
+        assertThat(deleteWithCsrf(path).statusCode()).isEqualTo(204)
+
+        assertThat(listTools(tokens["access_token"].asString()).statusCode()).isEqualTo(401)
+        assertThat(refresh(tokens["refresh_token"].asString()).statusCode()).isEqualTo(400)
+        assertThat(connectedApps().size()).isZero()
+        assertThat(deleteWithCsrf(path).statusCode()).isEqualTo(404)
+    }
+
+    @Test
+    fun `an ended connection stays listed as ended, for its own user and no token`() {
+        val tokens = connect()
+        postForm("/oauth2/revoke", form("token" to tokens["refresh_token"].asString(), "client_id" to clientId))
+
+        assertThat(connectedApps()[0]["endedAt"].isNull).isFalse()
+        assertThat(get("/api/v1/connected-apps").statusCode()).isEqualTo(401)
+        assertThat(get("/api/v1/connected-apps", bearer = tokens["access_token"].asString()).statusCode()).isEqualTo(401)
+        assertThat(deleteWithCsrf("/api/v1/connected-apps/" + UUID.randomUUID()).statusCode()).isEqualTo(404)
+    }
+
+    @Test
+    fun `the public config tells the SPA to show connected apps`() {
+        assertThat(json.readTree(get("/api/public/config").body())["connectedApps"].asBoolean()).isTrue()
+    }
+
     // Client registration (phase 3)
 
     private fun register(body: String, origin: String? = null): HttpResponse<String> {
@@ -659,5 +717,10 @@ class McpOAuthDisabledIntegrationTest {
             HttpResponse.BodyHandlers.ofString(),
         )
         assertThat(registration.statusCode()).isNotEqualTo(201)
+        val config = http.send(
+            HttpRequest.newBuilder(URI.create("http://localhost:$port/api/public/config")).build(),
+            HttpResponse.BodyHandlers.ofString(),
+        )
+        assertThat(config.body()).contains("\"connectedApps\":false")
     }
 }
