@@ -19,7 +19,9 @@ vi.mock('../api', async () => {
 });
 
 vi.mock('./LoginPage', () => ({
-    LoginPage: ({ next }: { next?: string }) => <div data-testid="login">{next}</div>,
+    LoginPage: ({ next, connecting }: { next?: string; connecting?: boolean }) => (
+        <div data-testid="login" data-connecting={String(connecting)}>{next}</div>
+    ),
 }));
 
 import { ConnectPage } from './ConnectPage';
@@ -66,6 +68,7 @@ describe('ConnectPage', () => {
         at('?next=' + encodeURIComponent('/oauth2/authorize?client_id=x'));
 
         expect(screen.getByTestId('login').textContent).toBe('/oauth2/authorize?client_id=x');
+        expect(screen.getByTestId('login').dataset.connecting).toBe('true');
     });
 
     it('goes back to the authorization once signed in', () => {
@@ -115,5 +118,23 @@ describe('ConnectPage', () => {
         at('?client_id=cid&state=st');
 
         expect(await screen.findByText('This request has expired')).toBeTruthy();
+    });
+});
+
+describe('a request the server refused', () => {
+    it('tells the user an unknown app has to connect again, signed in or not', () => {
+        for (const status of ['authenticated', 'unauthenticated']) {
+            auth.state = { status };
+            renderAt('?error=unknown_client');
+            expect(screen.getByRole('heading', { name: "This app isn't recognized" })).toBeInTheDocument();
+            expect(screen.queryByTestId('login')).not.toBeInTheDocument();
+            cleanup();
+        }
+        expect(fetchOAuthConsent).not.toHaveBeenCalled();
+    });
+
+    it('says any other refusal cannot be used', () => {
+        renderAt('?error=invalid_request');
+        expect(screen.getByRole('heading', { name: "This request can't be used" })).toBeInTheDocument();
     });
 });

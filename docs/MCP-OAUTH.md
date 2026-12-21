@@ -185,7 +185,8 @@ it does API tokens. Text columns follow the `LONGVARCHAR` rule; the library's ow
     `Cache-Control` `max-age`, clamped between 5 minutes and a day (a day when it says nothing;
     `metadata_expires_at`, changeset 032). A transient failure (timeout, unreachable, `5xx`, `429`)
     keeps an expired copy in use; anything else makes the client unknown, so the authorization
-    endpoint answers `400` without redirecting, and refreshes get `invalid_client`.
+    endpoint doesn't redirect to the client (a browser gets `/connect?error=unknown_client`, see
+    below; anything else a `400`), and refreshes get `invalid_client`.
   - One host is fetched at most 20 times in 10 minutes, so authorization requests can't make the
     server hammer a site. Over that, a client whose copy has run out is unknown until it may be
     fetched again (a stale copy may be stale because its document went away).
@@ -207,11 +208,16 @@ it does API tokens. Text columns follow the `LONGVARCHAR` rule; the library's ow
 
 ### Consent page (SPA)
 
-`/connect` (`auth/ConnectPage.tsx`, also in `SpaForwardController`) serves both browser steps:
+`/connect` (`auth/ConnectPage.tsx`, also in `SpaForwardController`) serves both browser steps,
+and the errors that can't go back to the app:
 
 - **Sign-in.** A signed-out browser at the authorization endpoint is redirected to
   `/connect?next=<the authorization URL>` (`McpSignInEntryPoint`). The route renders `LoginPage`
-  with that `next`. Google and Telegram follow `next` with a server redirect and the email magic
+  with that `next`, in its `connecting` form: the hero says an app is waiting to be connected
+  instead of pitching the product ("No account yet? Signing in creates one." when a sign-in can
+  register), and neither the sandbox (an unclaimed account can't connect) nor the "session ended"
+  note is shown. It doesn't name the app: the name is self-asserted, and only the consent page shows it
+  next to the host it can be judged by. Google and Telegram follow `next` with a server redirect and the email magic
   link with `window.location.replace`, both full page loads that keep the query string. After a
   password or demo sign-in the page re-renders signed in and sends the browser there itself. `next`
   must start with `/oauth2/authorize?`.
@@ -224,6 +230,13 @@ it does API tokens. Text columns follow the `LONGVARCHAR` rule; the library's ow
   - whether the account is claimed.
 
   The `state` finds an authorization only for the user who started it; anything else is a 404.
+- **Errors with no one to tell.** An error the library won't send to the redirect URI (an unknown
+  client, a redirect URI the client didn't register, a malformed request) is a bare `400`, which a
+  browser would see as the SPA's "page not found" (`SpaErrorController` forwards 4xx pages to it).
+  So a browser's `GET` (`Accept: text/html`) is redirected to `/connect?error=unknown_client` or
+  `?error=invalid_request` instead (`IssuerAuthorizationResponseHandlers`), never with anything from
+  the request. An unknown client is the common case: a client still holding a registration that
+  cleanup deleted, which it has to drop and register again (MCP Inspector keeps it in browser storage).
 - **What the page offers.** It shows a scope picker up to the requested level, Allow and Don't
   allow. An unclaimed account is asked to save itself first and offered only Don't allow (decision
   4). `ClaimedAccountsOnly` is the server's backstop: it turns an unclaimed account's consent into

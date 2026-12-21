@@ -52,7 +52,12 @@ function demoErrorKey(e: unknown): string {
     return 'login.errors.demoFailed';
 }
 
-export function LoginPage({ next }: { next?: string } = {}) {
+/**
+ * `connecting`: signing in on the way to connecting an app (`/connect?next=…`). The hero says so
+ * instead of selling the product, and the sandbox isn't offered: an unclaimed account can't connect.
+ * Nor is the "session ended" note: whoever is here is on their way somewhere else.
+ */
+export function LoginPage({ next, connecting = false }: { next?: string; connecting?: boolean } = {}) {
     const { t } = useTranslation();
     const { setUser } = useAuth();
     const config = usePublicConfig();
@@ -75,6 +80,8 @@ export function LoginPage({ next }: { next?: string } = {}) {
     };
     // The menu marks the method they used, unless it can't sign them back in (a sandbox has none).
     const lastUsed = lastSignIn?.claimed ? lastSignIn.method : null;
+    // Operator-listed password users are the only kind no sign-in can create.
+    const canRegister = config.registrationOpen && (config.login.email || config.login.google || config.login.telegram);
 
     // Strip the notice from the URL so a refresh doesn't re-show it.
     useEffect(() => {
@@ -134,7 +141,7 @@ export function LoginPage({ next }: { next?: string } = {}) {
                 </nav>
             </header>
 
-            {lastSignIn && (
+            {lastSignIn && !connecting && (
                 <SessionEndedNote
                     lastSignIn={lastSignIn}
                     config={config}
@@ -150,20 +157,33 @@ export function LoginPage({ next }: { next?: string } = {}) {
                         <span className={styles.tape} style={{ top: -11, left: 70, transform: 'rotate(-7deg)' }} />
                         <span className={styles.tape} style={{ top: -11, right: 90, width: 90, transform: 'rotate(6deg)' }} />
 
-                        <div className={styles.heroTag}>{t('login.hero.tag')}</div>
-                        <h1 className={styles.heroH1}>
-                            {t('login.hero.titleLine1')}<br />
-                            <em className={styles.heroEm}>{t('login.hero.titleLine2')}</em>
-                        </h1>
-                        <p className={styles.heroSub}>
-                            {t('login.hero.sub')}
-                        </p>
+                        {connecting ? (
+                            <>
+                                <div className={styles.heroTag}>{t('connectPage.tag')}</div>
+                                <h1 className={styles.heroH1}>{t('connectPage.signIn.title', { appName: config.branding.name })}</h1>
+                                <p className={styles.heroSub}>
+                                    {t('connectPage.signIn.body')}
+                                    {canRegister && <> {t('connectPage.signIn.newAccount')}</>}
+                                </p>
+                            </>
+                        ) : (
+                            <>
+                                <div className={styles.heroTag}>{t('login.hero.tag')}</div>
+                                <h1 className={styles.heroH1}>
+                                    {t('login.hero.titleLine1')}<br />
+                                    <em className={styles.heroEm}>{t('login.hero.titleLine2')}</em>
+                                </h1>
+                                <p className={styles.heroSub}>
+                                    {t('login.hero.sub')}
+                                </p>
+                            </>
+                        )}
 
                         {/* The sandbox leads: nobody signs in to a product they haven't seen, and an
                             unclaimed account becomes a full one just by linking email or Telegram.
                             An instance without the sandbox leads with sign-in instead. */}
                         <div className={styles.ctaRow}>
-                            {config.login.demo ? (
+                            {config.login.demo && !connecting ? (
                                 <>
                                     <button
                                         type="button"
@@ -198,7 +218,7 @@ export function LoginPage({ next }: { next?: string } = {}) {
                     </div>
                 </div>
 
-                <div className={styles.satGrid}>
+                {!connecting && <div className={styles.satGrid}>
                     <div className={`${styles.sat} ${styles.satPink}`}>
                         <div className={styles.satTag}>{t('login.satellites.problemTag')}</div>
                         <h2 className={styles.satH}>{t('login.satellites.problemTitle')}</h2>
@@ -222,7 +242,7 @@ export function LoginPage({ next }: { next?: string } = {}) {
                         <div className={styles.satTag}>{t('login.satellites.privacyTag')}</div>
                         <h2 className={styles.satH}>{t(config.aiZeroDataRetention ? 'login.satellites.privacyTitle' : 'login.satellites.privacyTitleNoZdr')}</h2>
                     </div>
-                </div>
+                </div>}
             </main>
 
             {/* Confirmed LCP element on this page (measured via PerformanceObserver) — srcset trims
