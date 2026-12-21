@@ -1,6 +1,7 @@
 package dev.itayp.tasker.security
 
 import dev.itayp.tasker.jpa.ApiTokenScope
+import dev.itayp.tasker.mcp.oauth.OAuthAccessTokenResolver
 import dev.itayp.tasker.service.ApiTokenService
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
@@ -21,6 +22,11 @@ import org.springframework.web.filter.OncePerRequestFilter
  * a write- or plan-scoped one adds `EXTERNAL_WRITE`, and only a plan-scoped one adds `EXTERNAL_PLAN`
  * (see [ApiTokenScope]).
  *
+ * On `/mcp` only, an OAuth access token (#379, `docs/MCP-OAUTH.md`) works too, resolving to the
+ * same principal and authorities by its scope. Elsewhere on this chain it's refused like an unknown
+ * token: those tokens are bound to the MCP endpoint (RFC 8707), and a connected app has no business
+ * with the REST API. [oauthTokens] is null while OAuth is off.
+ *
  * An absent or unusable token leaves the context empty; the chain's entry point turns that into
  * a 401. We never distinguish unknown / revoked / expired to the caller.
  *
@@ -30,6 +36,7 @@ import org.springframework.web.filter.OncePerRequestFilter
  */
 class ApiTokenAuthenticationFilter(
     private val apiTokenService: ApiTokenService,
+    private val oauthTokens: OAuthAccessTokenResolver? = null,
 ) : OncePerRequestFilter() {
 
     override fun doFilterInternal(
@@ -40,18 +47,20 @@ class ApiTokenAuthenticationFilter(
         var authenticated = false
         val raw = bearerToken(request)
         if (raw != null) {
-            val resolved = apiTokenService.resolve(raw)
+            val resolved = apiTokenService.resolve(raw)?.let { it.userId to it.scope }
+                ?: oauthTokens?.takeIf { isMcp(request) }?.resolve(raw)?.let { it.userId to it.scope }
             if (resolved != null) {
+                val (userId, scope) = resolved
                 val authorities = buildList {
                     add(SimpleGrantedAuthority("ROLE_USER"))
                     add(SimpleGrantedAuthority(EXTERNAL_READ))
-                    if (resolved.scope == ApiTokenScope.WRITE || resolved.scope == ApiTokenScope.PLAN) {
+                    if (scope == ApiTokenScope.WRITE || scope == ApiTokenScope.PLAN) {
                         add(SimpleGrantedAuthority(EXTERNAL_WRITE))
                     }
-                    if (resolved.scope == ApiTokenScope.PLAN) add(SimpleGrantedAuthority(EXTERNAL_PLAN))
+                    if (scope == ApiTokenScope.PLAN) add(SimpleGrantedAuthority(EXTERNAL_PLAN))
                 }
                 val authentication = UsernamePasswordAuthenticationToken(
-                    TaskerPrincipal(resolved.userId), null, authorities,
+                    TaskerPrincipal(userId), null, authorities,
                 )
                 val context = SecurityContextHolder.getContextHolderStrategy().createEmptyContext()
                 context.authentication = authentication
@@ -70,6 +79,9 @@ class ApiTokenAuthenticationFilter(
         }
     }
 
+    private fun isMcp(request: HttpServletRequest): Boolean =
+        request.requestURI.removePrefix(request.contextPath) == MCP_PATH
+
     private fun bearerToken(request: HttpServletRequest): String? {
         val header = request.getHeader(HttpHeaders.AUTHORIZATION) ?: return null
         if (!header.startsWith(BEARER_PREFIX, ignoreCase = true)) return null
@@ -78,6 +90,7 @@ class ApiTokenAuthenticationFilter(
 
     companion object {
         private const val BEARER_PREFIX = "Bearer "
+        private const val MCP_PATH = "/mcp"
 
         const val EXTERNAL_READ = "EXTERNAL_READ"
         const val EXTERNAL_WRITE = "EXTERNAL_WRITE"

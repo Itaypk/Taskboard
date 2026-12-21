@@ -5,7 +5,7 @@ clients that can't take a pasted token (claude.ai and ChatGPT connectors, and th
 #378) can connect on the user's behalf. Bearer API tokens stay as they are; this adds a second
 way to obtain a credential for `/mcp`, nothing else.
 
-Status: **phase 1 built**, behind `tasker.mcp.oauth.enabled` (off). Phase 0's integration test
+Status: **phases 1–2 built**, behind `tasker.mcp.oauth.enabled` (off). Phase 0's integration test
 found what the library covers; its findings are below, and the test is on the
 `claude/mcp-oauth-spike` branch (throwaway, not for merging). Taking MCP Inspector through
 the flow moved to phase 7, since it needs phases 1–2. Requirements change quickly
@@ -206,7 +206,7 @@ Working days of focused work; the total excludes phase 0.
 |---|---|---|
 | 0 | Trial run (done) | — |
 | 1 | Storage, token generator, our `OAuth2AuthorizationService`, refresh for public clients, replay detection, `iss`, metadata customizer, the authorization server chain, `localhost` redirects (done) | 2.5–3.5 |
-| 2 | Resource side: bearer filter for both token kinds, resource binding, protected resource metadata, `WWW-Authenticate`; `ExternalApiSecurityIntegrationTest` cases (an OAuth token refused on `/api/v1` and `/api/external`) | 1–1.5 |
+| 2 | Resource side: bearer filter for both token kinds, resource binding, protected resource metadata, `WWW-Authenticate`; tests that an OAuth token is refused on `/api/v1` and `/api/external` (in `McpOAuthIntegrationTest`, which has the flag on) (done) | 1–1.5 |
 | 3 | Client registration: CIMD with the shared guarded fetcher, dynamic registration validator, rate limit, cleanup job | 2–2.5 |
 | 4 | Consent page, sign-in hand-off, translations | 2–3 |
 | 5 | Settings → Connected apps; account deletion | 1–1.5 |
@@ -217,9 +217,17 @@ Working days of focused work; the total excludes phase 0.
 Deferred, tracked in #379 until picked up: scope step-up (about a day; see decision 6),
 confidential clients, token introspection.
 
-Open for phase 2: whether to list `offline_access` in `scopes_supported`. Claude appends it to the
-requested scope when it's listed; we issue refresh tokens without it, so leaving it out is simpler
-unless a client turns out to need it.
+Decided in phase 2: `offline_access` is not listed in `scopes_supported`. Claude appends it to the
+requested scope only when it's listed, and we issue refresh tokens without it, so listing it would
+only add a scope the consent page has to explain. Revisit if a client turns out to need it.
+
+How phase 2 resolves an access token: `OAuthAccessTokenResolver` reads the token and grant rows
+directly (not the whole authorization), on `/mcp` only; elsewhere on the external chain a `blo_`
+token is refused like an unknown one. The `401` on `/mcp` carries
+`WWW-Authenticate: Bearer resource_metadata="…"`, plus `error="invalid_token"` when a token was
+sent, so a client refreshes rather than starting over; other paths keep a bare `401`. The challenge
+names no `scope`, so clients ask for all three and the user picks at consent. A refresh doesn't cut
+off the previous access token: it runs out within the hour.
 
 Also for phase 4: narrowing works only among the scopes the client requested (the library
 intersects consent with the request), so a client asking for `plan` alone can't be narrowed to

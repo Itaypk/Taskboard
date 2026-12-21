@@ -151,6 +151,23 @@ abstract class McpOAuthFlowSupport {
         return tokens(exchange(queryParam(location, "code")!!))
     }
 
+    /** `tools/list` on `/mcp`, the 2025-11-25 way (no `initialize` needed on the stateless server). */
+    fun listTools(bearer: String?): HttpResponse<String> {
+        val request = HttpRequest.newBuilder(url("/mcp"))
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json, text/event-stream")
+            .header("MCP-Protocol-Version", "2025-11-25")
+            .POST(HttpRequest.BodyPublishers.ofString("""{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}"""))
+        bearer?.let { request.header("Authorization", "Bearer $it") }
+        return send(request)
+    }
+
+    fun get(path: String, bearer: String? = null): HttpResponse<String> {
+        val request = HttpRequest.newBuilder(url(path))
+        bearer?.let { request.header("Authorization", "Bearer $it") }
+        return send(request)
+    }
+
     fun strings(node: JsonNode): List<String> = (0 until node.size()).map { node[it].asString() }
 
     fun grantRevokedAt(): Any? =
@@ -297,6 +314,74 @@ class McpOAuthIntegrationTest : McpOAuthFlowSupport() {
         assertThat(response.headers().firstValue("location")).isEmpty()
     }
 
+    // --- The resource side: /mcp ---
+
+    @Test
+    fun `protected resource metadata points at this authorization server`() {
+        for (path in listOf("/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-protected-resource")) {
+            val metadata = json.readTree(get(path).body())
+            assertThat(metadata["resource"].asString()).isEqualTo(resource)
+            assertThat(strings(metadata["authorization_servers"])).containsExactly(issuer)
+            assertThat(strings(metadata["scopes_supported"])).containsExactly("read", "write", "plan")
+            assertThat(strings(metadata["bearer_methods_supported"])).containsExactly("header")
+        }
+    }
+
+    @Test
+    fun `a 401 on mcp says where the metadata is, and that a sent token failed`() {
+        val unauthenticated = listTools(null)
+        assertThat(unauthenticated.statusCode()).isEqualTo(401)
+        assertThat(unauthenticated.headers().firstValue("www-authenticate").orElse(""))
+            .isEqualTo("Bearer resource_metadata=\"$issuer/.well-known/oauth-protected-resource/mcp\"")
+
+        val badToken = listTools("blo_not-a-real-token")
+        assertThat(badToken.statusCode()).isEqualTo(401)
+        assertThat(badToken.headers().firstValue("www-authenticate").orElse("")).endsWith(", error=\"invalid_token\"")
+    }
+
+    @Test
+    fun `an access token works on mcp, within its scope`() {
+        val access = connect(granted = listOf("read"))["access_token"].asString()
+
+        val response = listTools(access)
+
+        assertThat(response.statusCode()).describedAs(response.body()).isEqualTo(200)
+        // A read-scoped connection sees the read tools only.
+        assertThat(response.body()).contains("\"name\":\"search_tasks\"").doesNotContain("\"name\":\"create_task\"")
+    }
+
+    @Test
+    fun `an access token works nowhere but mcp`() {
+        val access = connect(granted = listOf("read"))["access_token"].asString()
+
+        val external = get("/api/external/v1/tasks", access)
+        assertThat(external.statusCode()).isEqualTo(401)
+        // The REST API gets no sign-in challenge: OAuth can't get a token for it.
+        assertThat(external.headers().firstValue("www-authenticate").orElse("")).doesNotContain("resource_metadata")
+        assertThat(get("/api/v1/boards", access).statusCode()).isEqualTo(401)
+    }
+
+    @Test
+    fun `a revoked connection's access token stops working at once`() {
+        val tokens = connect()
+        val access = tokens["access_token"].asString()
+        assertThat(listTools(access).statusCode()).isEqualTo(200)
+
+        postForm("/oauth2/revoke", form("token" to tokens["refresh_token"].asString(), "client_id" to clientId))
+
+        assertThat(listTools(access).statusCode()).isEqualTo(401)
+    }
+
+    @Test
+    fun `an access token from a refresh replaces nothing it shouldn't`() {
+        val first = connect()
+        val second = tokens(refresh(first["refresh_token"].asString()))
+
+        assertThat(listTools(second["access_token"].asString()).statusCode()).isEqualTo(200)
+        // The earlier access token runs out on its own; a refresh doesn't cut it off.
+        assertThat(listTools(first["access_token"].asString()).statusCode()).isEqualTo(200)
+    }
+
     @Test
     fun `a signed-out browser is refused for now`() {
         assertThat(authorize(signedIn = false).statusCode()).isEqualTo(401)
@@ -327,8 +412,23 @@ class McpOAuthDisabledIntegrationTest {
             HttpResponse.BodyHandlers.ofString(),
         )
 
+        val resourceMetadata = http.send(
+            HttpRequest.newBuilder(URI.create("http://localhost:$port/.well-known/oauth-protected-resource/mcp")).build(),
+            HttpResponse.BodyHandlers.ofString(),
+        )
+        val mcp = http.send(
+            HttpRequest.newBuilder(URI.create("http://localhost:$port/mcp"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{}"))
+                .build(),
+            HttpResponse.BodyHandlers.ofString(),
+        )
+
         // Unmatched paths fall through to the SPA's page, so check bodies rather than statuses.
         assertThat(metadata.body()).doesNotContain("\"issuer\"")
+        assertThat(resourceMetadata.body()).doesNotContain("\"authorization_servers\"")
+        assertThat(mcp.statusCode()).isEqualTo(401)
+        assertThat(mcp.headers().firstValue("www-authenticate")).isEmpty()
         assertThat(token.statusCode()).isNotEqualTo(200)
         assertThat(token.body()).doesNotContain("invalid_grant")
     }
