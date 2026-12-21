@@ -43,6 +43,10 @@ class OAuthClientEntity {
     /** When the metadata document was last fetched; null for a dynamic registration. */
     @Column(name = "metadata_fetched_at")
     var metadataFetchedAt: Instant? = null
+
+    /** When the cached metadata document must be fetched again; null for a dynamic registration. */
+    @Column(name = "metadata_expires_at")
+    var metadataExpiresAt: Instant? = null
 }
 
 object OAuthClientKind {

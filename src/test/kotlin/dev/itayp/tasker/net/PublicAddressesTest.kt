@@ -1,4 +1,4 @@
-package dev.itayp.tasker.calendar.source
+package dev.itayp.tasker.net
 
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource

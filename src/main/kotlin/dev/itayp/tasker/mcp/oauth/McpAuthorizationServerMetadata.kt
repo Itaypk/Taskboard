@@ -22,6 +22,7 @@ object McpAuthorizationServerMetadata : Consumer<OAuth2AuthorizationServerMetada
         Claims.AUTHORIZATION_ENDPOINT,
         Claims.TOKEN_ENDPOINT,
         Claims.REVOCATION_ENDPOINT,
+        Claims.REGISTRATION_ENDPOINT,
     )
 
     override fun accept(builder: OAuth2AuthorizationServerMetadata.Builder) {
@@ -38,8 +39,12 @@ object McpAuthorizationServerMetadata : Consumer<OAuth2AuthorizationServerMetada
             claims[Claims.CODE_CHALLENGE_METHODS_SUPPORTED] = listOf("S256")
             claims[Claims.SCOPES_SUPPORTED] = listOf(ApiTokenScope.READ, ApiTokenScope.WRITE, ApiTokenScope.PLAN)
             claims[ISS_PARAMETER_SUPPORTED] = true
+            claims[CLIENT_ID_METADATA_DOCUMENT_SUPPORTED] = true
         }
     }
+
+    /** draft-ietf-oauth-client-id-metadata-document, section 8. */
+    const val CLIENT_ID_METADATA_DOCUMENT_SUPPORTED = "client_id_metadata_document_supported"
 
     /** RFC 9207. */
     const val ISS_PARAMETER_SUPPORTED = "authorization_response_iss_parameter_supported"

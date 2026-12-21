@@ -21,4 +21,10 @@ data class McpOAuthProperties(
      * refreshes twice at once isn't disconnected. Outside it, presenting one revokes the grant.
      */
     val refreshReuseGrace: Duration = Duration.ofSeconds(10),
+    /** Open client registrations allowed per client IP per hour. */
+    val registrationsPerIpPerHour: Int = 10,
+    /** And from everyone together per day, which bounds the client table. */
+    val registrationsPerDay: Int = 500,
+    /** Client ID Metadata Document fetches per host per 10 minutes (a cached document needs none). */
+    val documentFetchesPerHost: Int = 20,
 )
