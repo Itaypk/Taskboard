@@ -1,5 +1,6 @@
 package dev.itayp.tasker.external
 
+import dev.itayp.tasker.ai.access.ReadableBoards
 import dev.itayp.tasker.security.TaskerPrincipal
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -54,6 +55,7 @@ class ExternalTaskController(
                     limit = limit,
                     offset = offset,
                 ),
+                ReadableBoards.ALL,
             ),
         )
 
@@ -63,14 +65,14 @@ class ExternalTaskController(
         @PathVariable id: UUID,
         @RequestParam(required = false, defaultValue = "false") includeHidden: Boolean,
     ): ResponseEntity<ExternalTaskResponse> =
-        ok(operations.getTask(principal.userId, id, includeHidden))
+        ok(operations.getTask(principal.userId, id, includeHidden, ReadableBoards.ALL))
 
     @PostMapping
     fun createTask(
         @AuthenticationPrincipal principal: TaskerPrincipal,
         @Valid @RequestBody request: ExternalCreateTaskRequest,
     ): ResponseEntity<ExternalTaskResponse> {
-        val created = operations.createTask(principal.userId, request)
+        val created = operations.createTask(principal.userId, request, ReadableBoards.ALL)
         return ResponseEntity.status(HttpStatus.CREATED).eTag(eTagOf(created)).body(created)
     }
 
@@ -91,7 +93,7 @@ class ExternalTaskController(
                 "If-Match must be a task's ETag as returned by GET, for example \"3\" (or * to skip the check).",
             )
         }
-        return ok(operations.updateTask(principal.userId, id, expectedVersion, request))
+        return ok(operations.updateTask(principal.userId, id, expectedVersion, request, ReadableBoards.ALL))
     }
 
     /** Idempotent: completing an already-done task succeeds and returns it unchanged. */
@@ -100,7 +102,7 @@ class ExternalTaskController(
         @AuthenticationPrincipal principal: TaskerPrincipal,
         @PathVariable id: UUID,
     ): ResponseEntity<ExternalTaskResponse> =
-        ok(operations.completeTask(principal.userId, id))
+        ok(operations.completeTask(principal.userId, id, ReadableBoards.ALL))
 
     /** The reversible delete. There is no hard delete on this API by design. */
     @PostMapping("/{id}/archive")
@@ -108,7 +110,7 @@ class ExternalTaskController(
         @AuthenticationPrincipal principal: TaskerPrincipal,
         @PathVariable id: UUID,
     ): ResponseEntity<ExternalTaskResponse> =
-        ok(operations.archiveTask(principal.userId, id))
+        ok(operations.archiveTask(principal.userId, id, ReadableBoards.ALL))
 
     /** A single task, with its version as a strong `ETag` so a follow-up `PATCH` can send it as `If-Match`. */
     private fun ok(task: ExternalTaskResponse): ResponseEntity<ExternalTaskResponse> =

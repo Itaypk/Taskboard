@@ -39,21 +39,22 @@ class BacklogMcpTools(
         read(
             "list_boards", "List boards",
             "The user's boards. The first is the default that create_task uses when no board is named. " +
-                "Only needed when the user names a specific board.",
+                "Only needed when the user names a specific board. Boards where a member turned AI access " +
+                "off are left out.",
             obj(emptyMap()),
-        ) { caller, _ -> mapOf("boards" to boards.listBoards(caller.userId)) },
+        ) { caller, _ -> mapOf("boards" to boards.listBoards(caller.userId, caller.readable)) },
 
         read(
             "list_categories", "List categories",
             "Task categories (a board's columns), across every board unless 'board' narrows it. Each carries its boardId.",
             obj(mapOf("board" to string("Board id to narrow to."))),
-        ) { caller, args -> mapOf("categories" to boards.listCategories(caller.userId, args.string("board"))) },
+        ) { caller, args -> mapOf("categories" to boards.listCategories(caller.userId, args.string("board"), caller.readable)) },
 
         read(
             "list_tags", "List tags",
             "Tags, across every board unless 'board' narrows it. Each carries its boardId.",
             obj(mapOf("board" to string("Board id to narrow to."))),
-        ) { caller, args -> mapOf("tags" to boards.listTags(caller.userId, args.string("board"))) },
+        ) { caller, args -> mapOf("tags" to boards.listTags(caller.userId, args.string("board"), caller.readable)) },
 
         read(
             "search_tasks", "Search tasks",
@@ -89,6 +90,7 @@ class BacklogMcpTools(
                     limit = args.int("limit") ?: ExternalTaskOperations.DEFAULT_LIMIT,
                     offset = args.int("offset") ?: 0,
                 ),
+                caller.readable,
             )
         },
 
@@ -103,7 +105,9 @@ class BacklogMcpTools(
                 ),
                 required = listOf("taskId"),
             ),
-        ) { caller, args -> tasks.getTask(caller.userId, args.uuid("taskId"), args.boolean("includeHidden") ?: false) },
+        ) { caller, args ->
+            tasks.getTask(caller.userId, args.uuid("taskId"), args.boolean("includeHidden") ?: false, caller.readable)
+        },
 
         McpTool(
             name = "create_task", title = "Create task",
@@ -119,7 +123,7 @@ class BacklogMcpTools(
                 required = listOf("title"),
             ),
             scope = McpToolScope.WRITE, readOnly = false, destructive = false, idempotent = false, openWorld = false,
-        ) { caller, args -> tasks.createTask(caller.userId, args.bind(ExternalCreateTaskRequest::class.java)) },
+        ) { caller, args -> tasks.createTask(caller.userId, args.bind(ExternalCreateTaskRequest::class.java), caller.readable) },
 
         McpTool(
             name = "update_task", title = "Update task",
@@ -148,6 +152,7 @@ class BacklogMcpTools(
                 args.uuid("taskId"),
                 args.long("expectedVersion"),
                 args.bind(ExternalUpdateTaskRequest::class.java, "taskId", "expectedVersion"),
+                caller.readable,
             )
         },
 
@@ -158,7 +163,7 @@ class BacklogMcpTools(
                 "several tasks at once.",
             inputSchema = obj(mapOf("taskId" to string("The task's id.")), required = listOf("taskId")),
             scope = McpToolScope.WRITE, readOnly = false, destructive = true, idempotent = true, openWorld = false,
-        ) { caller, args -> tasks.completeTask(caller.userId, args.uuid("taskId")) },
+        ) { caller, args -> tasks.completeTask(caller.userId, args.uuid("taskId"), caller.readable) },
 
         McpTool(
             name = "archive_task", title = "Archive task",
@@ -167,13 +172,15 @@ class BacklogMcpTools(
                 "archiving several tasks at once.",
             inputSchema = obj(mapOf("taskId" to string("The task's id.")), required = listOf("taskId")),
             scope = McpToolScope.WRITE, readOnly = false, destructive = true, idempotent = true, openWorld = false,
-        ) { caller, args -> tasks.archiveTask(caller.userId, args.uuid("taskId")) },
+        ) { caller, args -> tasks.archiveTask(caller.userId, args.uuid("taskId"), caller.readable) },
 
         McpTool(
             name = "get_week_plan", title = "Get week plan",
             description = "A week's plan (null if the week was never planned), its one-off events, the week's " +
                 "bounds, the user's time zone, and calendarDelivery (email: invitations, feed: " +
-                "calendar subscription, none: the plan stays in the app).",
+                "calendar subscription, none: the plan stays in the app). restrictedTasksOmitted counts planned " +
+                "tasks you aren't shown because a member of their board turned AI access off: their time " +
+                "is taken too, so say so when you plan around the week.",
             inputSchema = obj(
                 mapOf(
                     "week" to string("'current', 'next', or the week's first day as YYYY-MM-DD."),
@@ -181,8 +188,10 @@ class BacklogMcpTools(
                 ),
                 required = listOf("week"),
             ),
-            scope = McpToolScope.PLAN, readOnly = true, destructive = false, idempotent = true, openWorld = false,
-        ) { caller, args -> plans.getWeek(caller.userId, args.requiredString("week"), args.boolean("includeHidden") ?: false) },
+            scope = McpToolScope.READ, readOnly = true, destructive = false, idempotent = true, openWorld = false,
+        ) { caller, args ->
+            plans.getWeek(caller.userId, args.requiredString("week"), args.boolean("includeHidden") ?: false, caller.readable)
+        },
 
         McpTool(
             name = "submit_week_plan", title = "Submit week plan",
@@ -191,8 +200,8 @@ class BacklogMcpTools(
                 "this, because it sends calendar invitations. A planned task you leave out comes off " +
                 "the plan and its invitation is cancelled, so to change one slot, send everything " +
                 "back with that slot changed. Slots are ISO-8601 date-times with an offset, in the " +
-                "user's time zone, inside the week. Tasks the user hid from assistants stay as they " +
-                "are. Only the current week or a later one.",
+                "user's time zone, inside the week. Tasks you aren't shown (hidden from assistants, " +
+                "or on a board with AI access off) stay as they are. Only the current week or a later one.",
             inputSchema = obj(
                 mapOf(
                     "week" to string("'current', 'next', or the week's first day as YYYY-MM-DD."),
@@ -234,6 +243,7 @@ class BacklogMcpTools(
                 args.requiredString("week"),
                 args.boolean("includeHidden") ?: false,
                 args.bind(ExternalSubmitPlanRequest::class.java, "week", "includeHidden"),
+                caller.readable,
             ).week
         },
 

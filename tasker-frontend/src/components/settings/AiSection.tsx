@@ -4,8 +4,17 @@ import { HelpTip } from '../HelpTip';
 import { Toggle } from '../Toggle';
 import type { SettingsAutosave } from './useSettingsAutosave';
 
-/** The account-wide AI opt-out, and how much of the AI budget is used. */
-export function AiSection({ autosave }: { autosave: SettingsAutosave }) {
+interface Props {
+  autosave: SettingsAutosave;
+  /** The instance has AI of its own; without it there's no budget to show. */
+  instanceAi: boolean;
+}
+
+/**
+ * The account-wide AI opt-out, which covers assistants the user connected as well as the app's own
+ * AI, and how much of the AI budget is used.
+ */
+export function AiSection({ autosave, instanceAi }: Props) {
   const { t } = useTranslation();
   const { form, update } = autosave;
   return (
@@ -22,13 +31,15 @@ export function AiSection({ autosave }: { autosave: SettingsAutosave }) {
           disabled={!form.aiTierGrantsAccess}
         />
       </div>
-      <div className="field">
-        <label className="field__label">
-          {t('settingsModal.assistant.aiPlan')}
-          <HelpTip side="start" text={t('settingsModal.assistant.aiPlanHelp')} />
-        </label>
-        <AiUsageMeter />
-      </div>
+      {instanceAi && (
+        <div className="field">
+          <label className="field__label">
+            {t('settingsModal.assistant.aiPlan')}
+            <HelpTip side="start" text={t('settingsModal.assistant.aiPlanHelp')} />
+          </label>
+          <AiUsageMeter />
+        </div>
+      )}
     </>
   );
 }

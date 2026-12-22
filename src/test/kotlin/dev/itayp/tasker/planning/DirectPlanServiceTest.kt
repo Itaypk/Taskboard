@@ -1,5 +1,6 @@
 package dev.itayp.tasker.planning
 
+import dev.itayp.tasker.ai.access.ReadableBoards
 import dev.itayp.tasker.model.BacklogTask
 import dev.itayp.tasker.model.BacklogTaskCategory
 import dev.itayp.tasker.model.CategoryColor
@@ -105,7 +106,7 @@ class DirectPlanServiceTest {
             .thenReturn(session(PlanningSessionStatus.ACTIVE))
         whenever(planningSessionService.findById(userId, sessionId)).thenReturn(session())
 
-        val result = service.submit(userId, weekStart, listOf(tuesdayMorning()), note = "Light week")
+        val result = service.submit(userId, weekStart, listOf(tuesdayMorning()), note = "Light week", readable = ReadableBoards.ALL)
 
         assertThat(result).isInstanceOf(DirectPlanResult.Applied::class.java)
         assertThat((result as DirectPlanResult.Applied).created).isTrue()
@@ -127,7 +128,7 @@ class DirectPlanServiceTest {
         stubTasks(aTask(taskId, "Renew passport"), aTask(hiddenTaskId, "Therapy", hidden = true))
 
         // Same instant as the stored slot, written in another offset.
-        val result = service.submit(userId, weekStart, listOf(tuesdayMorning()), note = "Moved nothing")
+        val result = service.submit(userId, weekStart, listOf(tuesdayMorning()), note = "Moved nothing", readable = ReadableBoards.ALL)
 
         assertThat((result as DirectPlanResult.Applied).keptHiddenTasks).isEqualTo(1)
         val plan = argumentCaptor<AgreedPlan>()
@@ -140,10 +141,26 @@ class DirectPlanServiceTest {
     }
 
     @Test
+    fun `a planned task on a board the caller can't read stays as it is, and can't be listed`() {
+        val slot = AgreedTimeSlot("2026-11-18T07:00:00Z", "2026-11-18T08:00:00Z")
+        stubExistingPlan(AgreedPlanTask(taskId, "Renew passport", listOf(slot)))
+        stubTasks(aTask(taskId, "Renew passport"))
+
+        val unlisted = service.submit(userId, weekStart, emptyList(), note = null, readable = ReadableBoards.NONE)
+        val listed = service.submit(userId, weekStart, listOf(tuesdayMorning()), note = null, readable = ReadableBoards.NONE)
+
+        assertThat((unlisted as DirectPlanResult.Applied).keptHiddenTasks).isEqualTo(1)
+        val plan = argumentCaptor<AgreedPlan>()
+        verify(planFinalizationService).revisePlan(eq(userId), eq(sessionId), plan.capture())
+        assertThat(plan.firstValue.tasks.single().slots.single()).isEqualTo(slot)
+        assertThat((listed as DirectPlanResult.Rejected).detail).contains("AI access").doesNotContain("passport")
+    }
+
+    @Test
     fun `an unreachable task is rejected and nothing is written`() {
         stubTasks()
 
-        val result = service.submit(userId, weekStart, listOf(tuesdayMorning()), note = null)
+        val result = service.submit(userId, weekStart, listOf(tuesdayMorning()), note = null, readable = ReadableBoards.ALL)
 
         assertThat((result as DirectPlanResult.Rejected).kind).isEqualTo(DirectPlanResult.Kind.UNPROCESSABLE)
         assertThat(result.detail).contains(taskId.toString())
@@ -152,7 +169,7 @@ class DirectPlanServiceTest {
 
     @Test
     fun `a week start on the wrong weekday is invalid and names the right one`() {
-        val result = service.submit(userId, weekStart.plusDays(1), emptyList(), note = null)
+        val result = service.submit(userId, weekStart.plusDays(1), emptyList(), note = null, readable = ReadableBoards.ALL)
 
         assertThat((result as DirectPlanResult.Rejected).kind).isEqualTo(DirectPlanResult.Kind.INVALID)
         assertThat(result.detail).contains("monday").contains(weekStart.toString())
@@ -160,7 +177,7 @@ class DirectPlanServiceTest {
 
     @Test
     fun `a past week is rejected`() {
-        val result = service.submit(userId, weekStart.minusDays(7), emptyList(), note = null)
+        val result = service.submit(userId, weekStart.minusDays(7), emptyList(), note = null, readable = ReadableBoards.ALL)
 
         assertThat((result as DirectPlanResult.Rejected).kind).isEqualTo(DirectPlanResult.Kind.UNPROCESSABLE)
     }
@@ -171,7 +188,7 @@ class DirectPlanServiceTest {
         // Monday 00:30 in Jerusalem is Sunday 22:30 UTC: still inside. Sunday 23:30 local is not.
         val outside = DirectPlanTask(taskId, listOf(slot("2026-11-15T23:30:00+02:00", "2026-11-16T00:30:00+02:00")))
 
-        val result = service.submit(userId, weekStart, listOf(outside), note = null)
+        val result = service.submit(userId, weekStart, listOf(outside), note = null, readable = ReadableBoards.ALL)
 
         assertThat((result as DirectPlanResult.Rejected).kind).isEqualTo(DirectPlanResult.Kind.INVALID)
         assertThat(result.detail).contains("outside the week").contains("Asia/Jerusalem")
@@ -182,7 +199,7 @@ class DirectPlanServiceTest {
         stubTasks(aTask(taskId, "Renew passport"))
         val backwards = DirectPlanTask(taskId, listOf(slot("2026-11-17T10:00:00+02:00", "2026-11-17T09:00:00+02:00")))
 
-        val result = service.submit(userId, weekStart, listOf(backwards), note = null)
+        val result = service.submit(userId, weekStart, listOf(backwards), note = null, readable = ReadableBoards.ALL)
 
         assertThat((result as DirectPlanResult.Rejected).kind).isEqualTo(DirectPlanResult.Kind.INVALID)
     }
@@ -192,7 +209,7 @@ class DirectPlanServiceTest {
         stubExistingPlan()
         whenever(orchestrator.hasLiveConversation(sessionId)).thenReturn(true)
 
-        val result = service.submit(userId, weekStart, emptyList(), note = null)
+        val result = service.submit(userId, weekStart, emptyList(), note = null, readable = ReadableBoards.ALL)
 
         assertThat((result as DirectPlanResult.Rejected).kind).isEqualTo(DirectPlanResult.Kind.CONFLICT)
         verify(planFinalizationService, never()).revisePlan(any(), any(), any())
@@ -204,18 +221,18 @@ class DirectPlanServiceTest {
         stubExistingPlan(AgreedPlanTask(taskId, "Renew passport", listOf(storedSlot)))
         stubTasks(aTask(taskId, "Renew passport", status = TaskStatus.DONE))
 
-        val unchanged = service.submit(userId, weekStart, listOf(tuesdayMorning()), note = null)
+        val unchanged = service.submit(userId, weekStart, listOf(tuesdayMorning()), note = null, readable = ReadableBoards.ALL)
         assertThat(unchanged).isInstanceOf(DirectPlanResult.Applied::class.java)
 
         val moved = DirectPlanTask(taskId, listOf(slot("2026-11-19T09:00:00+02:00", "2026-11-19T10:00:00+02:00")))
-        val result = service.submit(userId, weekStart, listOf(moved), note = null)
+        val result = service.submit(userId, weekStart, listOf(moved), note = null, readable = ReadableBoards.ALL)
         assertThat((result as DirectPlanResult.Rejected).kind).isEqualTo(DirectPlanResult.Kind.UNPROCESSABLE)
         assertThat(result.detail).contains("can't be rescheduled")
     }
 
     @Test
     fun `a task listed twice is invalid`() {
-        val result = service.submit(userId, weekStart, listOf(tuesdayMorning(), tuesdayMorning()), note = null)
+        val result = service.submit(userId, weekStart, listOf(tuesdayMorning(), tuesdayMorning()), note = null, readable = ReadableBoards.ALL)
 
         assertThat((result as DirectPlanResult.Rejected).kind).isEqualTo(DirectPlanResult.Kind.INVALID)
     }
@@ -227,7 +244,7 @@ class DirectPlanServiceTest {
             .thenReturn(session(PlanningSessionStatus.ACTIVE))
         whenever(planFinalizationService.complete(any(), any(), any())).thenThrow(IllegalStateException("boom"))
 
-        runCatching { service.submit(userId, weekStart, listOf(tuesdayMorning()), note = null) }
+        runCatching { service.submit(userId, weekStart, listOf(tuesdayMorning()), note = null, readable = ReadableBoards.ALL) }
 
         verify(planningSessionService).abandonSession(userId, sessionId)
     }

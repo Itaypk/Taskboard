@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.slf4j.LoggerFactory
 import org.springframework.core.convert.converter.Converter
+import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException
@@ -16,6 +17,7 @@ import org.springframework.security.oauth2.server.authorization.OAuth2ClientRegi
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2ClientRegistrationAuthenticationContext
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2ClientRegistrationAuthenticationToken
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
 import org.springframework.web.filter.OncePerRequestFilter
 import java.security.SecureRandom
 import java.time.Clock
@@ -90,17 +92,19 @@ class McpClientRegistrationConverter(
 
 /**
  * Limits registrations per client IP and overall, so open registration can't fill the client
- * table. Sits ahead of the library's registration filter; a refusal is a `429` in the RFC 7591
+ * table. Sits ahead of the library's registration filter, and matches the path the way that filter
+ * does (decoded), so every request it would serve is counted. A refusal is a `429` in the RFC 7591
  * error shape.
  */
 class ClientRegistrationRateLimitFilter(
-    private val registrationEndpoint: String,
+    registrationEndpoint: String,
     private val perIp: RateLimiter,
     private val overall: RateLimiter,
 ) : OncePerRequestFilter() {
 
-    override fun shouldNotFilter(request: HttpServletRequest) =
-        request.method != "POST" || request.requestURI != registrationEndpoint
+    private val registration = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, registrationEndpoint)
+
+    override fun shouldNotFilter(request: HttpServletRequest) = !registration.matches(request)
 
     override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
         if (perIp.tryConsume(request.clientIp()) && overall.tryConsume(OVERALL)) {

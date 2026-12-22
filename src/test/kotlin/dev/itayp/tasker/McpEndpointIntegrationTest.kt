@@ -3,7 +3,12 @@ package dev.itayp.tasker
 import dev.itayp.tasker.config.DEV_USER_ID
 import dev.itayp.tasker.jpa.ApiTokenScope
 import dev.itayp.tasker.mcp.McpVersion
+import dev.itayp.tasker.model.request.CreateBacklogTaskRequest
 import dev.itayp.tasker.service.ApiTokenService
+import dev.itayp.tasker.service.BacklogTaskCategoryService
+import dev.itayp.tasker.service.BacklogTaskService
+import dev.itayp.tasker.service.BoardService
+import dev.itayp.tasker.service.UserAuthService
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -20,6 +25,9 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import java.sql.Timestamp
+import java.time.Instant
+import java.util.UUID
 
 /**
  * The MCP endpoint end to end, over real HTTP and real token auth: both protocol generations
@@ -34,6 +42,10 @@ class McpEndpointIntegrationTest(
     @Autowired val apiTokenService: ApiTokenService,
     @Autowired val jdbcTemplate: JdbcTemplate,
     @Autowired val jsonMapper: JsonMapper,
+    @Autowired val boardService: BoardService,
+    @Autowired val categoryService: BacklogTaskCategoryService,
+    @Autowired val backlogTaskService: BacklogTaskService,
+    @Autowired val userAuthService: UserAuthService,
 ) {
 
     @AfterEach
@@ -134,12 +146,12 @@ class McpEndpointIntegrationTest(
     fun `tools are listed by the token's scope, with every hint explicit`() {
         val read = toolNames(result(legacy(mintToken(ApiTokenScope.READ), "tools/list", emptyMap())))
         assertThat(read).containsExactlyInAnyOrder(
-            "get_profile", "list_boards", "list_categories", "list_tags", "search_tasks", "get_task",
+            "get_profile", "list_boards", "list_categories", "list_tags", "search_tasks", "get_task", "get_week_plan",
         )
 
         val write = toolNames(result(legacy(mintToken(ApiTokenScope.WRITE), "tools/list", emptyMap())))
         assertThat(write).contains("create_task", "update_task", "complete_task", "archive_task")
-        assertThat(write).doesNotContain("get_week_plan", "submit_week_plan", "cancel_event")
+        assertThat(write).doesNotContain("submit_week_plan", "cancel_event")
 
         val plan = result(legacy(mintToken(ApiTokenScope.PLAN), "tools/list", emptyMap()))
         assertThat(tools(plan)).hasSize(13)
@@ -172,6 +184,17 @@ class McpEndpointIntegrationTest(
         )
         assertThat(result["isError"].asBoolean()).isTrue()
         assertThat(result["content"][0]["text"].asString()).contains("scope: write")
+    }
+
+    @Test
+    fun `a read token reads the week plan but can't change it`() {
+        val token = mintToken(ApiTokenScope.READ)
+        assertThat(call(token, "get_week_plan", "week" to "current")["structuredContent"]["weekStart"].asString()).isNotBlank()
+
+        listOf(
+            call(token, "submit_week_plan", "week" to "current", "tasks" to emptyList<Any>()),
+            call(token, "cancel_event", "eventId" to UUID.randomUUID().toString()),
+        ).forEach { assertThat(it["content"][0]["text"].asString()).contains("scope: plan") }
     }
 
     @Test
@@ -213,6 +236,81 @@ class McpEndpointIntegrationTest(
 
         val profile = result(modern(token, "tools/call", mapOf("name" to "get_profile", "arguments" to emptyMap<String, Any>()), name = "get_profile"))
         assertThat(profile["structuredContent"]["tokenScope"].asString()).isEqualTo("write")
+    }
+
+    // --- AI access: the user's own setting, and that of the people they share a board with ---
+
+    private fun call(token: String, tool: String, vararg arguments: Pair<String, Any?>): JsonNode =
+        result(legacy(token, "tools/call", mapOf("name" to tool, "arguments" to mapOf(*arguments))))
+
+    private fun setAiAccess(userId: UUID, enabled: Boolean) {
+        jdbcTemplate.update("UPDATE user_settings SET ai_enabled = ? WHERE user_id = ?", enabled, userId)
+    }
+
+    @Test
+    fun `no tool runs while the user's own AI access is off, on either protocol`() {
+        val token = mintToken(ApiTokenScope.PLAN)
+        setAiAccess(DEV_USER_ID, false)
+        try {
+            val outcomes = listOf(
+                call(token, "get_profile"),
+                call(token, "search_tasks", "includeHidden" to true),
+                call(token, "create_task", "title" to "Not created"),
+                call(token, "get_week_plan", "week" to "current"),
+                result(modern(token, "tools/call", mapOf("name" to "list_boards", "arguments" to emptyMap<String, Any>()), name = "list_boards")),
+            )
+            assertThat(outcomes).allSatisfy {
+                assertThat(it["isError"].asBoolean()).isTrue()
+                assertThat(it["content"][0]["text"].asString()).contains("turned off AI access")
+            }
+        } finally {
+            setAiAccess(DEV_USER_ID, true)
+        }
+        assertThat(call(token, "search_tasks", "q" to "Not created")["structuredContent"]["count"].asInt()).isZero()
+    }
+
+    @Test
+    fun `a board where another member turned AI access off is never shown, but can be added to`() {
+        val token = mintToken(ApiTokenScope.WRITE)
+        val board = boardService.createBoard(DEV_USER_ID, "Shared secret board").id
+        val partner = userAuthService.createUnclaimedUser().id!!
+        jdbcTemplate.update(
+            "INSERT INTO board_membership (id, board_id, user_id, role, joined_at) VALUES (?, ?, ?, 'MEMBER', ?)",
+            UUID.randomUUID(), board, partner, Timestamp.from(Instant.now()),
+        )
+        val category = categoryService.getCategories(DEV_USER_ID, board).first().id
+        val task = backlogTaskService.createTask(
+            partner, board, CreateBacklogTaskRequest(title = "Partner's task", categoryId = category.toString()),
+        )
+        val taskId = "taskId" to task.id.toString()
+        assertThat(call(token, "get_task", taskId)["structuredContent"]["title"].asString()).isEqualTo("Partner's task")
+
+        setAiAccess(partner, false)
+
+        assertThat(call(token, "search_tasks", "status" to listOf("all"), "includeHidden" to true).toString()).doesNotContain("Partner's")
+        listOf("list_boards", "list_categories", "list_tags").forEach { tool ->
+            assertThat(call(token, tool).toString()).describedAs(tool).doesNotContain(board.toString())
+        }
+        listOf(
+            call(token, "search_tasks", "board" to board.toString()),
+            call(token, "list_categories", "board" to board.toString()),
+            call(token, "list_tags", "board" to board.toString()),
+            call(token, "get_task", taskId, "includeHidden" to true),
+            call(token, "update_task", taskId, "priority" to "high"),
+            call(token, "complete_task", taskId),
+            call(token, "archive_task", taskId),
+        ).forEach {
+            assertThat(it["isError"].asBoolean()).describedAs(it.toString()).isTrue()
+            assertThat(it["content"][0]["text"].asString()).contains("turned off AI access").doesNotContain("Partner's", "secret")
+        }
+        assertThat(backlogTaskService.findTask(partner, task.id)!!.version).isEqualTo(task.version)
+
+        val added = call(token, "create_task", "title" to "Buy milk", "boardId" to board.toString())["structuredContent"]
+        assertThat(added["title"].asString()).isEqualTo("Buy milk")
+        assertThat(added["boardName"].asString() + added["categoryLabel"].asString()).isEmpty()
+        // A board the user isn't on answers as before, not with the AI access explanation.
+        assertThat(call(token, "search_tasks", "board" to UUID.randomUUID().toString())["content"][0]["text"].asString())
+            .contains("isn't a member")
     }
 
     private companion object {

@@ -316,11 +316,16 @@ export type OAuthScope = 'read' | 'write' | 'plan';
 export interface OAuthConsentDetails {
     /** Self-asserted by the client: always shown with [clientHost]. */
     clientName: string | null;
+    /** The host the access goes to; null for [localApp]. */
     clientHost: string | null;
-    /** The client redirects to this computer (a loopback address), so there's no host to vouch for it. */
+    /** Where the client's own description is published, when that's a different host. */
+    documentHost: string | null;
+    /** The access goes to an app on this device, so there's no host to vouch for it. */
     localApp: boolean;
     requestedScope: OAuthScope;
     claimed: boolean;
+    /** The account's AI access setting; an app can't connect while it's off. */
+    aiEnabled: boolean;
 }
 
 /** The page shows its own error (an expired or someone else's request is a 404), so no toast. */
@@ -793,7 +798,7 @@ export const revokeApiToken = (id: string): Promise<void> =>
 export interface ConnectedApp {
     id: string;
     clientName: string | null;
-    /** The host to judge the app by; null for an app on the user's own computer. */
+    /** The host the app's access goes to; null for an app on the user's own device. */
     clientHost: string | null;
     localApp: boolean;
     scope: ApiTokenScope;

@@ -1,5 +1,6 @@
 package dev.itayp.tasker.external
 
+import dev.itayp.tasker.ai.access.ReadableBoards
 import dev.itayp.tasker.security.TaskerPrincipal
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.Authentication
@@ -29,19 +30,19 @@ class ExternalBoardController(
     fun listBoards(
         @AuthenticationPrincipal principal: TaskerPrincipal,
     ): ResponseEntity<List<ExternalBoardResponse>> =
-        ResponseEntity.ok(operations.listBoards(principal.userId))
+        ResponseEntity.ok(operations.listBoards(principal.userId, ReadableBoards.ALL))
 
     @GetMapping("/categories")
     fun listCategories(
         @AuthenticationPrincipal principal: TaskerPrincipal,
         @RequestParam(required = false) board: String?,
     ): ResponseEntity<List<ExternalCategoryResponse>> =
-        ResponseEntity.ok(operations.listCategories(principal.userId, board))
+        ResponseEntity.ok(operations.listCategories(principal.userId, board, ReadableBoards.ALL))
 
     @GetMapping("/tags")
     fun listTags(
         @AuthenticationPrincipal principal: TaskerPrincipal,
         @RequestParam(required = false) board: String?,
     ): ResponseEntity<List<ExternalTagResponse>> =
-        ResponseEntity.ok(operations.listTags(principal.userId, board))
+        ResponseEntity.ok(operations.listTags(principal.userId, board, ReadableBoards.ALL))
 }

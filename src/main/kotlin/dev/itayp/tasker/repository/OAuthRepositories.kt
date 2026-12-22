@@ -4,9 +4,11 @@ import dev.itayp.tasker.jpa.OAuthClientEntity
 import dev.itayp.tasker.jpa.OAuthGrantEntity
 import dev.itayp.tasker.jpa.OAuthTokenEntity
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import jakarta.persistence.LockModeType
 import java.time.Instant
 import java.util.UUID
 
@@ -27,6 +29,11 @@ interface OAuthClientRepository : JpaRepository<OAuthClientEntity, UUID> {
 }
 
 interface OAuthGrantRepository : JpaRepository<OAuthGrantEntity, UUID> {
+
+    /** Locks the grant's row, so that ending a connection and issuing tokens for it take turns. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT g FROM OAuthGrantEntity g WHERE g.id = :id")
+    fun findForUpdate(@Param("id") id: UUID): OAuthGrantEntity?
 
     /** A user's connections: grants that got as far as a token (a pending flow has no expiry yet). */
     fun findAllByUserIdAndExpiresAtIsNotNullOrderByCreatedAtDesc(userId: UUID): List<OAuthGrantEntity>

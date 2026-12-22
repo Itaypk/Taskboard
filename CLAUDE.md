@@ -128,11 +128,15 @@ rule doesn't hide them).
   new external endpoint gets a tool in `BacklogMcpTools` too, with a `title` and all three hints. Tool
   scopes are checked in `McpToolExecutor` (one URL, so the chain can't). Two SDK servers serve the
   two protocol generations; see "MCP server" in `docs/EXTERNAL-API.md`.
+- **The AI access setting applies to `/mcp`, not to the REST API.** `McpToolExecutor` refuses every
+  tool while the user has it off, and passes the boards a model may read as `ReadableBoards`, which
+  every `External*Operations` method that touches board content takes explicitly. A new one must too.
 - **OAuth access tokens (`blo_`) authenticate `/mcp` only** (#379, while `tasker.mcp.oauth.enabled`):
   `ApiTokenAuthenticationFilter` resolves them through `OAuthAccessTokenResolver` to the same
   principal and scope authorities, and refuses them on `/api/external/**` like unknown tokens.
   Clients come from open dynamic registration or a Client ID Metadata Document (an `https`
-  `client_id`, fetched through `GuardedHttpClient` and cached in `oauth_client`).
+  `client_id`, fetched through `GuardedHttpClient` and cached in `oauth_client`; a new one only for a
+  signed-in user, `DocumentClientFilter`).
 - Users see and end OAuth connections in Settings → Connected apps (`ConnectedApps.kt`, session
   chain only, like token minting).
 - Remember to clear new user-owned tables in `AccountService.deleteUserData` (`api_token` already is).

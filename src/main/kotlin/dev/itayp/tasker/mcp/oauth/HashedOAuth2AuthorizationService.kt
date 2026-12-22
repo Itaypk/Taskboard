@@ -12,6 +12,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.oauth2.core.AuthorizationGrantType
 import org.springframework.security.oauth2.core.OAuth2AccessToken
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException
+import org.springframework.security.oauth2.core.OAuth2ErrorCodes
 import org.springframework.security.oauth2.core.OAuth2RefreshToken
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames
@@ -44,6 +46,9 @@ import java.util.UUID
  * new pair, and the pair it got the first time keeps working. Outside that window it's a replay,
  * and the grant is revoked with every token under it (RFC 9700, section 4.14.2).
  *
+ * A grant that is gone stays gone: only a new authorization creates one, and a code exchange or
+ * refresh that was under way while the user disconnected the app is refused (see [save]).
+ *
  * A grant revoked, lapsed or past its consent state's expiry is never returned.
  */
 open class HashedOAuth2AuthorizationService(
@@ -60,14 +65,7 @@ open class HashedOAuth2AuthorizationService(
         val now = clock.instant()
         val grantId = UUID.fromString(authorization.id)
         // Inserted first, so its tokens' foreign key has a row to point at when they're flushed.
-        val grant = grants.findById(grantId).orElse(null) ?: grants.save(
-            OAuthGrantEntity().apply {
-                id = grantId
-                clientRef = UUID.fromString(authorization.registeredClientId)
-                userId = UUID.fromString(authorization.principalName)
-                createdAt = now
-            },
-        )
+        val grant = grants.findForUpdate(grantId) ?: createGrant(authorization, now)
         if (grant.requestJson == null) {
             authorization.getAttribute<OAuth2AuthorizationRequest>(OAuth2AuthorizationRequest::class.java.name)?.let {
                 grant.requestJson = jsonMapper.writeValueAsString(StoredAuthorizationRequest.of(it))
@@ -129,13 +127,31 @@ open class HashedOAuth2AuthorizationService(
         if (kind == OAuthTokenKind.REFRESH && rotatedAt != null &&
             Duration.between(rotatedAt, now) > properties.refreshReuseGrace
         ) {
-            revoke(grant, now)
-            grants.save(grant)
+            // Locked like every other change to a grant; null if the user disconnected it meanwhile.
+            grants.findForUpdate(requireNotNull(grant.id))?.let { revoke(it, now) }
             logger.warn("Rotated-out refresh token presented again; revoked OAuth grant {} (user {})", grant.id, grant.userId)
             return null
         }
         return load(grant, presented = row to token)
     }
+
+    private fun createGrant(authorization: OAuth2Authorization, now: Instant): OAuthGrantEntity {
+        if (authorization.wasStored()) {
+            logger.info("OAuth grant {} ended while it was in use; issuing nothing", authorization.id)
+            throw OAuth2AuthenticationException(OAuth2ErrorCodes.INVALID_GRANT)
+        }
+        return grants.save(
+            OAuthGrantEntity().apply {
+                id = UUID.fromString(authorization.id)
+                clientRef = UUID.fromString(authorization.registeredClientId)
+                userId = UUID.fromString(authorization.principalName)
+                createdAt = now
+            },
+        )
+    }
+
+    /** Whether this came from [load], rather than being a new authorization saved for the first time. */
+    private fun OAuth2Authorization.wasStored() = getAttribute<Instant>(GRANT_CREATED_AT) != null
 
     private fun isLive(grant: OAuthGrantEntity, now: Instant): Boolean =
         grant.revokedAt == null && (grant.expiresAt == null || grant.expiresAt!! > now)
@@ -144,6 +160,8 @@ open class HashedOAuth2AuthorizationService(
         val client = clients.findById(requireNotNull(grant.clientRef).toString()) ?: return null
         val userId = requireNotNull(grant.userId)
         val rows = tokens.findAllByGrantId(requireNotNull(grant.id))
+        // The user disconnected the app between the two reads, taking every token with it.
+        if (presented != null && rows.none { it.id == presented.first.id }) return null
         fun valueOf(row: OAuthTokenEntity) =
             if (row.id == presented?.first?.id) presented!!.second else PLACEHOLDER + row.tokenHash
         // The token looked up by, or else the newest of its kind (for refresh tokens, the newest not rotated out).

@@ -53,7 +53,7 @@ describe('ConnectedApps', () => {
     expect(screen.getByText(/claude\.ai · Read and write · connected .* · last used/)).toBeInTheDocument();
     // No name and a loopback redirect: a generic label, and the end date instead of last use.
     expect(screen.getByText('An unnamed app')).toBeInTheDocument();
-    expect(screen.getByText(/app on your computer · Read only · connected .* · stopped working/)).toBeInTheDocument();
+    expect(screen.getByText(/app on your device · Read only · connected .* · stopped working/)).toBeInTheDocument();
   });
 
   it('says so when nothing is connected', async () => {

@@ -27,6 +27,10 @@ class StaleTaskVersionException(val taskId: UUID, val currentVersion: Long?) :
         "Task $taskId has changed since you read it (now at version ${currentVersion ?: "unknown"}). Nothing was saved.",
     )
 
+/** What a caller hears about a board left out of its [dev.itayp.tasker.ai.access.ReadableBoards]. */
+internal const val AI_OFF_ON_BOARD =
+    "a board where a member has turned off AI access, so assistants can't see its contents. Tell the user."
+
 internal fun badRequest(detail: String): Nothing = throw ExternalApiProblem(HttpStatus.BAD_REQUEST, detail)
 
 internal fun notFound(detail: String): Nothing = throw ExternalApiProblem(HttpStatus.NOT_FOUND, detail)

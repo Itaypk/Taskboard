@@ -1,5 +1,6 @@
 package dev.itayp.tasker.mcp.oauth
 
+import dev.itayp.tasker.ai.access.AiAccessService
 import dev.itayp.tasker.config.AppProperties
 import dev.itayp.tasker.net.GuardedHttpClient
 import dev.itayp.tasker.net.PublicAddresses
@@ -26,6 +27,7 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.access.intercept.AuthorizationFilter
+import org.springframework.security.web.context.SecurityContextHolderFilter
 import org.springframework.security.web.util.matcher.OrRequestMatcher
 import org.springframework.security.web.util.matcher.RequestMatcher
 import org.springframework.web.cors.CorsConfiguration
@@ -126,7 +128,9 @@ class McpOAuthConfiguration(
         consents: OAuth2AuthorizationConsentService,
         settings: AuthorizationServerSettings,
         users: UserRepository,
+        aiAccess: AiAccessService,
     ): SecurityFilterChain {
+        val signIn = McpSignInEntryPoint(settings.authorizationEndpoint)
         val responses = IssuerAuthorizationResponseHandlers(appProperties.baseUrl)
         val configurer = OAuth2AuthorizationServerConfigurer()
         val crossOriginPaths = setOf(
@@ -157,7 +161,7 @@ class McpOAuthConfiguration(
                         }
                         endpoint.authenticationProviders { providers ->
                             providers.filterIsInstance<OAuth2AuthorizationConsentAuthenticationProvider>()
-                                .forEach { it.setAuthorizationConsentCustomizer(ClaimedAccountsOnly(users)) }
+                                .forEach { it.setAuthorizationConsentCustomizer(ConnectableAccountsOnly(users, aiAccess)) }
                         }
                     }
                     .clientAuthentication { client ->
@@ -186,6 +190,17 @@ class McpOAuthConfiguration(
                 ),
                 AuthorizationFilter::class.java,
             )
+            // After the session is known, and ahead of the library's authorization filter.
+            .addFilterAfter(
+                DocumentClientFilter(
+                    settings.authorizationEndpoint,
+                    clients,
+                    signIn,
+                    perIp = InMemoryRateLimiter(properties.newDocumentClientsPerIpPerHour, Duration.ofHours(1).toMillis()),
+                    overall = InMemoryRateLimiter(properties.newDocumentClientsPerDay, Duration.ofDays(1).toMillis()),
+                ),
+                SecurityContextHolderFilter::class.java,
+            )
             .authorizeHttpRequests {
                 // Introspection is for resource servers holding client credentials; ours is this app.
                 it.requestMatchers(settings.tokenIntrospectionEndpoint).denyAll()
@@ -198,7 +213,7 @@ class McpOAuthConfiguration(
             // Spring Security's default `Cache-Control: no-store` stays on: RFC 6749 requires it on
             // token responses, and Nginx sets nothing on these paths.
             // Signed out at the authorization endpoint: to the SPA's sign-in, and back here after.
-            .exceptionHandling { it.authenticationEntryPoint(McpSignInEntryPoint(settings.authorizationEndpoint)) }
+            .exceptionHandling { it.authenticationEntryPoint(signIn) }
         return http.build()
     }
 

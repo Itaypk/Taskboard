@@ -119,12 +119,12 @@ class ExternalPlanControllerTest(@Autowired val mockMvc: MockMvc) {
         )
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.detail").value(containsString("tasks[0].slots[0].start")))
-        verify(directPlanService, never()).submit(any(), any(), any(), any())
+        verify(directPlanService, never()).submit(any(), any(), any(), any(), any())
     }
 
     @Test
     fun `a conflict from the service is a 409 carrying its detail`() {
-        whenever(directPlanService.submit(eq(userId), eq(weekStart), any(), anyOrNull()))
+        whenever(directPlanService.submit(eq(userId), eq(weekStart), any(), anyOrNull(), any()))
             .thenReturn(DirectPlanResult.Rejected(DirectPlanResult.Kind.CONFLICT, "Finish it first."))
 
         mockMvc.perform(

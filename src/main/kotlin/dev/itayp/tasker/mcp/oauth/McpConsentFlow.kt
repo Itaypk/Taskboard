@@ -1,5 +1,6 @@
 package dev.itayp.tasker.mcp.oauth
 
+import dev.itayp.tasker.ai.access.AiAccessService
 import dev.itayp.tasker.jpa.ApiTokenScope
 import dev.itayp.tasker.repository.UserRepository
 import jakarta.servlet.http.HttpServletRequest
@@ -78,16 +79,19 @@ class McpSignInEntryPoint(private val authorizationEndpoint: String) : Authentic
 }
 
 /**
- * Grants nothing to an account that isn't claimed (decision 4): a demo account is reclaimed after
- * a while, and its connection would then stop working without explanation. The consent page asks
- * for the account to be saved first; this is the server's side of that, turning such a consent into
- * `access_denied`.
+ * Grants nothing to an account that can't connect an app, turning its consent into `access_denied`:
+ * one that isn't claimed (decision 4: a demo account is reclaimed after a while, and its connection
+ * would then stop working without explanation), or one with AI access turned off, where no tool
+ * would run (`McpToolExecutor`). The consent page explains both; this is the server's side of it.
  */
-class ClaimedAccountsOnly(private val users: UserRepository) : Consumer<OAuth2AuthorizationConsentAuthenticationContext> {
+class ConnectableAccountsOnly(
+    private val users: UserRepository,
+    private val aiAccess: AiAccessService,
+) : Consumer<OAuth2AuthorizationConsentAuthenticationContext> {
 
     override fun accept(context: OAuth2AuthorizationConsentAuthenticationContext) {
         val userId = runCatching { UUID.fromString(context.authorization.principalName) }.getOrNull()
         val claimed = userId?.let { users.findById(it).orElse(null)?.claimed } == true
-        if (!claimed) context.authorizationConsent.authorities { it.clear() }
+        if (!claimed || !aiAccess.isAiEnabledForUser(userId)) context.authorizationConsent.authorities { it.clear() }
     }
 }

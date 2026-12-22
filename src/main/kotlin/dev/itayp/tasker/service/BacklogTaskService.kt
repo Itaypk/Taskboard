@@ -1,6 +1,7 @@
 package dev.itayp.tasker.service
 
 import dev.itayp.tasker.ai.access.AiAccessService
+import dev.itayp.tasker.ai.access.ReadableBoards
 import dev.itayp.tasker.boardactivity.BoardActivityService
 import dev.itayp.tasker.boardactivity.SubtaskChanges
 import dev.itayp.tasker.crypto.BoardCryptoService
@@ -85,7 +86,8 @@ class BacklogTaskService(
      * user belongs to when null, filtered and paged in the database so only the page is decrypted.
      * An empty [priorities] means any priority. [hideFutureDated] applies the To Do view's rule
      * from [getTasks] to the `TODO` rows. Ordered by sort key across boards. [limit] null returns
-     * every match, for callers that still have to filter decrypted content.
+     * every match, for callers that still have to filter decrypted content. [readable] narrows the
+     * boards spanned; a caller naming a [boardId] checks it itself, so it can say why.
      */
     @Transactional(readOnly = true)
     fun listTasks(
@@ -97,12 +99,13 @@ class BacklogTaskService(
         includeHidden: Boolean,
         offset: Int = 0,
         limit: Int? = null,
+        readable: ReadableBoards = ReadableBoards.ALL,
     ): List<BacklogTask> {
         val boardIds = if (boardId != null) {
             boardMembershipService.requireMember(userId, boardId)
             listOf(boardId)
         } else {
-            boardMembershipService.listBoardIds(userId)
+            boardMembershipService.listBoardIds(userId).filter { it in readable }
         }
         val criteria = TaskListingCriteria(
             boardIds = boardIds,

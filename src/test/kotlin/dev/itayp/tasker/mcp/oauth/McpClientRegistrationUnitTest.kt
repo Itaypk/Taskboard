@@ -67,6 +67,13 @@ class ClientRegistrationRateLimitFilterTest {
     }
 
     @Test
+    fun `counts a request however its path is spelled`() {
+        val filter = ClientRegistrationRateLimitFilter("/oauth2/register", InMemoryRateLimiter(0, 60_000), InMemoryRateLimiter(0, 60_000))
+        assertThat(register(filter, "198.51.100.1", path = "/oauth2/%72egister").status).isEqualTo(429)
+        assertThat(register(filter, "198.51.100.1", path = "/oauth2/register;x=y").status).isEqualTo(429)
+    }
+
+    @Test
     fun `leaves other paths alone`() {
         val filter = ClientRegistrationRateLimitFilter("/oauth2/register", InMemoryRateLimiter(0, 60_000), InMemoryRateLimiter(0, 60_000))
         assertThat(register(filter, "198.51.100.1", path = "/oauth2/token").status).isEqualTo(200)
