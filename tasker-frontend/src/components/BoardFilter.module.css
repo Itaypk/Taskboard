@@ -3,9 +3,10 @@
   flex-wrap: wrap;
   gap: 8px;
   /* Inline with the header on wide screens, centered between the brand and the
-     action buttons (the auto margins are inert once the row wraps full-width). */
+     action buttons by this margin and .header-right's (both are inert once the
+     row wraps full-width). */
   flex: 0 1 auto;
-  margin-inline: auto;
+  margin-inline-start: auto;
 }
 
 .chip {
@@ -51,14 +52,18 @@
    is long enough to wrap the filter row to two lines. */
 .labelShort { display: none; }
 
-/* On narrow screens, the filter row wraps to its own line below the
-   logo + header buttons, centered on that line. */
-@media (max-width: 820px) {
+/* Where the header doesn't fit on one line, the filter row takes its own line
+   below the logo + header buttons, centered on that line. Russian is the
+   longest: with the plan chip and button it needs about 1270px. */
+@media (max-width: 1279px) {
   .row {
     flex-basis: 100%;
     order: 1;
     justify-content: center;
   }
+}
+
+@media (max-width: 820px) {
   .chip {
     font-size: 10px;
     padding: 6px 10px;
