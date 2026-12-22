@@ -1,6 +1,7 @@
 package dev.itayp.tasker.service
 
 import dev.itayp.tasker.ai.AiProperties
+import dev.itayp.tasker.controller.WhatsNew
 import dev.itayp.tasker.crypto.newTestBoardCryptoService
 import dev.itayp.tasker.crypto.newTestUserCryptoService
 import dev.itayp.tasker.jpa.BacklogTaskCategoryEntity
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
@@ -71,7 +73,7 @@ class AccountImportServiceTest {
         crypto.ensureUserKey(userId)
         boardCrypto.ensureBoardKey(boardId)
         // Real UserSettingsService gives us the validateSettingsInput helper without re-mocking.
-        val userSettingsService = UserSettingsService(userSettingsRepository, eventPublisher, crypto, AiProperties())
+        val userSettingsService = UserSettingsService(userSettingsRepository, eventPublisher, crypto, AiProperties(), mock<WhatsNew>())
         service = AccountImportService(
             accountService = accountService,
             userRepository = userRepository,

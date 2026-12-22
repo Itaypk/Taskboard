@@ -194,6 +194,8 @@ export interface UserSettings {
   dailyDigestBoardChanges: boolean;
   /** Whether that section lists plain edits too. */
   dailyDigestBoardEdits: boolean;
+  /** Read-only: the "What's new" page has entries this user hasn't seen. Opening the page clears it. */
+  whatsNewUnseen: boolean;
   email: string;
   emailVerified: boolean;
   categories: Category[];

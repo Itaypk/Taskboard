@@ -9,6 +9,7 @@ interface Toast {
     kind: ToastKind;
     message: string;
     action?: ToastAction;
+    link?: ToastAction;
     key?: string;
 }
 
@@ -43,6 +44,7 @@ export function ToastStack() {
             kind: request.kind ?? 'info',
             message: request.message,
             action: request.action,
+            link: request.link,
             key: request.key,
         };
         setToasts(prev => {
@@ -105,14 +107,28 @@ export function ToastStack() {
 
     return (
         <div className={styles.stack} role="region" aria-label={t('toast.region')}>
-            {toasts.map(({ id, kind, message, action }) => (
+            {toasts.map(({ id, kind, message, action, link }) => (
                 <div
                     key={id}
                     className={`${styles.toast} ${styles[kind]}`}
                     role={kind === 'error' ? 'alert' : 'status'}
                 >
                     <span className={styles.icon} aria-hidden>{ICONS[kind]}</span>
-                    <span className={styles.message}>{message}</span>
+                    <span className={styles.message}>
+                        {message}
+                        {link && (
+                            <>
+                                {' '}
+                                <button
+                                    type="button"
+                                    className={styles.link}
+                                    onClick={() => { dismiss(id); link.onClick(); }}
+                                >
+                                    {link.label}
+                                </button>
+                            </>
+                        )}
+                    </span>
                     {action && (
                         <button
                             type="button"

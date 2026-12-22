@@ -88,11 +88,12 @@ class IndexHtmlIntegrationTest(@Autowired val rest: TestRestTemplate) {
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
         val body = response.body
         assertBrandedDocument(body)
+        val title = page.title.replace("'", "&#x27;") // Handlebars' HTML escaping
         assertThat(body).contains(
-            "<title>${page.title} — Acme Tasks</title>",
+            "<title>$title — Acme Tasks</title>",
             """<link rel="canonical" href="https://tasks.acme.test${page.path}" />""",
             """<meta property="og:url"         content="https://tasks.acme.test${page.path}" />""",
-            """<div id="root"><main class="board-wrap"><article class="content-page"><header><h1>${page.title}</h1>""",
+            """<div id="root"><main class="board-wrap"><article class="content-page"><header><h1>$title</h1>""",
             "Acme Tasks",
         )
         // Rendered markdown, not the landing fallback or the home page's head.

@@ -616,6 +616,8 @@
     "stats": "Stats",
     "settings": "Settings",
     "sendFeedback": "Send feedback",
+    "whatsNew": "What's new",
+    "whatsNewUnseen": "New since you last looked",
     "signOut": "Sign out"
   },
   "taskCard": {
@@ -662,6 +664,7 @@
     "backHome": "Back to {{appName}}",
     "aboutTitle": "About",
     "faqTitle": "Frequently asked questions",
+    "whatsNewTitle": "What's new",
     "englishOnly": "This page is available in English only.",
     "loadFailed": "Couldn't load this page. Check your connection and try again."
   },
@@ -737,7 +740,8 @@
   },
   "updateBanner": {
     "message": "A new version of {{appName}} is available.",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "whatsNew": "What's new"
   },
   "offline": {
     "snapshot": "You're offline. Showing your tasks as of {{time}}; changes can't be saved until you reconnect.",
@@ -1196,6 +1200,7 @@
   "footer": {
     "about": "About",
     "faq": "FAQ",
+    "whats-new": "What's new",
     "terms": "Terms",
     "privacy": "Privacy",
     "github": "GitHub",

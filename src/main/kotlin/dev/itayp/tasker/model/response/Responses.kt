@@ -41,6 +41,7 @@ data class UserSettingsResponse(
     val dailyDigestChannel: String,
     val dailyDigestBoardChanges: Boolean,
     val dailyDigestBoardEdits: Boolean,
+    val whatsNewUnseen: Boolean,
     val email: String?,
     val emailVerified: Boolean,
 )
@@ -68,6 +69,7 @@ fun UserSettings.toResponse(email: String?, emailVerified: Boolean) = UserSettin
     dailyDigestChannel = dailyDigestChannel.name,
     dailyDigestBoardChanges = dailyDigestBoardChanges,
     dailyDigestBoardEdits = dailyDigestBoardEdits,
+    whatsNewUnseen = whatsNewUnseen,
     email = email,
     emailVerified = emailVerified,
 )

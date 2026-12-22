@@ -326,6 +326,8 @@ Turning it on for the hosted instance (phase 7, after interop):
    way to connect); `DiscoveryIntegrationTest` then needs the switch on to compare them.
 3. `/llms.txt`: say that MCP clients can sign in instead of using a token.
 4. `mcp-publisher publish` (`docs/EXTERNAL-API.md`).
+5. "What's new": the `{{#MCP_OAUTH}}` entry in `whats-new.md` appears by itself once the switch is on.
+   Move it under the date of that release, and drop the token-only wording above it if it reads oddly.
 
 Deferred, tracked in #379 until picked up: scope step-up (about a day; see decision 6),
 confidential clients, token introspection.

@@ -120,4 +120,8 @@ class UserSettingsEntity {
     /** The digest scheduler's watermark: when the digest was last evaluated (sent, empty or skipped). */
     @Column(name = "daily_digest_last_run_at")
     var dailyDigestLastRunAt: Instant? = null
+
+    /** How many "What's new" entries the page had when the user last opened it (see `WhatsNew`); null: never. */
+    @Column(name = "whats_new_seen_count")
+    var whatsNewSeenCount: Int? = null
 }

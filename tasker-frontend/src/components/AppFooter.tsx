@@ -6,7 +6,7 @@ import { isContentPageShown } from '../publicConfig';
 import styles from './AppFooter.module.css';
 
 /** The content pages, in footer order. */
-const PAGES = ['about', 'faq', 'terms', 'privacy'] as const;
+const PAGES = ['about', 'faq', 'whats-new', 'terms', 'privacy'] as const;
 
 /** Public source repository (AGPL-3.0). Update here if the repository is renamed or moved. */
 const SOURCE_URL = 'https://github.com/Itaypk/Taskboard';

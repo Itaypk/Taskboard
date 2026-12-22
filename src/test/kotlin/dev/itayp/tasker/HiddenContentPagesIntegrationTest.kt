@@ -47,7 +47,7 @@ class HiddenContentPagesIntegrationTest(@Autowired val rest: TestRestTemplate) {
 
     @Test
     fun `the SPA is told which pages exist`() {
-        assertThat(getHtml("/").body).contains(""""contentPages":["terms","about"]""")
+        assertThat(getHtml("/").body).contains(""""contentPages":["terms","about","whats-new"]""")
     }
 
     @Test

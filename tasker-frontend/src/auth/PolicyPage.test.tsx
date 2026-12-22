@@ -1,12 +1,15 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
-import { fetchContentPage } from '../api';
+import { fetchContentPage, markWhatsNewSeen } from '../api';
 import { capturePrerendered } from '../prerendered';
-import { AboutPage, FaqPage, PrivacyPage, TermsPage } from './PolicyPage';
+import { AboutPage, FaqPage, PrivacyPage, TermsPage, WhatsNewPage } from './PolicyPage';
 
-vi.mock('../api', () => ({ fetchContentPage: vi.fn() }));
+vi.mock('../api', () => ({ fetchContentPage: vi.fn(), markWhatsNewSeen: vi.fn(() => Promise.resolve()) }));
+
+const auth = vi.hoisted(() => ({ status: 'anonymous' }));
+vi.mock('./AuthContext', () => ({ useAuth: () => ({ state: auth }) }));
 
 const fetchMock = vi.mocked(fetchContentPage);
 
@@ -17,6 +20,7 @@ function renderAt(path: string) {
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/about" element={<AboutPage />} />
+        <Route path="/whats-new" element={<WhatsNewPage />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -29,6 +33,8 @@ describe('PolicyPage', () => {
   });
 
   afterEach(async () => {
+    auth.status = 'anonymous';
+    vi.mocked(markWhatsNewSeen).mockClear();
     await act(() => i18n.changeLanguage('en'));
   });
 
@@ -48,6 +54,20 @@ describe('PolicyPage', () => {
     fetchMock.mockRejectedValue(new Error('offline'));
     renderAt('/about');
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load this page.");
+  });
+
+  it('marks "What\'s new" as seen for a signed-in user only', async () => {
+    renderAt('/whats-new');
+    await screen.findByRole('heading', { name: 'whats-new text' });
+    expect(markWhatsNewSeen).not.toHaveBeenCalled();
+    cleanup();
+
+    auth.status = 'authenticated';
+    renderAt('/whats-new');
+    await screen.findByRole('heading', { name: 'whats-new text' });
+    expect(markWhatsNewSeen).toHaveBeenCalledTimes(1);
+    // Fetched again rather than reused: this tab may predate a release.
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('reuses the text in the document on a direct load instead of fetching it', () => {

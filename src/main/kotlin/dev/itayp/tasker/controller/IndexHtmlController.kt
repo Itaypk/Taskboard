@@ -62,7 +62,7 @@ class IndexHtmlController(
         write(indexHtml, "text/html;charset=UTF-8", request, response)
 
     /** The paths here must match [ContentPage.path]; `IndexHtmlIntegrationTest` checks every entry. */
-    @GetMapping("/terms", "/privacy", "/about", "/faq")
+    @GetMapping("/terms", "/privacy", "/about", "/faq", "/whats-new")
     fun contentPage(request: HttpServletRequest, response: HttpServletResponse) {
         val page = ContentPage.forPath(request.servletPath)
         if (page != null && !servedPages.isShown(page)) {

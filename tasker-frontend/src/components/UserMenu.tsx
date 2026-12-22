@@ -9,6 +9,10 @@ interface UserMenuProps {
   onOpenStats: () => void;
   onOpenSettings: () => void;
   onOpenFeedback: () => void;
+  /** Absent when the instance hides the page. */
+  onOpenWhatsNew?: () => void;
+  /** Marks the "What's new" item; deliberately not the menu button. */
+  whatsNewUnseen?: boolean;
   onSignOut: () => void;
 }
 
@@ -33,7 +37,7 @@ function UserProfileIcon() {
  * actions into a single menu. Reads the signed-in identity from auth context for the menu header;
  * the menu itself is right-aligned under the trigger and dismisses on outside-click or Escape.
  */
-export function UserMenu({ displayName, onOpenStats, onOpenSettings, onOpenFeedback, onSignOut }: UserMenuProps) {
+export function UserMenu({ displayName, onOpenStats, onOpenSettings, onOpenFeedback, onOpenWhatsNew, whatsNewUnseen = false, onSignOut }: UserMenuProps) {
   const { t } = useTranslation();
   const { state } = useAuth();
   const [open, setOpen] = useState(false);
@@ -112,6 +116,19 @@ export function UserMenu({ displayName, onOpenStats, onOpenSettings, onOpenFeedb
               {t('userMenu.sendFeedback')}
             </button>
           </li>
+          {onOpenWhatsNew && (
+            <li role="none">
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.item}
+                onClick={() => runAction(onOpenWhatsNew)}
+              >
+                {t('userMenu.whatsNew')}
+                {whatsNewUnseen && <span className={styles.unseen} role="img" aria-label={t('userMenu.whatsNewUnseen')} />}
+              </button>
+            </li>
+          )}
           <li className={styles.divider} role="separator" />
           <li role="none">
             <button

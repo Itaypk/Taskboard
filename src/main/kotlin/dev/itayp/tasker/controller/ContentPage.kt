@@ -2,6 +2,7 @@ package dev.itayp.tasker.controller
 
 import dev.itayp.tasker.ai.AiProperties
 import dev.itayp.tasker.config.AppProperties
+import dev.itayp.tasker.mcp.oauth.McpOAuthProperties
 import org.commonmark.node.AbstractVisitor
 import org.commonmark.node.Link
 import org.commonmark.node.Node
@@ -38,6 +39,10 @@ enum class ContentPage(val path: String, val file: String, val title: String, va
     FAQ(
         "/faq", "faq.md", "Frequently asked questions",
         "What {{APP_NAME}} is, how it works, how your data is handled, and what it costs.",
+    ),
+    WHATS_NEW(
+        "/whats-new", "whats-new.md", "What's new",
+        "The latest features and improvements in {{APP_NAME}}.",
     ),
     ;
 
@@ -89,6 +94,7 @@ const val AI_RETENTION_NOTE =
 class ContentPageRenderer(
     private val appProperties: AppProperties,
     private val aiProperties: AiProperties,
+    private val mcpOAuthProperties: McpOAuthProperties,
     contentPages: ContentPages,
 ) {
 
@@ -112,9 +118,26 @@ class ContentPageRenderer(
 
     /** Renders afresh; [body] is the cached form. */
     fun renderBody(page: ContentPage): String? =
-        readMarkdown(page)?.let { markdown ->
-            renderer.render(parser.parse(fillPlaceholders(markdown)).also(::unlinkHiddenPages))
+        document(page)?.let { renderer.render(it.also(::unlinkHiddenPages)) }
+
+    /** The page as this instance shows it: parsed, with its conditional sections and placeholders resolved. */
+    fun document(page: ContentPage): Node? =
+        readMarkdown(page)?.let { parser.parse(fillPlaceholders(resolveSections(it))) }
+
+    /**
+     * Keeps or drops the parts of a page that apply only to some instances: `{{#NAME}}` … `{{/NAME}}`,
+     * each marker on a line of its own. An unknown name fails, so a typo can't publish or hide text.
+     */
+    fun resolveSections(markdown: String): String =
+        SECTION.replace(markdown) { match ->
+            val (name, content) = match.destructured
+            if (isSectionShown(name)) content else ""
         }
+
+    private fun isSectionShown(name: String): Boolean = when (name) {
+        "MCP_OAUTH" -> mcpOAuthProperties.enabled
+        else -> error("Unknown section {{#$name}} in a content page")
+    }
 
     /** A link to a page this instance doesn't serve would be a 404: keep its text, drop the link. */
     private fun unlinkHiddenPages(document: Node) {
@@ -155,4 +178,8 @@ class ContentPageRenderer(
     private fun readMarkdown(page: ContentPage): String? =
         ClassPathResource("content/${page.file}").takeIf { it.exists() }
             ?.inputStream?.use { it.readBytes().toString(Charsets.UTF_8) }
+
+    private companion object {
+        val SECTION = Regex("(?ms)^\\{\\{#(\\w+)}}\\n(.*?)^\\{\\{/\\1}}\\n")
+    }
 }

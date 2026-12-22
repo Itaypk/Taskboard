@@ -639,6 +639,8 @@
     "stats": "נתונים",
     "settings": "הגדרות",
     "sendFeedback": "שליחת משוב",
+    "whatsNew": "מה חדש",
+    "whatsNewUnseen": "יש חדש מאז הביקור האחרון",
     "signOut": "יציאה"
   },
   "taskCard": {
@@ -686,6 +688,7 @@
     "backHome": "חזרה ל‑{{appName}}",
     "aboutTitle": "אודות",
     "faqTitle": "שאלות נפוצות",
+    "whatsNewTitle": "מה חדש",
     "englishOnly": "דף זה זמין באנגלית בלבד.",
     "loadFailed": "לא ניתן לטעון את הדף. כדאי לבדוק את החיבור ולנסות שוב."
   },
@@ -765,7 +768,8 @@
   },
   "updateBanner": {
     "message": "גרסה חדשה של {{appName}} זמינה.",
-    "refresh": "רענון"
+    "refresh": "רענון",
+    "whatsNew": "מה חדש"
   },
   "offline": {
     "snapshot": "אין חיבור לרשת. מוצגות המשימות כפי שהיו ב־{{time}}; אי אפשר לשמור שינויים עד שהחיבור יחזור.",
@@ -1229,6 +1233,7 @@
   "footer": {
     "about": "אודות",
     "faq": "שאלות נפוצות",
+    "whats-new": "מה חדש",
     "terms": "תנאי שימוש",
     "privacy": "פרטיות",
     "github": "GitHub",

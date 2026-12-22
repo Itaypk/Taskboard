@@ -31,6 +31,7 @@ class SyncController(
     private val boardMembershipService: BoardMembershipService,
     private val clock: Clock,
     private val appVersion: AppVersion,
+    private val whatsNew: WhatsNew,
 ) {
 
     @GetMapping
@@ -48,6 +49,7 @@ class SyncController(
                 categoriesChangedAt = watermark?.categoriesChangedAt?.toString(),
                 planChangedAt = planWatermarkService.read(principal.userId)?.toString(),
                 appVersion = appVersion.commit,
+                whatsNewCount = whatsNew.entryCount,
             )
         )
     }

@@ -68,7 +68,7 @@ import { useAuth } from './auth/AuthContext';
 import { mascotFor } from './mascots';
 import BalloonCelebration from './components/BalloonCelebration';
 import i18n from './i18n';
-import { useBranding, usePublicConfig } from './publicConfig';
+import { isContentPageShown, useBranding, usePublicConfig } from './publicConfig';
 
 
 /** Up to two initials from a display name (e.g. "Dana Scully" → "DS", "it***@gmail.com" → "IT"). */
@@ -199,22 +199,28 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
     tags: string | null;
     categories: string | null;
     plan: string | null;
-    version: string;
   } | null>(null);
-  const [updateAvailable, setUpdateAvailable] = useState(false);
+  // What this tab is running: the first version it saw, whichever board was open. Never moves, so
+  // the refresh offer covers every release since, not only the latest.
+  const loadedRelease = useRef<{ version: string; whatsNewCount: number } | null>(null);
+  const [update, setUpdate] = useState<'none' | 'available' | 'withNews'>('none');
 
   // The redeploy nudge rides the shared toast stack rather than its own fixed banner, so it can't
   // overlap an error toast or the account-claim band. Persistent: a tab on stale JS should keep the
   // offer in view until it is taken or dismissed.
   useEffect(() => {
-    if (!updateAvailable) return;
+    if (update === 'none') return;
     notifyToast({
       key: 'app-update',
       message: t('updateBanner.message', { appName }),
       durationMs: 0,
       action: { label: t('updateBanner.refresh'), onClick: () => window.location.reload() },
+      // A full page load, so following the link updates the app too.
+      link: update === 'withNews'
+        ? { label: t('updateBanner.whatsNew'), onClick: () => window.location.assign('/whats-new') }
+        : undefined,
     });
-  }, [updateAvailable, t, appName]);
+  }, [update, t, appName]);
 
   // Mouse: start drag after 5px to keep clicks alive.
   // Touch: long-press (~200ms) so tap-to-open and finger-scroll still work.
@@ -314,18 +320,21 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
         const s = await fetchSync(boardId);
         const prev = syncState.current;
 
+        const whatsNewCount = s.whatsNewCount ?? 0;
+        loadedRelease.current ??= { version: s.appVersion, whatsNewCount };
+        if (s.appVersion !== loadedRelease.current.version) {
+          setUpdate(whatsNewCount > loadedRelease.current.whatsNewCount ? 'withNews' : 'available');
+        }
+
         // First poll for this board: record the baseline (initial load already fetched everything).
         if (!prev || prev.boardId !== boardId) {
           syncState.current = {
             boardId,
             tasks: s.tasksChangedAt, tags: s.tagsChangedAt,
             categories: s.categoriesChangedAt, plan: s.planChangedAt,
-            version: s.appVersion,
           };
           return;
         }
-
-        if (s.appVersion !== prev.version) setUpdateAvailable(true);
 
         const jobs: Promise<void>[] = [];
         if (s.tasksChangedAt !== prev.tasks) {
@@ -342,12 +351,10 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
         }
         await Promise.all(jobs);
 
-        // Keep the original version baseline so the banner stays up once a redeploy is detected.
         syncState.current = {
           boardId,
           tasks: s.tasksChangedAt, tags: s.tagsChangedAt,
           categories: s.categoriesChangedAt, plan: s.planChangedAt,
-          version: prev.version,
         };
       } catch { /* silent — don't surface background network blips */ }
     };
@@ -989,6 +996,8 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
             onOpenStats={() => setStatsOpen(true)}
             onOpenSettings={() => navigate('/settings')}
             onOpenFeedback={() => setFeedbackOpen(true)}
+            onOpenWhatsNew={isContentPageShown('whats-new') ? () => navigate('/whats-new') : undefined}
+            whatsNewUnseen={settings.whatsNewUnseen}
             onSignOut={() => { void onSignOut(); }}
           />
         </div>

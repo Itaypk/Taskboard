@@ -10,6 +10,7 @@ const PAGE_TITLE_KEYS: Record<ContentPageSlug, string> = {
     privacy: 'policyPage.privacyTitle',
     about: 'policyPage.aboutTitle',
     faq: 'policyPage.faqTitle',
+    'whats-new': 'policyPage.whatsNewTitle',
 };
 
 /** The title key of the content page at `pathname`, unless this instance turned that page off (a 404). */
