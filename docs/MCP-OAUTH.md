@@ -172,7 +172,10 @@ it does API tokens. Text columns follow the `LONGVARCHAR` rule; the library's ow
 - **CIMD** (`McpRegisteredClientRepository`, `ClientMetadataDocuments`; draft -03): a `client_id`
   that is an `https` URL is fetched, and its document must name the same `client_id` (compared as
   strings, no normalization). The URL must have a path other than `/` and no user info, fragment or
-  dot segments. The document must not carry a secret or ask for a secret-based auth method, must
+  dot segments. The document must not carry a secret, and must allow `none` at the token endpoint:
+  in `token_endpoint_auth_methods_supported` when it lists them (ChatGPT's prefers
+  `private_key_jwt` but lists `none`, and is accepted as a public client), otherwise as its
+  `token_endpoint_auth_method`, if it names one. It must
   allow the code grant if it lists grants, and its `redirect_uris` follow the same rules as a
   dynamic registration's; they are then matched exactly, as for any client.
   - The fetch is a request to an address whoever starts an authorization picked, so it goes through
