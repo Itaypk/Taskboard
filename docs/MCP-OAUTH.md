@@ -63,7 +63,7 @@ is built keeps that signal coming.
    account first.
 5. **The user can narrow the scope on the consent page** (grant `write` when `plan` was asked for).
    The trial run confirmed the library issues the narrower scope.
-6. **No contract version bump.** Nothing here changes a tool, so `McpVersion.CONTRACT` stays.
+6. **No contract version bump.** Nothing here changes a tool, so OAuth alone leaves `McpVersion.CONTRACT`.
    Scope step-up (asking for `plan` only when a plan tool is called) is deferred: scope refusals
    are tool results today, so step-up needs an HTTP-level check in `McpEndpointServlet` before the
    SDK runs. The consent-time scope choice covers the need for now.
@@ -75,7 +75,7 @@ checks, the per-user rate limit and the per-tool scope checks in `McpToolExecuto
 ## Library or hand-rolled
 
 **Spring's authorization server**, which is now part of Spring Security
-(`org.springframework.security:spring-security-oauth2-authorization-server`, 7.2.0 with Boot 4.2;
+(`org.springframework.security:spring-security-oauth2-authorization-server`, 7.2.1 with Boot 4.2.1;
 the plain module, not a Boot starter, so nothing is auto-configured). It owns the parts that are
 easy to get subtly wrong: the authorization code state machine, PKCE, redirect URI matching,
 code replay, and RFC 6749 error responses. What we add is listed under the trial run's findings;
@@ -187,6 +187,11 @@ it does API tokens. Text columns follow the `LONGVARCHAR` rule; the library's ow
     keeps an expired copy in use; anything else makes the client unknown, so the authorization
     endpoint doesn't redirect to the client (a browser gets `/connect?error=unknown_client`, see
     below; anything else a `400`), and refreshes get `invalid_client`.
+  - **A document not seen before is fetched only for a signed-in user** (`DocumentClientFilter`).
+    The library looks a client up before it knows who is asking, so an authorization request that
+    names a new document sends a signed-out browser to sign in first, and the token and revocation
+    endpoints never fetch a new one (a client with no row has no grant to use there). New documents
+    are limited to 10 per client IP per hour and 500 a day overall; over that, the client is unknown.
   - One host is fetched at most 20 times in 10 minutes, so authorization requests can't make the
     server hammer a site. Over that, a client whose copy has run out is unknown until it may be
     fetched again (a stale copy may be stale because its document went away).
@@ -195,7 +200,8 @@ it does API tokens. Text columns follow the `LONGVARCHAR` rule; the library's ow
   values), and a requested `scope` is ignored: every client may ask for all three, and the user
   decides at consent. Redirect URIs: 1 to 10, `https`, `http` on `localhost` or a loopback IP, or a
   private-use scheme (`cursor://…`), never a fragment or a scheme like `javascript:` or `file:`.
-  Rate-limited to 10 registrations per client IP per hour and 500 a day overall (`429`).
+  Rate-limited to 10 registrations per client IP per hour and 500 a day overall (`429`), matched on
+  the decoded path, as the library's own filter does.
 - **Cleanup**: a client with no grant left is deleted a day after it was registered or first
   cached, by the daily job. That covers registrations that never connected and clients whose
   connections all ended; a metadata-document client is fetched again on next use, and a dynamic
@@ -203,8 +209,11 @@ it does API tokens. Text columns follow the `LONGVARCHAR` rule; the library's ow
 - The metadata, token, revocation and registration endpoints answer CORS from any origin, without
   credentials, for browser-based clients such as MCP Inspector's web UI. The authorization endpoint
   is navigated to, so it needs none.
-- Client names are self-asserted either way, so the consent page shows the redirect URI's host
-  (or the CIMD URL's host) next to the name, and that host is what a user should trust.
+- Client names are self-asserted either way, so the consent page shows where the access goes, which
+  is the redirect URI's host (`ClientDisplay`). A metadata document on another host is named as
+  well, never instead: anyone can put a document on a shared host. A loopback address or an app's
+  own scheme (`cursor://…`) shows as "an app on this device", without a host, since nothing vouches
+  for which app answers there.
 
 ### Consent page (SPA)
 
@@ -224,10 +233,10 @@ and the errors that can't go back to the app:
 - **Consent.** The library redirects to `/connect?client_id&state&scope` (`consentPage`). The page
   asks `GET /api/oauth/consent?state=…` (`McpConsentController`, session chain) for:
   - the client's name;
-  - the host to judge it by (the metadata document's host, else the redirect URI's, or "an app on
-    this computer" for loopback);
+  - the host the access goes to, plus the metadata document's if it's a different one, or "an app on
+    this device" (see "Client registration");
   - the widest requested scope;
-  - whether the account is claimed.
+  - whether the account is claimed, and whether its AI access is on.
 
   The `state` finds an authorization only for the user who started it; anything else is a 404.
 - **Errors with no one to tell.** An error the library won't send to the redirect URI (an unknown
@@ -239,8 +248,9 @@ and the errors that can't go back to the app:
   cleanup deleted, which it has to drop and register again (MCP Inspector keeps it in browser storage).
 - **What the page offers.** It shows a scope picker up to the requested level, Allow and Don't
   allow. An unclaimed account is asked to save itself first and offered only Don't allow (decision
-  4). `ClaimedAccountsOnly` is the server's backstop: it turns an unclaimed account's consent into
-  `access_denied`.
+  4). So is an account with AI access turned off, with a link to that setting: no tool would run for
+  it (`docs/EXTERNAL-API.md`, "AI access"). `ConnectableAccountsOnly` is the server's backstop for
+  both: it turns such a consent into `access_denied`.
 - **The answer is a `fetch`, not a form post.** The hosted CSP has `form-action 'self'`, which
   browsers also apply to the redirects after a form submission, so a native post would be stopped
   on its way to the app's redirect URI. With `Accept: application/json` the authorization endpoint
@@ -263,7 +273,7 @@ or API, can list or end connections.
 - **One row per connection**: a grant that got as far as its first token. A flow left at consent
   isn't one. The same client connected twice shows twice; that's rare enough not to group.
 - **What a row says**: the client's name, the host from the consent page (`ClientDisplay`, shared
-  with it) or "app on your computer", the widest scope granted, when it connected, and when it was
+  with it) or "app on your device", the widest scope granted, when it connected, and when it was
   last used. "Last used" is the grant's `last_used_at`, written when an access token is issued, so
   it's accurate to the access token's hour; writing it on every MCP call would cost a write per
   request for no real gain.
@@ -272,7 +282,10 @@ or API, can list or end connections.
   stopped working explains itself. They're removed without a confirmation.
 - **Disconnect deletes** the grant with every token under it rather than marking it revoked: a
   missing token fails exactly as a revoked one does, and there's nothing left to explain to the
-  user who did it.
+  user who did it. It locks the grant's row, as saving tokens does, and a save for a grant that is
+  gone is refused (`invalid_grant`), so a refresh or code exchange under way at that moment can't
+  bring the connection back.
+- Turning AI access off doesn't end connections; they stop working until it's on again.
 - Account deletion already clears grants and tokens (phase 1).
 
 ## Phases and estimate

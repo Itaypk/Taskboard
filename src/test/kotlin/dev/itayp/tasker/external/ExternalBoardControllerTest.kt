@@ -10,6 +10,7 @@ import dev.itayp.tasker.security.TaskerPrincipal
 import dev.itayp.tasker.service.ApiTokenService
 import dev.itayp.tasker.service.BacklogTaskCategoryService
 import dev.itayp.tasker.service.BacklogTaskTagService
+import dev.itayp.tasker.service.BoardMembershipService
 import dev.itayp.tasker.service.BoardService
 import dev.itayp.tasker.service.UserSettingsService
 import org.junit.jupiter.api.Test
@@ -33,6 +34,7 @@ import java.util.UUID
 class ExternalBoardControllerTest(@Autowired val mockMvc: MockMvc) {
 
     @MockitoBean lateinit var boardService: BoardService
+    @MockitoBean lateinit var boardMembershipService: BoardMembershipService
     @MockitoBean lateinit var categoryService: BacklogTaskCategoryService
     @MockitoBean lateinit var tagService: BacklogTaskTagService
     @MockitoBean lateinit var userSettingsService: UserSettingsService

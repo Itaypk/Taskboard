@@ -1,5 +1,7 @@
 package dev.itayp.tasker.mcp
 
+import dev.itayp.tasker.ai.access.AiAccessService
+import dev.itayp.tasker.ai.access.ReadableBoards
 import dev.itayp.tasker.external.ExternalApiProblem
 import dev.itayp.tasker.external.StaleTaskVersionException
 import dev.itayp.tasker.interceptor.MdcUserInterceptor
@@ -26,6 +28,10 @@ data class McpToolOutcome(val structured: Any?, val text: String, val isError: B
  * detail the REST API sends. A tool error, unlike a JSON-RPC error, reaches the model, so it can
  * correct itself.
  *
+ * The user's AI access setting governs assistants here as it does the built-in one: with it off no
+ * tool runs, and a board where another member turned it off is never shown ([ReadableBoards]). The
+ * AI tier doesn't apply, since the assistant brings its own model.
+ *
  * Counts each call as `tasker.mcp.calls{tool, outcome, client}`: whether assistants use this at all,
  * and which ones, is what decides whether the OAuth server (#379) is worth building.
  */
@@ -35,6 +41,7 @@ class McpToolExecutor(
     private val jsonMapper: JsonMapper,
     private val validator: Validator,
     private val meterRegistry: MeterRegistry,
+    private val aiAccessService: AiAccessService,
 ) {
 
     private val byName: Map<String, McpTool> = tools.all.associateBy { it.name }
@@ -57,9 +64,18 @@ class McpToolExecutor(
             )
         }
 
+        if (!aiAccessService.isAiEnabledForUser(caller.userId)) {
+            record(tool, caller, "ai_off")
+            return error(
+                "The user has turned off AI access for their account, so assistants can't use it. " +
+                    "They can turn it on in Settings → AI assistant; nothing works until then.",
+            )
+        }
+
         MDC.put(MdcUserInterceptor.USER_KEY, caller.userId.toString())
         try {
-            val result = tool.handler(caller, McpArguments(arguments.orEmpty(), jsonMapper, validator))
+            val readable = ReadableBoards.only(aiAccessService.aiAllowedBoardIds(caller.userId))
+            val result = tool.handler(caller.copy(readable = readable), McpArguments(arguments.orEmpty(), jsonMapper, validator))
             record(tool, caller, "ok")
             // Through our own mapper, so structured content reads exactly like the REST API's JSON.
             val structured = jsonMapper.convertValue(result, Map::class.java)

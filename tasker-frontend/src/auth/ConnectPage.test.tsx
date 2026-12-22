@@ -30,9 +30,11 @@ import { authorizationNext, leavePage } from './connectFlow';
 const details: OAuthConsentDetails = {
     clientName: 'Claude Code',
     clientHost: 'claude.ai',
+    documentHost: null,
     localApp: false,
     requestedScope: 'write',
     claimed: true,
+    aiEnabled: true,
 };
 
 function renderAt(search: string) {
@@ -111,6 +113,24 @@ describe('ConnectPage', () => {
         expect(await screen.findByRole('button', { name: "Don't allow" })).toBeTruthy();
         expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
         expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    });
+
+    it('offers only to deny while AI access is off, and says where to turn it on', async () => {
+        fetchOAuthConsent.mockResolvedValue({ ...details, aiEnabled: false });
+        at('?client_id=cid&state=st');
+
+        expect(await screen.findByText(/AI access is turned off/)).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: /Open AI settings/ })).toHaveAttribute('href', '/settings/ai');
+        expect(screen.getByRole('button', { name: "Don't allow" })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
+    });
+
+    it('names both hosts when the app is described somewhere other than where the access goes', async () => {
+        fetchOAuthConsent.mockResolvedValue({ ...details, clientHost: 'client.example', documentHost: 'pages.example' });
+        at('?client_id=cid&state=st');
+
+        expect(await screen.findByText('client.example')).toBeInTheDocument();
+        expect(screen.getByText('pages.example')).toBeInTheDocument();
     });
 
     it('explains an expired request', async () => {

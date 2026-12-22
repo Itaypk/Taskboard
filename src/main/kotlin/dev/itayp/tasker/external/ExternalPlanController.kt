@@ -1,5 +1,6 @@
 package dev.itayp.tasker.external
 
+import dev.itayp.tasker.ai.access.ReadableBoards
 import dev.itayp.tasker.security.TaskerPrincipal
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -31,7 +32,7 @@ class ExternalPlanController(
         @PathVariable week: String,
         @RequestParam(required = false, defaultValue = "false") includeHidden: Boolean,
     ): ResponseEntity<ExternalWeekPlanResponse> =
-        ResponseEntity.ok(operations.getWeek(principal.userId, week, includeHidden))
+        ResponseEntity.ok(operations.getWeek(principal.userId, week, includeHidden, ReadableBoards.ALL))
 
     /**
      * Replaces the week's plan with the submitted one. 201 when it is the week's first plan, 200 when
@@ -44,7 +45,7 @@ class ExternalPlanController(
         @RequestParam(required = false, defaultValue = "false") includeHidden: Boolean,
         @RequestBody request: ExternalSubmitPlanRequest,
     ): ResponseEntity<ExternalWeekPlanResponse> {
-        val submitted = operations.submitPlan(principal.userId, week, includeHidden, request)
+        val submitted = operations.submitPlan(principal.userId, week, includeHidden, request, ReadableBoards.ALL)
         return ResponseEntity.status(if (submitted.created) HttpStatus.CREATED else HttpStatus.OK).body(submitted.week)
     }
 

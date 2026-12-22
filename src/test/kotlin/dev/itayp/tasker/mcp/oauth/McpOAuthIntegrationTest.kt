@@ -4,6 +4,7 @@ import dev.itayp.tasker.config.AppProperties
 import dev.itayp.tasker.config.DEV_USER_ID
 import dev.itayp.tasker.util.CapabilityTokens
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -14,6 +15,11 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.oauth2.core.AuthorizationGrantType
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException
+import org.springframework.security.oauth2.core.OAuth2RefreshToken
+import org.springframework.security.oauth2.server.authorization.OAuth2Authorization
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService
+import org.springframework.security.oauth2.server.authorization.OAuth2TokenType
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository
 import org.springframework.test.annotation.DirtiesContext
@@ -21,6 +27,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -109,6 +116,7 @@ abstract class McpOAuthFlowSupport {
         resourceParam: String? = resource,
         signedIn: Boolean = true,
         accept: String? = null,
+        ip: String? = null,
     ): HttpResponse<String> {
         val query = buildList {
             add("response_type" to "code")
@@ -125,6 +133,7 @@ abstract class McpOAuthFlowSupport {
         val request = HttpRequest.newBuilder(url("/oauth2/authorize?" + form(*query.toTypedArray())))
         if (signedIn) request.header("Cookie", session)
         accept?.let { request.header("Accept", it) }
+        ip?.let { request.header("X-Forwarded-For", it) }
         return send(request)
     }
 
@@ -207,6 +216,7 @@ class McpOAuthIntegrationTest : McpOAuthFlowSupport() {
 
     @MockitoBean lateinit var documents: ClientMetadataDocuments
     @Autowired lateinit var cleanup: McpOAuthCleanupTask
+    @Autowired lateinit var authorizations: OAuth2AuthorizationService
 
     @Test
     fun `metadata states only what we support`() {
@@ -510,6 +520,22 @@ class McpOAuthIntegrationTest : McpOAuthFlowSupport() {
         }
     }
 
+    @Test
+    fun `an account with AI access off can't connect, and the consent page learns why`() {
+        jdbc.update("UPDATE user_settings SET ai_enabled = false WHERE user_id = ?", DEV_USER_ID)
+        try {
+            val authorization = authorize()
+            val state = URLEncoder.encode(consentState(authorization), Charsets.UTF_8)
+            val details = json.readTree(get("/api/oauth/consent?state=$state", cookie = session).body())
+            assertThat(details["aiEnabled"].asBoolean()).isFalse()
+
+            val location = consent(authorization, listOf("read")).headers().firstValue("location").orElseThrow()
+            assertThat(queryParam(location, "error")).isEqualTo("access_denied")
+        } finally {
+            jdbc.update("UPDATE user_settings SET ai_enabled = true WHERE user_id = ?", DEV_USER_ID)
+        }
+    }
+
     // Settings → Connected apps (phase 5)
 
     fun connectedApps(): JsonNode {
@@ -550,6 +576,22 @@ class McpOAuthIntegrationTest : McpOAuthFlowSupport() {
         assertThat(refresh(tokens["refresh_token"].asString()).statusCode()).isEqualTo(400)
         assertThat(connectedApps().size()).isZero()
         assertThat(deleteWithCsrf(path).statusCode()).isEqualTo(404)
+    }
+
+    @Test
+    fun `a refresh under way when the app is disconnected doesn't bring the connection back`() {
+        val refreshToken = connect()["refresh_token"].asString()
+        val underWay = authorizations.findByToken(refreshToken, OAuth2TokenType.REFRESH_TOKEN)!!
+        assertThat(deleteWithCsrf("/api/v1/connected-apps/" + connectedApps()[0]["id"].asString()).statusCode()).isEqualTo(204)
+
+        val now = java.time.Instant.now()
+        val refreshed = OAuth2Authorization.from(underWay)
+            .refreshToken(OAuth2RefreshToken("blr_new", now, now.plusSeconds(60)))
+            .build()
+        assertThatThrownBy { authorizations.save(refreshed) }.isInstanceOf(OAuth2AuthenticationException::class.java)
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM oauth_grant", Int::class.java)).isZero()
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM oauth_token", Int::class.java)).isZero()
     }
 
     @Test
@@ -733,6 +775,36 @@ class McpOAuthIntegrationTest : McpOAuthFlowSupport() {
         assertThat(row["KIND"]).isEqualTo("CIMD")
         assertThat(row["CLIENT_NAME"]).isEqualTo("Document client")
         assertThat(row["METADATA_EXPIRES_AT"]).isNotNull()
+    }
+
+    @Test
+    fun `a new document client is fetched for a signed-in user only`() {
+        whenever(documents.fetch(documentUrl)).thenReturn(document())
+        clientId = documentUrl
+
+        val signedOut = authorize(signedIn = false)
+        val tokenRequest = exchange("no-such-code")
+        val refresh = refresh("blr_no-such-token")
+
+        assertThat(URI(signedOut.headers().firstValue("location").orElseThrow()).path).isEqualTo(CONNECT_PAGE)
+        assertThat(queryParam(signedOut.headers().firstValue("location").orElseThrow(), "next")).startsWith("/oauth2/authorize?")
+        assertThat(tokenRequest.body() + refresh.body()).contains("invalid_client")
+        verify(documents, never()).fetch(any())
+
+        consentState(authorize())
+        verify(documents, times(1)).fetch(documentUrl)
+    }
+
+    @Test
+    fun `new document clients are limited per IP`() {
+        whenever(documents.fetch(any())).thenThrow(ClientMetadataDocuments.Failure("status 404", transient = false))
+
+        repeat(15) {
+            clientId = "https://host-$it.example/client.json"
+            assertThat(authorize(ip = "198.51.100.7").statusCode()).isEqualTo(400)
+        }
+
+        verify(documents, times(10)).fetch(any())
     }
 
     @Test

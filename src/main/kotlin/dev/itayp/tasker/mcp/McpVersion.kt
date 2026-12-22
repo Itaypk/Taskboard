@@ -9,7 +9,7 @@ package dev.itayp.tasker.mcp
  */
 object McpVersion {
     /** Kept equal to `server.json`'s `version` (`DiscoveryIntegrationTest`). */
-    const val CONTRACT = "1.0.0"
+    const val CONTRACT = "1.1.0"
 
     private val NOT_IN_BUILD_METADATA = Regex("[^0-9A-Za-z.-]")
 

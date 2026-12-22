@@ -140,6 +140,9 @@ function Consent({ clientId, state }: { clientId: string; state: string }) {
     const clientName = d.clientName ?? t('connectPage.unnamedApp');
     const offered = SCOPES.slice(0, SCOPES.indexOf(d.requestedScope) + 1);
 
+    // Why this account can't connect an app right now, if so. The server refuses these too.
+    const blocked = !d.claimed ? 'unclaimed' : !d.aiEnabled ? 'aiOff' : null;
+
     const deny = (
         <button type="button" className={styles.denyBtn} disabled={sending} onClick={() => respond()}>{t('connectPage.deny')}</button>
     );
@@ -153,13 +156,18 @@ function Consent({ clientId, state }: { clientId: string; state: string }) {
                     {d.localApp
                         ? t('connectPage.fromLocalApp')
                         : <Trans i18nKey="connectPage.fromHost" values={{ host: d.clientHost ?? '' }} components={{ strong: <strong dir="ltr" /> }} />}
+                    {d.documentHost && (
+                        <>{' '}<Trans i18nKey="connectPage.describedAt" values={{ host: d.documentHost }} components={{ strong: <strong dir="ltr" /> }} /></>
+                    )}
                 </p>
 
-                {!d.claimed ? (
+                {blocked ? (
                     <>
-                        <p className={card.cardBody}>{t('connectPage.unclaimed', { appName })}</p>
+                        <p className={card.cardBody}>{t(`connectPage.${blocked}`, { appName })}</p>
                         {deny}
-                        <Link to="/" className={card.backLink}><Arrow direction="back" /> {t('connectPage.backHome', { appName })}</Link>
+                        {blocked === 'aiOff'
+                            ? <Link to="/settings/ai" className={card.backLink}>{t('connectPage.openAiSettings')} <Arrow direction="forward" /></Link>
+                            : <Link to="/" className={card.backLink}><Arrow direction="back" /> {t('connectPage.backHome', { appName })}</Link>}
                     </>
                 ) : (
                     <>

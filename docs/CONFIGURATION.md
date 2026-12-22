@@ -360,7 +360,8 @@ up to a week if Google can't be reached). No user data goes with the request.
   (`tasker.mcp.oauth.access-token-lifetime` 1 h, `idle-lifetime` 30 d, `max-lifetime` 365 d,
   `refresh-reuse-grace` 10 s) have no environment variable of their own, nor do the limits on client
   registration (`registrations-per-ip-per-hour` 10, `registrations-per-day` 500,
-  `document-fetches-per-host` 20 per 10 minutes).
+  `document-fetches-per-host` 20 per 10 minutes, `new-document-clients-per-ip-per-hour` 10,
+  `new-document-clients-per-day` 500).
 
 ## Frontend
 

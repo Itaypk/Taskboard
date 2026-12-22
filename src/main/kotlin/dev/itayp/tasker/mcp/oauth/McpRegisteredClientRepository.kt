@@ -33,7 +33,11 @@ import java.util.UUID
  * fetched document, fetched again once the document's `Cache-Control` (clamped to between
  * [MIN_DOCUMENT_CACHE] and [MAX_DOCUMENT_CACHE]) says so. A transient failure keeps the cached copy
  * in use; a document that is gone or no longer valid makes the client unknown, so its flows and
- * refreshes fail with `invalid_client`. [documentFetches] bounds how often one host is fetched, so
+ * refreshes fail with `invalid_client`.
+ *
+ * A document client nobody has used here yet is fetched only by [introduce], which
+ * [DocumentClientFilter] calls for a signed-in user, within limits. Looking one up is not enough:
+ * the library does that for anyone, before it knows who is asking. [documentFetches] bounds how often one host is fetched, so
  * nobody can use authorization requests to make the server hammer a site; over it, a client whose
  * cached copy has run out is unknown until the limit allows a fetch.
  */
@@ -71,14 +75,19 @@ open class McpRegisteredClientRepository(
 
     // Not transactional: a metadata document is fetched here, and no transaction should wait on that.
     override fun findByClientId(clientId: String): RegisteredClient? =
-        if (ClientMetadataDocuments.isDocumentUrl(clientId)) {
-            resolveDocumentClient(clientId)
-        } else {
-            clients.findByClientId(clientId)?.let(::toRegisteredClient)
+        clients.findByClientId(clientId)?.let { cached ->
+            if (ClientMetadataDocuments.isDocumentUrl(clientId)) resolveDocumentClient(clientId, cached) else toRegisteredClient(cached)
         }
 
-    private fun resolveDocumentClient(clientId: String): RegisteredClient? {
-        val cached = clients.findByClientId(clientId)
+    /** Whether this client registered, or its document was fetched, before. */
+    open fun isKnown(clientId: String): Boolean = clients.findByClientId(clientId) != null
+
+    /** Fetches and stores the document of a client not seen before. If it's unusable, the client stays unknown. */
+    open fun introduce(clientId: String) {
+        resolveDocumentClient(clientId, cached = null)
+    }
+
+    private fun resolveDocumentClient(clientId: String, cached: OAuthClientEntity?): RegisteredClient? {
         val now = clock.instant()
         if (cached != null && cached.metadataExpiresAt?.isAfter(now) == true) return toRegisteredClient(cached)
         val host = runCatching { URI(clientId).host }.getOrNull() ?: return null
@@ -95,7 +104,7 @@ open class McpRegisteredClientRepository(
                 "Client metadata document from {} unusable ({}); {}",
                 host, e.reason, if (keep) "keeping the cached copy" else "client refused",
             )
-            return if (keep) toRegisteredClient(cached!!) else null
+            return if (keep) toRegisteredClient(cached) else null
         }
         val cacheFor = (document.maxAge ?: MAX_DOCUMENT_CACHE).coerceIn(MIN_DOCUMENT_CACHE, MAX_DOCUMENT_CACHE)
         val entity = cached ?: OAuthClientEntity().apply {

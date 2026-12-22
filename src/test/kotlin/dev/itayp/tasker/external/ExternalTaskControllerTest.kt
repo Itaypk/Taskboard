@@ -145,7 +145,7 @@ class ExternalTaskControllerTest(@Autowired val mockMvc: MockMvc) {
 
     private fun stubListing(tasks: List<BacklogTask>) {
         whenever(
-            backlogTaskService.listTasks(eq(userId), anyOrNull(), any(), any(), any(), any(), any(), anyOrNull())
+            backlogTaskService.listTasks(eq(userId), anyOrNull(), any(), any(), any(), any(), any(), anyOrNull(), any())
         ).thenReturn(tasks)
     }
 
@@ -656,6 +656,7 @@ class ExternalTaskControllerTest(@Autowired val mockMvc: MockMvc) {
     @Test
     fun `POST complete delegates to markDone`() {
         stubBoards()
+        whenever(backlogTaskService.findTask(userId, taskId)).thenReturn(aTask())
         whenever(backlogTaskService.markDone(userId, taskId)).thenReturn(aTask(status = TaskStatus.DONE))
 
         mockMvc.perform(post("$basePath/$taskId/complete").with(authentication(auth)))
@@ -668,6 +669,7 @@ class ExternalTaskControllerTest(@Autowired val mockMvc: MockMvc) {
     @Test
     fun `POST archive delegates to archive`() {
         stubBoards()
+        whenever(backlogTaskService.findTask(userId, taskId)).thenReturn(aTask())
         whenever(backlogTaskService.archive(userId, taskId)).thenReturn(aTask(status = TaskStatus.ARCHIVED))
 
         mockMvc.perform(post("$basePath/$taskId/archive").with(authentication(auth)))

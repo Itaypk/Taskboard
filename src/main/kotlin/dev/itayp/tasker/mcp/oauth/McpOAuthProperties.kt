@@ -27,4 +27,8 @@ data class McpOAuthProperties(
     val registrationsPerDay: Int = 500,
     /** Client ID Metadata Document fetches per host per 10 minutes (a cached document needs none). */
     val documentFetchesPerHost: Int = 20,
+    /** Metadata documents of clients not seen before, fetched per client IP per hour. */
+    val newDocumentClientsPerIpPerHour: Int = 10,
+    /** And for everyone together per day. */
+    val newDocumentClientsPerDay: Int = 500,
 )

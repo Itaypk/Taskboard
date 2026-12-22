@@ -1,5 +1,6 @@
 package dev.itayp.tasker.external
 
+import dev.itayp.tasker.ai.access.ReadableBoards
 import dev.itayp.tasker.oneoff.CancelOutcome
 import dev.itayp.tasker.oneoff.OneOffEvent
 import dev.itayp.tasker.oneoff.OneOffEventService
@@ -30,7 +31,9 @@ import java.util.UUID
  * [DirectPlanService], which reaches the same finalization path as the built-in planner; reads
  * compose the existing membership-scoped services. Callers must hold the `plan` scope (enforced by
  * each surface), because a plan change sends calendar invitations. Refusals are thrown as
- * [ExternalApiProblem].
+ * [ExternalApiProblem]. `readable` is which boards the surface may show its caller, as in
+ * [ExternalTaskOperations]: planned tasks on the others are counted but not shown, and a submit
+ * leaves them as they are.
  */
 @Component
 class ExternalPlanOperations(
@@ -50,15 +53,21 @@ class ExternalPlanOperations(
      * A week's plan and events, `plan: null` for a week that was never planned. [week] is
      * `current`, `next`, or the week's first day as `YYYY-MM-DD`.
      */
-    fun getWeek(userId: UUID, week: String, includeHidden: Boolean): ExternalWeekPlanResponse {
+    fun getWeek(userId: UUID, week: String, includeHidden: Boolean, readable: ReadableBoards): ExternalWeekPlanResponse {
         val weekStart = resolveWeek(userId, week)
         directPlanService.weekStartProblem(userId, weekStart)?.let { badRequest(it) }
         val session = planningSessionService.findPlanForWeek(userId, weekStart)
-        return weekResponse(userId, weekStart, session, includeHidden)
+        return weekResponse(userId, weekStart, session, includeHidden, readable)
     }
 
     /** Replaces the week's plan with the submitted one. */
-    fun submitPlan(userId: UUID, week: String, includeHidden: Boolean, request: ExternalSubmitPlanRequest): SubmittedPlan {
+    fun submitPlan(
+        userId: UUID,
+        week: String,
+        includeHidden: Boolean,
+        request: ExternalSubmitPlanRequest,
+        readable: ReadableBoards,
+    ): SubmittedPlan {
         val weekStart = resolveWeek(userId, week)
         val rawTasks = request.tasks
             ?: badRequest("'tasks' is required: the whole plan, as [{taskId, slots: [{start, end}]}]. An empty list clears the plan.")
@@ -66,10 +75,10 @@ class ExternalPlanOperations(
 
         val tasks = rawTasks.mapIndexed { index, input -> parseTask(index, input) }
 
-        return when (val result = directPlanService.submit(userId, weekStart, tasks, request.note)) {
+        return when (val result = directPlanService.submit(userId, weekStart, tasks, request.note, readable)) {
             is DirectPlanResult.Applied -> {
                 logger.debug("External API submitted plan {} (created={})", result.session.id, result.created)
-                SubmittedPlan(weekResponse(userId, weekStart, result.session, includeHidden), result.created)
+                SubmittedPlan(weekResponse(userId, weekStart, result.session, includeHidden, readable), result.created)
             }
             is DirectPlanResult.Rejected -> when (result.kind) {
                 DirectPlanResult.Kind.INVALID -> badRequest(result.detail)
@@ -98,6 +107,7 @@ class ExternalPlanOperations(
         weekStart: LocalDate,
         session: PlanningSession?,
         includeHidden: Boolean,
+        readable: ReadableBoards,
     ): ExternalWeekPlanResponse {
         val week = directPlanService.week(userId, weekStart)
         return ExternalWeekPlanResponse(
@@ -105,15 +115,22 @@ class ExternalPlanOperations(
             weekEnd = weekStart.plusDays(6).toString(),
             timeZone = week.zone.id,
             calendarDelivery = calendarDelivery(userId),
-            plan = session?.let { planResponse(userId, it, includeHidden) },
+            plan = session?.let { planResponse(userId, it, includeHidden, readable) },
             events = oneOffEventService.listForLocalWeek(userId, weekStart).map { it.toExternalResponse(week.zone) },
         )
     }
 
-    private fun planResponse(userId: UUID, session: PlanningSession, includeHidden: Boolean): ExternalPlanResponse {
+    private fun planResponse(
+        userId: UUID,
+        session: PlanningSession,
+        includeHidden: Boolean,
+        readable: ReadableBoards,
+    ): ExternalPlanResponse {
         val planned = plannedTaskService.findForSession(userId, session.id)
         // Resolved by id, membership-scoped: a task on a board the user has since left drops out.
-        val tasks = backlogTaskService.findTasksAcrossBoards(userId, planned.map { it.taskId }).associateBy { it.id }
+        val (shown, restricted) = backlogTaskService.findTasksAcrossBoards(userId, planned.map { it.taskId })
+            .partition { it.boardId in readable }
+        val tasks = shown.associateBy { it.id }
         val boardNames = boardService.listBoardsForUser(userId).associate { it.id to it.name }
         val visible = planned.filter { p -> tasks[p.taskId]?.let { includeHidden || !it.hiddenFromAssistant } == true }
         return ExternalPlanResponse(
@@ -130,6 +147,7 @@ class ExternalPlanOperations(
                 )
             },
             hiddenTasksOmitted = if (includeHidden) 0 else planned.count { p -> tasks[p.taskId]?.hiddenFromAssistant == true },
+            restrictedTasksOmitted = restricted.size.takeIf { readable !== ReadableBoards.ALL },
         )
     }
 

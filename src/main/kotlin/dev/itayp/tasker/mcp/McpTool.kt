@@ -1,5 +1,6 @@
 package dev.itayp.tasker.mcp
 
+import dev.itayp.tasker.ai.access.ReadableBoards
 import dev.itayp.tasker.security.ApiTokenAuthenticationFilter
 import java.util.UUID
 
@@ -7,8 +8,14 @@ import java.util.UUID
  * Who is calling, captured from the security context on the request thread (the SDK may run tool
  * handlers elsewhere, where `SecurityContextHolder` is empty). [authorities] are the token's
  * `EXTERNAL_*` authorities; [client] is the bucketed client name for metrics.
+ * [readable] is filled in by [McpToolExecutor] for each call; until then, nothing is.
  */
-data class McpCaller(val userId: UUID, val authorities: Set<String>, val client: String) {
+data class McpCaller(
+    val userId: UUID,
+    val authorities: Set<String>,
+    val client: String,
+    val readable: ReadableBoards = ReadableBoards.NONE,
+) {
     fun mayUse(tool: McpTool): Boolean = tool.scope.authority in authorities
 }
 

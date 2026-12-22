@@ -1,5 +1,6 @@
 package dev.itayp.tasker.planning
 
+import dev.itayp.tasker.ai.access.ReadableBoards
 import dev.itayp.tasker.model.BacklogTask
 import dev.itayp.tasker.model.TaskStatus
 import dev.itayp.tasker.planning.dto.AgreedPlan
@@ -25,7 +26,7 @@ data class DirectPlanSlot(val start: OffsetDateTime, val end: OffsetDateTime, va
 data class DirectPlanTask(val taskId: UUID, val slots: List<DirectPlanSlot>, val notes: String? = null)
 
 sealed interface DirectPlanResult {
-    /** The plan was written. [keptHiddenTasks] counts assistant-hidden tasks kept because the caller didn't list them. */
+    /** The plan was written. [keptHiddenTasks] counts tasks the caller wasn't shown, kept because it didn't list them. */
     data class Applied(val session: PlanningSession, val created: Boolean, val keptHiddenTasks: Int) : DirectPlanResult
 
     /** Nothing was written. [detail] is addressed to the caller (often a model) and says how to fix the request. */
@@ -60,9 +61,9 @@ data class PlanningWeek(val weekStart: LocalDate, val zone: ZoneId) {
  * be one the user can reach, the title always comes from the task (the invitations print it), and
  * the slots must fall in the week.
  *
- * A submit replaces the whole plan, with one exception: assistant-hidden tasks already in the plan
- * that the caller didn't list are kept as they are. A caller that respects `hiddenFromAssistant`
- * never sees them, so it can't be expected to send them back, and dropping them would silently
+ * A submit replaces the whole plan, with one exception: tasks already in the plan that the caller
+ * wasn't shown (assistant-hidden ones, or ones on a board outside its [ReadableBoards]) are kept as
+ * they are unless listed. It can't be expected to send them back, and dropping them would silently
  * cancel their invitations.
  */
 @Service
@@ -92,7 +93,13 @@ class DirectPlanService(
             "${planningSessionService.currentWeekStart(userId)}; 'current' and 'next' are also accepted."
     }
 
-    fun submit(userId: UUID, weekStart: LocalDate, tasks: List<DirectPlanTask>, note: String?): DirectPlanResult {
+    fun submit(
+        userId: UUID,
+        weekStart: LocalDate,
+        tasks: List<DirectPlanTask>,
+        note: String?,
+        readable: ReadableBoards,
+    ): DirectPlanResult {
         weekStartProblem(userId, weekStart)?.let { return invalid(it) }
         val currentWeek = planningSessionService.currentWeekStart(userId)
         if (weekStart < currentWeek) {
@@ -125,13 +132,22 @@ class DirectPlanService(
         val planned = tasks.map { task ->
             val backlogTask = backlog[task.taskId]
                 ?: return unprocessable("No task ${task.taskId} on any board you are a member of.")
+            if (backlogTask.boardId !in readable) {
+                return unprocessable(
+                    "Task ${task.taskId} is on a board where a member has turned off AI access, so assistants can't plan it. " +
+                        "Leave it out; if it's already in the plan, it stays as it is.",
+                )
+            }
             checkSlots(task, week)?.let { return invalid(it) }
             checkStatus(backlogTask, task, previousById[task.taskId])?.let { return unprocessable(it) }
             toAgreedTask(task, backlogTask, previousById[task.taskId], week.zone)
         }
 
         val listed = tasks.map { it.taskId }.toSet()
-        val keptHidden = previous.filter { it.taskId !in listed && backlog[it.taskId]?.hiddenFromAssistant == true }
+        val keptHidden = previous.filter { planned ->
+            planned.taskId !in listed &&
+                backlog[planned.taskId]?.let { it.hiddenFromAssistant || it.boardId !in readable } == true
+        }
         val trimmedNote = note?.trim()?.takeIf { it.isNotEmpty() }
 
         val sessionId: UUID

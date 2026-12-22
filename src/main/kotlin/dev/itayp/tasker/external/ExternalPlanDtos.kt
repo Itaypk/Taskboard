@@ -1,5 +1,7 @@
 package dev.itayp.tasker.external
 
+import com.fasterxml.jackson.annotation.JsonInclude
+
 /**
  * One planning week as the external API shows it: the finalized plan (null when the week was never
  * planned) and the one-off events in it, plus the context a caller needs to write slots — the
@@ -27,6 +29,12 @@ data class ExternalPlanResponse(
      * them). A submit keeps them as they are unless it lists them.
      */
     val hiddenTasksOmitted: Int,
+    /**
+     * Planned tasks left out because a member of their board turned AI access off. A submit keeps
+     * them too. Only for assistants; absent where the caller sees every board.
+     */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val restrictedTasksOmitted: Int? = null,
 )
 
 data class ExternalRevisionNoteResponse(val at: String, val text: String)

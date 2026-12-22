@@ -23,25 +23,37 @@ import java.time.Clock
 import java.time.Instant
 import java.util.UUID
 
-/** How a client is named to its user, on the consent page and in Settings. */
+/**
+ * What a user judges a client by, on the consent page and in Settings: where its access is sent.
+ * That's the redirect URI's host, which the code really goes to; a client's name, and the host its
+ * metadata document sits on, say nothing about who receives it.
+ */
 data class ClientDisplay(
-    /** The host a user should trust: the metadata document's, else the redirect URI's. */
+    /** The host the code is sent to; null for [localApp]. */
     val host: String?,
-    /** True when the redirect goes to this computer (a loopback address), so there's no host to show. */
+    /** The metadata document's host, when the code goes to a different one, so both are shown. */
+    val documentHost: String?,
+    /**
+     * True when the code goes to an app on the user's own device: a loopback address, or an app's
+     * own scheme (`cursor://…`), whose "host" part is whatever the app wrote there. Nothing vouches
+     * for which app that is, not even a metadata document, so no host is shown.
+     */
     val localApp: Boolean,
 ) {
     companion object {
         private val LOOPBACK_HOSTS = setOf("localhost", "127.0.0.1", "[::1]")
 
+        /** [redirectUri] is the one the request named; it may leave it out when the client has only one. */
         fun of(client: OAuthClientEntity, redirectUri: String?): ClientDisplay {
-            val redirect = redirectUri?.let { runCatching { URI(it) }.getOrNull() }
-            val localApp = redirect?.scheme == "http" && redirect.host?.lowercase() in LOOPBACK_HOSTS
-            val host = when {
-                client.kind == OAuthClientKind.METADATA_DOCUMENT -> runCatching { URI(client.clientId!!).host }.getOrNull()
-                localApp -> null
-                else -> redirect?.host ?: redirect?.scheme
-            }
-            return ClientDisplay(host, localApp)
+            val target = redirectUri ?: client.redirectUris?.lines()?.singleOrNull(String::isNotBlank)
+            val redirect = target?.let { runCatching { URI(it) }.getOrNull() }
+            val scheme = redirect?.scheme?.lowercase()
+            val host = redirect?.host?.lowercase()
+            val web = scheme == "https" || scheme == "http"
+            if (redirect != null && (!web || host in LOOPBACK_HOSTS)) return ClientDisplay(null, null, localApp = true)
+            val documentHost = client.clientId?.takeIf { client.kind == OAuthClientKind.METADATA_DOCUMENT }
+                ?.let { runCatching { URI(it).host?.lowercase() }.getOrNull() }
+            return ClientDisplay(host, documentHost.takeIf { it != host }, localApp = false)
         }
     }
 }
@@ -50,7 +62,9 @@ data class ClientDisplay(
 data class ConnectedApp(
     val id: UUID,
     val clientName: String?,
+    /** See [ClientDisplay.host]. */
     val clientHost: String?,
+    /** See [ClientDisplay.localApp]. */
     val localApp: Boolean,
     /** The widest scope granted: `read`, `write` or `plan`. */
     val scope: String,
@@ -110,7 +124,9 @@ class ConnectedAppsService(
     /** False when the user has no such connection (someone else's counts as none). */
     @Transactional
     fun disconnect(userId: UUID, grantId: UUID): Boolean {
-        val grant = grants.findById(grantId).orElse(null)?.takeIf { it.userId == userId } ?: return false
+        // Locked, so a refresh in progress finishes first and its tokens are deleted here too; one
+        // that comes after finds no grant to save to (HashedOAuth2AuthorizationService.save).
+        val grant = grants.findForUpdate(grantId)?.takeIf { it.userId == userId } ?: return false
         tokens.deleteAllForGrants(listOf(grantId))
         grants.delete(grant)
         logger.info("Disconnected OAuth grant {} (client {})", grantId, grant.clientRef)

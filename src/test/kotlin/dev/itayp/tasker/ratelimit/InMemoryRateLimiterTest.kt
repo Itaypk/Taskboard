@@ -38,4 +38,16 @@ class InMemoryRateLimiterTest {
 
         assertThat(limiter.tryConsume("user-a")).isTrue()
     }
+
+    @Test
+    fun `forgets keys whose window has passed`() {
+        val limiter = InMemoryRateLimiter(limit = 1, windowMillis = 50)
+        repeat(100) { limiter.tryConsume("host-$it") }
+        assertThat(limiter.trackedKeys).isGreaterThan(1)
+
+        Thread.sleep(60)
+        limiter.tryConsume("another")
+
+        assertThat(limiter.trackedKeys).isEqualTo(1)
+    }
 }

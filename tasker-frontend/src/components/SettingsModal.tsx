@@ -98,11 +98,11 @@ function SettingsDialog({ settings, open, section, onNavigate, onClose, onSave, 
   const autosave = useSettingsAutosave(settings, handleSaved);
   const { form, save, status } = autosave;
 
-  // A section with nothing the user could set or fix on this instance isn't listed: planning and the
-  // AI opt-out need AI, reminders and digests a bot or email, and the calendar a way to deliver
+  // A section with nothing the user could set or fix on this instance isn't listed: planning needs
+  // AI (AI access itself doesn't: it also governs assistants the user connects), reminders and digests a bot or email, and the calendar a way to deliver
   // blocks or calendars for the planner to read.
   const hidden = new Set<SettingsSection>();
-  if (!instanceAi) { hidden.add('planning'); hidden.add('ai'); }
+  if (!instanceAi) hidden.add('planning');
   if (instanceDigestDeliveries(instanceDelivery).length === 1) hidden.add('reminders');
   if (offeredDeliveries(instanceDelivery, 'NONE').length === 1 && !calendarSourcesEnabled && !holidayCalendarsEnabled) {
     hidden.add('calendar');
@@ -187,12 +187,18 @@ function SettingsDialog({ settings, open, section, onNavigate, onClose, onSave, 
           </>
         );
       case 'ai':
-        return <AiSection autosave={autosave} />;
+        return <AiSection autosave={autosave} instanceAi={instanceAi} />;
       case 'connections':
         return (
           <>
             {inboundMailEnabled && <InboundMailAddress />}
             <MessagingApps />
+            {!form.aiEnabled && (
+              <p className="settings-hint">
+                {t('connectedApps.aiOff')}{' '}
+                <button type="button" className="link-btn" onClick={() => onNavigate('ai')}>{t('settingsModal.planning.aiOffLink')}</button>
+              </p>
+            )}
             {connectedAppsEnabled && <ConnectedApps />}
             <ApiTokens />
           </>

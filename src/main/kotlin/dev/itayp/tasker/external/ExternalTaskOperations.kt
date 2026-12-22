@@ -1,5 +1,6 @@
 package dev.itayp.tasker.external
 
+import dev.itayp.tasker.ai.access.ReadableBoards
 import dev.itayp.tasker.model.BacklogTask
 import dev.itayp.tasker.model.TagColor
 import dev.itayp.tasker.model.TaskPriority
@@ -34,6 +35,10 @@ import java.util.UUID
  * - free-text search via [TaskQuery.q]
  * - no hard delete: archive is the reversible equivalent and the right default for a script
  * - [updateTask] can be made conditional on the version the caller read
+ *
+ * `readable` is which boards the surface may show its caller (an AI assistant isn't shown one where a
+ * member turned AI access off). It has no default, so each surface has to decide. Tasks elsewhere
+ * can't be read, changed or echoed back; adding a new one there is fine, since that shows nothing.
  */
 @Component
 class ExternalTaskOperations(
@@ -55,7 +60,7 @@ class ExternalTaskOperations(
         val offset: Int = 0,
     )
 
-    fun listTasks(userId: UUID, query: TaskQuery): ExternalTaskListResponse {
+    fun listTasks(userId: UUID, query: TaskQuery, readable: ReadableBoards): ExternalTaskListResponse {
         val statusValues = listValues(query.statuses)
         statusValues.firstOrNull { it !in STATUS_VALUES }?.let {
             badRequest("Unknown status '$it'. Allowed: ${STATUS_VALUES.joinToString()} (comma-separated for several).")
@@ -70,6 +75,10 @@ class ExternalTaskOperations(
         val effectiveOffset = query.offset.coerceAtLeast(0)
 
         val boardId = query.board?.let { it.toUuidOrNull() ?: badRequest("'board' is not a valid id.") }
+        if (boardId != null) {
+            boardMembershipService.requireMember(userId, boardId)
+            if (boardId !in readable) unprocessable("$boardId is $AI_OFF_ON_BOARD")
+        }
 
         // Cross-board is the default: a caller asking "what's on my plate" shouldn't have to
         // enumerate boards first. Assistant-hidden tasks stay out unless includeHidden opts in.
@@ -81,6 +90,7 @@ class ExternalTaskOperations(
             includeHidden = query.includeHidden,
             offset = offset,
             limit = limit,
+            readable = readable,
         )
 
         val page: List<BacklogTask>
@@ -124,15 +134,15 @@ class ExternalTaskOperations(
      * same on every read. The refusal says why, so a caller holding the id (from a plan read with
      * `includeHidden`) knows how to get it.
      */
-    fun getTask(userId: UUID, id: UUID, includeHidden: Boolean): ExternalTaskResponse {
-        val task = backlogTaskService.findTask(userId, id) ?: taskNotFound(id)
+    fun getTask(userId: UUID, id: UUID, includeHidden: Boolean, readable: ReadableBoards): ExternalTaskResponse {
+        val task = findReadable(userId, id, readable)
         if (task.hiddenFromAssistant && !includeHidden) {
             notFound("Task $id is hidden from assistants by the user. Pass includeHidden=true only if the user asked you to work with it.")
         }
         return response(task, userId)
     }
 
-    fun createTask(userId: UUID, request: ExternalCreateTaskRequest): ExternalTaskResponse {
+    fun createTask(userId: UUID, request: ExternalCreateTaskRequest, readable: ReadableBoards): ExternalTaskResponse {
         val title = request.title?.trim()
         if (title.isNullOrEmpty()) badRequest("'title' is required and must not be blank.")
 
@@ -187,6 +197,8 @@ class ExternalTaskOperations(
             ),
         )
         logger.info("External API created task {} on board {}", created.id, boardId)
+        // The caller knows what it just wrote, but not the names of what was already there.
+        if (created.boardId !in readable) return created.toExternalResponse(boardName = "").copy(categoryLabel = "")
         return response(created, userId)
     }
 
@@ -206,8 +218,9 @@ class ExternalTaskOperations(
         id: UUID,
         expectedVersion: Long?,
         request: ExternalUpdateTaskRequest,
+        readable: ReadableBoards,
     ): ExternalTaskResponse {
-        val current = backlogTaskService.findTask(userId, id) ?: taskNotFound(id)
+        val current = findReadable(userId, id, readable)
         if (expectedVersion != null && expectedVersion != current.version) {
             throw StaleTaskVersionException(id, current.version)
         }
@@ -282,17 +295,25 @@ class ExternalTaskOperations(
     }
 
     /** Idempotent: completing an already-done task succeeds and returns it unchanged. */
-    fun completeTask(userId: UUID, id: UUID): ExternalTaskResponse {
+    fun completeTask(userId: UUID, id: UUID, readable: ReadableBoards): ExternalTaskResponse {
+        findReadable(userId, id, readable)
         val task = backlogTaskService.markDone(userId, id) ?: taskNotFound(id)
         logger.info("External API completed task {}", id)
         return response(task, userId)
     }
 
     /** The reversible delete. There is no hard delete on this API by design. */
-    fun archiveTask(userId: UUID, id: UUID): ExternalTaskResponse {
+    fun archiveTask(userId: UUID, id: UUID, readable: ReadableBoards): ExternalTaskResponse {
+        findReadable(userId, id, readable)
         val task = backlogTaskService.archive(userId, id) ?: taskNotFound(id)
         logger.info("External API archived task {}", id)
         return response(task, userId)
+    }
+
+    private fun findReadable(userId: UUID, id: UUID, readable: ReadableBoards): BacklogTask {
+        val task = backlogTaskService.findTask(userId, id) ?: taskNotFound(id)
+        if (task.boardId !in readable) unprocessable("Task $id is on $AI_OFF_ON_BOARD")
+        return task
     }
 
     private fun response(task: BacklogTask, userId: UUID): ExternalTaskResponse =
