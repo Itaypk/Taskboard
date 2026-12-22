@@ -169,12 +169,10 @@ input[type="number"] { -moz-appearance: textfield; }
   -webkit-backdrop-filter: blur(2px);
   flex-shrink: 0;
 }
-/* Keep the button cluster on the far right once the filter row wraps to its
-   own line; on wide screens the filter row's auto margins center it instead. */
+/* Keeps the button cluster at the inline end, wherever the header wraps: the account menu opens
+   toward the inline start, so at the start edge it would open off-screen. On wide screens this
+   margin and the filter row's own share the free space, which centers the filter row. */
 .header > .header-right { margin-inline-start: auto; }
-@media (min-width: 821px) {
-  .header > .header-right { margin-inline-start: 0; }
-}
 
 /* Dymo-style label strip — logo sits inside embossed dark tape */
 .logo-tape {
