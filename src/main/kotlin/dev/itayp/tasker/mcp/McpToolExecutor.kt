@@ -12,6 +12,7 @@ import dev.itayp.tasker.service.InvalidTaskUrlException
 import dev.itayp.tasker.service.TaskEditConflictException
 import io.micrometer.core.instrument.Counter
 import io.micrometer.core.instrument.MeterRegistry
+import jakarta.annotation.PostConstruct
 import jakarta.validation.Validator
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
@@ -33,7 +34,10 @@ data class McpToolOutcome(val structured: Any?, val text: String, val isError: B
  * AI tier doesn't apply, since the assistant brings its own model.
  *
  * Counts each call as `tasker.mcp.calls{tool, outcome, client}`: whether assistants use this at all,
- * and which ones, is what decides whether the OAuth server (#379) is worth building.
+ * and which ones, is what decides whether the OAuth server (#379) is worth building. Every
+ * combination that can happen is registered at zero on startup, as in `LoginMetrics`: a counter
+ * created by its first call starts at 1, and `increase()` can't see a rise from a sample that
+ * doesn't exist, so at this traffic most calls would never show.
  */
 @Component
 class McpToolExecutor(
@@ -52,12 +56,21 @@ class McpToolExecutor(
 
     val allTools: Collection<McpTool> get() = byName.values
 
+    @PostConstruct
+    fun bindMetrics() {
+        // A read tool is never denied: every token carries at least the read scope.
+        for (tool in byName.values) {
+            val outcomes = if (tool.scope == McpToolScope.READ) OUTCOMES - DENIED else OUTCOMES
+            for (client in McpClients.BUCKETS) outcomes.forEach { counter(tool, client, it) }
+        }
+    }
+
     fun call(caller: McpCaller?, toolName: String, arguments: Map<String, Any?>?): McpToolOutcome {
         val tool = byName[toolName] ?: return error("Unknown tool '$toolName'.")
         // The filter chain only lets an authenticated token through, so this is a wiring fault.
         if (caller == null) return error("Not authenticated.")
         if (!caller.mayUse(tool)) {
-            record(tool, caller, "denied")
+            record(tool, caller, DENIED)
             return error(
                 "This token's scope does not allow $toolName. It needs a token with scope: ${tool.scope.label}. " +
                     "Ask the user to create one in Settings → Connections.",
@@ -114,18 +127,21 @@ class McpToolExecutor(
 
     private fun error(detail: String) = McpToolOutcome(structured = null, text = detail, isError = true)
 
-    private fun record(tool: McpTool, caller: McpCaller, outcome: String) {
+    private fun record(tool: McpTool, caller: McpCaller, outcome: String) =
+        counter(tool, caller.client, outcome).increment()
+
+    private fun counter(tool: McpTool, client: String, outcome: String): Counter =
         Counter.builder(METRIC)
             .description("MCP tool calls")
             .tag("tool", tool.name)
             .tag("outcome", outcome)
-            .tag("client", caller.client)
+            .tag("client", client)
             .register(meterRegistry)
-            .increment()
-    }
 
     companion object {
         const val METRIC = "tasker.mcp.calls"
+        private const val DENIED = "denied"
+        private val OUTCOMES = listOf("ok", "refused", DENIED, "ai_off", "failure")
         private val logger = LoggerFactory.getLogger(McpToolExecutor::class.java)
     }
 }

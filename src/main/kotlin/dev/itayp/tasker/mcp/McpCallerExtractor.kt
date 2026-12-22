@@ -51,6 +51,9 @@ object McpClients {
 
     const val OTHER = "other"
 
+    /** Every value [bucket] can return. */
+    val BUCKETS: List<String> = (KNOWN.map { it.second } + OTHER).distinct()
+
     fun bucket(raw: String?): String {
         val name = raw?.lowercase() ?: return OTHER
         return KNOWN.firstOrNull { (needle, _) -> needle in name }?.second ?: OTHER
