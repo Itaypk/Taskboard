@@ -27,6 +27,24 @@ describe('ToastStack', () => {
     expect(screen.queryByText('Marked as done')).not.toBeInTheDocument();
   });
 
+  it('offers a second choice as a link beside the action', () => {
+    const refresh = vi.fn();
+    const open = vi.fn();
+    render(<ToastStack />);
+
+    emit(() => notifyToast({
+      message: 'New version',
+      durationMs: 0,
+      action: { label: 'Refresh', onClick: refresh },
+      link: { label: "What's new", onClick: open },
+    }));
+    fireEvent.click(screen.getByRole('button', { name: "What's new" }));
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(screen.queryByText('New version')).not.toBeInTheDocument();
+  });
+
   it('replaces a keyed toast instead of stacking it', () => {
     render(<ToastStack />);
 

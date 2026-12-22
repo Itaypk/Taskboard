@@ -1,0 +1,42 @@
+## December 20, 2026
+
+### Connect your AI assistant
+Assistants that support MCP can now read and update your tasks and your weekly plan in {{APP_NAME}}. Create a token in [Settings](/settings/connections) to connect one.
+
+{{#MCP_OAUTH}}
+### Connect an assistant by signing in
+Claude, ChatGPT and other assistants can now connect by signing in to {{APP_NAME}}, with no token to copy. You choose what they may do, and can disconnect them in [Settings](/settings/connections) at any time.
+
+{{/MCP_OAUTH}}
+### Reminders for one-off events
+If you get task reminders on Telegram, you now also get one 15 minutes before an event you added outside your weekly plan.
+
+## December 16, 2026
+
+### Help with tasks that keep slipping
+When a task keeps getting put off, weekly planning can now start by asking what's in the way, so you can break it down, move it or let it go. You can turn this off in [Settings](/settings/planning).
+
+## December 14, 2026
+
+### Export to Todoist
+You can now export a board as a file that Todoist can import, from the board menu or from Settings.
+
+## December 11, 2026
+
+### Quick-add to any board
+Name a board when you quick-add a task, as in "add milk to Home", and it's saved there.
+
+## December 7, 2026
+
+### Read your tasks offline
+If you lose your connection, you can still see your tasks. Making changes still needs a connection.
+
+## December 2, 2026
+
+### The daily digest, by email
+You can now get your daily digest by email instead of Telegram. It can also tell you what other people changed on boards you share.
+
+## December 1, 2026
+
+### Import from Todoist
+You can now bring your tasks over from Todoist by uploading an exported project file.

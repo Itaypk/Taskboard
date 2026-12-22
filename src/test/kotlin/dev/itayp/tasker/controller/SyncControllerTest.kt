@@ -36,6 +36,7 @@ class SyncControllerTest(@Autowired val mockMvc: MockMvc) {
     @MockitoBean lateinit var planWatermarkService: PlanWatermarkService
     @MockitoBean lateinit var boardMembershipService: BoardMembershipService
     @MockitoBean lateinit var clock: Clock
+    @MockitoBean lateinit var whatsNew: WhatsNew
 
     private val userId = UUID.fromString("00000000-0000-0000-0000-000000000099")
     private val boardId = UUID.fromString("00000000-0000-0000-0000-000000000003")
@@ -66,6 +67,7 @@ class SyncControllerTest(@Autowired val mockMvc: MockMvc) {
             }
         )
         whenever(planWatermarkService.read(userId)).thenReturn(planAt)
+        whenever(whatsNew.entryCount).thenReturn(7)
 
         mockMvc.perform(get(path).with(authentication(auth)))
             .andExpect(status().isOk)
@@ -74,6 +76,7 @@ class SyncControllerTest(@Autowired val mockMvc: MockMvc) {
             .andExpect(jsonPath("$.categoriesChangedAt").value(nullValue()))
             .andExpect(jsonPath("$.planChangedAt").value(planAt.toString()))
             .andExpect(jsonPath("$.appVersion").exists())
+            .andExpect(jsonPath("$.whatsNewCount").value(7))
             .andExpect(jsonPath("$.checkedAt").exists())
     }
 

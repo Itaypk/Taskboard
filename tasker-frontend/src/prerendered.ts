@@ -1,6 +1,6 @@
 /**
  * The content page the server rendered into `#root` (`IndexHtmlController` — `/terms`, `/privacy`,
- * `/about`, `/faq`), taken before React replaces it. While the page's chunk loads, its route shows
+ * `/about`, `/faq`, `/whats-new`), taken before React replaces it. While the page's chunk loads, its route shows
  * this markup instead of the "Loading…" placeholder, and the page then reuses the text itself rather
  * than fetching it again, so a direct visit renders the text once and makes no extra request.
  */

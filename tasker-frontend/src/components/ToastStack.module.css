@@ -43,6 +43,19 @@
   word-break: break-word;
 }
 
+.link {
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.link:hover {
+  opacity: 0.85;
+}
+
 /* Pushed to the end of the row; on a phone it moves to a row of its own (see the media query). */
 .action {
   flex: 0 0 auto;

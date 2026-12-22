@@ -3,6 +3,7 @@ package dev.itayp.tasker.service
 import dev.itayp.tasker.ai.AiProperties
 import dev.itayp.tasker.ai.AiTierCapProperties
 import dev.itayp.tasker.ai.access.AiTier
+import dev.itayp.tasker.controller.WhatsNew
 import dev.itayp.tasker.crypto.noopUserCryptoService
 import dev.itayp.tasker.jpa.UserSettingsEntity
 import dev.itayp.tasker.model.request.UpdateUserSettingsRequest
@@ -30,9 +31,10 @@ class UserSettingsServiceTest {
 
     @Mock lateinit var settingsRepository: UserSettingsRepository
     @Mock lateinit var eventPublisher: ApplicationEventPublisher
+    @Mock lateinit var whatsNew: WhatsNew
 
     private fun serviceWith(aiProperties: AiProperties) =
-        UserSettingsService(settingsRepository, eventPublisher, noopUserCryptoService(), aiProperties)
+        UserSettingsService(settingsRepository, eventPublisher, noopUserCryptoService(), aiProperties, whatsNew)
 
     private val service by lazy { serviceWith(AiProperties()) }
     private val userId = UUID.randomUUID()
@@ -60,6 +62,30 @@ class UserSettingsServiceTest {
         }
         whenever(settingsRepository.findById(userId)).thenReturn(Optional.of(existing))
         whenever(settingsRepository.save(any<UserSettingsEntity>())).thenAnswer { it.arguments[0] }
+    }
+
+    @Test
+    fun `opening the what's new page stores how many entries it had`() {
+        stubExisting()
+        whenever(whatsNew.hasUnseen(null)).thenReturn(true)
+        whenever(whatsNew.entryCount).thenReturn(5)
+
+        service.markWhatsNewSeen(userId)
+
+        val saved = argumentCaptor<UserSettingsEntity>()
+        verify(settingsRepository).save(saved.capture())
+        assertEquals(5, saved.firstValue.whatsNewSeenCount)
+    }
+
+    @Test
+    fun `a new user starts with every what's new entry seen`() {
+        whenever(whatsNew.entryCount).thenReturn(5)
+
+        service.initializeForNewUser(userId)
+
+        val saved = argumentCaptor<UserSettingsEntity>()
+        verify(settingsRepository).save(saved.capture())
+        assertEquals(5, saved.firstValue.whatsNewSeenCount)
     }
 
     @Test

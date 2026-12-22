@@ -22,6 +22,8 @@ export interface ToastRequest {
     /** Drives the color and the ARIA role (`error` is an assertive alert). Defaults to `info`. */
     kind?: ToastKind;
     action?: ToastAction;
+    /** A less prominent second choice, shown as a link after the message. */
+    link?: ToastAction;
     /** Auto-dismiss delay; `0` keeps the toast up until it is dismissed or superseded. */
     durationMs?: number;
     /**

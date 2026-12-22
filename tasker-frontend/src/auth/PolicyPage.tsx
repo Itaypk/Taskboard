@@ -1,7 +1,8 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { fetchContentPage } from '../api';
+import { fetchContentPage, markWhatsNewSeen } from '../api';
+import { useAuth } from './AuthContext';
 import { usePublicConfig, type ContentPageSlug } from '../publicConfig';
 import { prerenderedBody } from '../prerendered';
 import { Arrow } from '../components/Arrow';
@@ -32,7 +33,8 @@ function usePageBody(slug: ContentPageSlug): { html: string | null; failed: bool
         let cancelled = false;
         fetchContentPage(slug)
             .then(page => {
-                loaded.set(slug, page.html);
+                // "What's new" is refetched each time: a tab left open across a release would show the old one.
+                if (slug !== 'whats-new') loaded.set(slug, page.html);
                 if (!cancelled) setHtml(page.html);
             })
             .catch(() => {
@@ -111,4 +113,16 @@ export function AboutPage() {
 export function FaqPage() {
     const { t } = useTranslation();
     return <PolicyPage title={t('policyPage.faqTitle')} slug="faq" />;
+}
+
+export function WhatsNewPage() {
+    const { t } = useTranslation();
+    const { state } = useAuth();
+    const signedIn = state.status === 'authenticated';
+
+    useEffect(() => {
+        if (signedIn) markWhatsNewSeen().catch(() => { /* the menu keeps its dot */ });
+    }, [signedIn]);
+
+    return <PolicyPage title={t('policyPage.whatsNewTitle')} slug="whats-new" />;
 }

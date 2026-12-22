@@ -3,6 +3,7 @@ package dev.itayp.tasker.service
 import dev.itayp.tasker.ai.AiProperties
 import dev.itayp.tasker.ai.access.AiTier
 import dev.itayp.tasker.calendar.CalendarDelivery
+import dev.itayp.tasker.controller.WhatsNew
 import dev.itayp.tasker.crypto.UserCryptoService
 import dev.itayp.tasker.jpa.UserSettingsEntity
 import dev.itayp.tasker.model.UserSettings
@@ -39,6 +40,7 @@ class UserSettingsService(
     private val eventPublisher: ApplicationEventPublisher,
     private val userCrypto: UserCryptoService,
     private val aiProperties: AiProperties,
+    private val whatsNew: WhatsNew,
 ) {
 
     fun getOrCreate(userId: UUID): UserSettings = toDomain(userId, fetchOrCreate(userId))
@@ -163,6 +165,14 @@ class UserSettingsService(
         settingsRepository.save(entity)
     }
 
+    /** The user opened the "What's new" page: everything on it now counts as seen. */
+    fun markWhatsNewSeen(userId: UUID) {
+        val entity = fetchOrCreate(userId)
+        if (!whatsNew.hasUnseen(entity.whatsNewSeenCount)) return
+        entity.whatsNewSeenCount = whatsNew.entryCount
+        settingsRepository.save(entity)
+    }
+
     /** Turns the daily digest off, e.g. from an email's unsubscribe link. No-op for an unknown user. */
     fun disableDailyDigest(userId: UUID) {
         val entity = settingsRepository.findById(userId).orElse(null) ?: return
@@ -207,6 +217,8 @@ class UserSettingsService(
             hints.timeZone?.let { this.timeZone = it }
             this.aiEnabled = true
             this.aiTier = grantedTier.tierName
+            // Everything is new to a new user, so none of it is news.
+            this.whatsNewSeenCount = whatsNew.entryCount
         })
     }
 
@@ -303,6 +315,7 @@ class UserSettingsService(
             dailyDigestChannel = entity.dailyDigestChannelMode,
             dailyDigestBoardChanges = entity.dailyDigestBoardChanges,
             dailyDigestBoardEdits = entity.dailyDigestBoardEdits,
+            whatsNewUnseen = whatsNew.hasUnseen(entity.whatsNewSeenCount),
         )
 
     companion object {

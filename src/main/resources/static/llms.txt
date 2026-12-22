@@ -25,6 +25,7 @@ shown once. Send it as `Authorization: Bearer <token>`.
 ## Optional
 
 - [FAQ](https://backlog.fyi/faq): what Backlog.fyi is, how data is handled, and what it costs.
+- [What's new](https://backlog.fyi/whats-new): the latest user-facing changes, by date.
 - [About](https://backlog.fyi/about): who builds and runs Backlog.fyi, and what state it's in.
 - [Terms of Service](https://backlog.fyi/terms)
 - [Privacy Policy](https://backlog.fyi/privacy)

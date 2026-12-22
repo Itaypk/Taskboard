@@ -141,6 +141,20 @@ rule doesn't hide them).
   chain only, like token minting).
 - Remember to clear new user-owned tables in `AccountService.deleteUserData` (`api_token` already is).
 
+## What's new
+
+`/whats-new` (#289) is a content page of hand-written release notes, `tasker-frontend/src/auth/whats-new.md`.
+
+- **A PR that users would notice adds an entry; most PRs don't.** Nothing for dependency bumps, refactors,
+  fixes few people hit, or an unfinished feature. Newest first, `## <date>` then `### <title>` and one to
+  three plain sentences on what the user can now do: no build numbers, issue links or internal names.
+- **A feature behind a configuration flag** goes inside `{{#MCP_OAUTH}}` … `{{/MCP_OAUTH}}` (each marker on
+  its own line), so it appears where the flag is on. Names are in `ContentPageRenderer.isSectionShown`;
+  they work in every content page.
+- **Never delete an entry or change its heading level**: "unseen" is a count of `###` headings (`WhatsNew`),
+  compared with what the open tab started on (the toast's link) and what the account last saw
+  (`user_settings.whats_new_seen_count`, the dot on the menu item).
+
 ## Edit conflicts on tasks
 
 Tasks carry an optimistic-lock `version` (`@Version`, GitHub issue #450). A `PUT` that sends an

@@ -32,6 +32,8 @@ data class UserSettings(
     val dailyDigestChannel: DailyDigestChannel = DailyDigestChannel.TELEGRAM,
     val dailyDigestBoardChanges: Boolean = true,
     val dailyDigestBoardEdits: Boolean = true,
+    /** The "What's new" page has entries this user hasn't seen. */
+    val whatsNewUnseen: Boolean = false,
 ) {
     companion object {
         /** 08:00 every day, in the user's time zone. */

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        "What's new" (#289): how many entries the page had when the user last opened it, so the menu
+        can mark unseen ones on every device. Null for accounts that never opened it.
+    -->
+    <changeSet id="033-1-whats-new-seen" author="tasker">
+        <addColumn tableName="user_settings">
+            <column name="whats_new_seen_count" type="INT"/>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

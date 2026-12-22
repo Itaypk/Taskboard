@@ -3,6 +3,7 @@ package dev.itayp.tasker.controller
 import dev.itayp.tasker.ai.AiProperties
 import dev.itayp.tasker.ai.OpenRouterAiProperties
 import dev.itayp.tasker.config.AppProperties
+import dev.itayp.tasker.mcp.oauth.McpOAuthProperties
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -18,7 +19,7 @@ class ContentPageRendererTest {
         abuseEmail = "abuse@acme.test",
     )
 
-    private val renderer = ContentPageRenderer(appProperties, AiProperties(apiKey = "key", openrouter = OpenRouterAiProperties(zeroDataRetention = true)), ContentPages(appProperties))
+    private val renderer = ContentPageRenderer(appProperties, AiProperties(apiKey = "key", openrouter = OpenRouterAiProperties(zeroDataRetention = true)), McpOAuthProperties(), ContentPages(appProperties))
 
     @Test
     fun `fills in the instance's name, URL and contact addresses`() {
@@ -39,10 +40,26 @@ class ContentPageRendererTest {
     fun `the privacy policy promises zero data retention only while it is enforced`() {
         assertThat(renderer.renderBody(ContentPage.PRIVACY)).contains(AI_RETENTION_NOTE)
 
-        val withoutZdr = ContentPageRenderer(appProperties, AiProperties(apiKey = "key", openrouter = OpenRouterAiProperties(zeroDataRetention = false)), ContentPages(appProperties))
-        val withoutAi = ContentPageRenderer(appProperties, AiProperties(apiKey = "", openrouter = OpenRouterAiProperties(zeroDataRetention = true)), ContentPages(appProperties))
+        val withoutZdr = ContentPageRenderer(appProperties, AiProperties(apiKey = "key", openrouter = OpenRouterAiProperties(zeroDataRetention = false)), McpOAuthProperties(), ContentPages(appProperties))
+        val withoutAi = ContentPageRenderer(appProperties, AiProperties(apiKey = "", openrouter = OpenRouterAiProperties(zeroDataRetention = true)), McpOAuthProperties(), ContentPages(appProperties))
         assertThat(withoutZdr.renderBody(ContentPage.PRIVACY)).doesNotContain("zero-data-retention", "{{")
         assertThat(withoutAi.renderBody(ContentPage.PRIVACY)).doesNotContain("zero-data-retention", "{{")
+    }
+
+    @Test
+    fun `a conditional section is shown only while its feature is on`() {
+        val markdown = "before\n\n{{#MCP_OAUTH}}\n### Sign in\n\n{{/MCP_OAUTH}}\nafter\n"
+        val withOAuth = ContentPageRenderer(appProperties, AiProperties(apiKey = ""), McpOAuthProperties(enabled = true), ContentPages(appProperties))
+
+        assertThat(withOAuth.resolveSections(markdown)).isEqualTo("before\n\n### Sign in\n\nafter\n")
+        assertThat(renderer.resolveSections(markdown)).isEqualTo("before\n\nafter\n")
+    }
+
+    @Test
+    fun `an unknown section name is refused`() {
+        assertThatThrownBy { renderer.resolveSections("{{#TYPO}}\ntext\n{{/TYPO}}\n") }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessageContaining("TYPO")
     }
 
     @Test
@@ -62,7 +79,7 @@ class ContentPageRendererTest {
     @Test
     fun `a link to a hidden page keeps its text but not the link`() {
         val hiding = AppProperties(hiddenPages = listOf("privacy"))
-        val about = ContentPageRenderer(hiding, AiProperties(apiKey = ""), ContentPages(hiding)).renderBody(ContentPage.ABOUT)
+        val about = ContentPageRenderer(hiding, AiProperties(apiKey = ""), McpOAuthProperties(), ContentPages(hiding)).renderBody(ContentPage.ABOUT)
 
         assertThat(about).contains("the Privacy Policy for the details", """<a href="/terms">""")
             .doesNotContain("""href="/privacy"""")
@@ -71,7 +88,7 @@ class ContentPageRendererTest {
     @Test
     fun `hidden pages are matched by name, ignoring case and spaces`() {
         val pages = ContentPages(AppProperties(hiddenPages = listOf(" About", "FAQ ", "")))
-        assertThat(pages.shown).containsExactly(ContentPage.TERMS, ContentPage.PRIVACY)
+        assertThat(pages.shown).containsExactly(ContentPage.TERMS, ContentPage.PRIVACY, ContentPage.WHATS_NEW)
         assertThat(ContentPages(appProperties).shown).containsExactlyElementsOf(ContentPage.entries)
     }
 

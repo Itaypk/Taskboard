@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   dailyDigestChannel: 'TELEGRAM',
   dailyDigestBoardChanges: true,
   dailyDigestBoardEdits: true,
+  whatsNewUnseen: false,
   email: '',
   emailVerified: false,
   categories: [],

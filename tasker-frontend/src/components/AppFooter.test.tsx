@@ -7,6 +7,7 @@ import { resetPublicConfigForTests } from '../publicConfig';
 const EXPECTED: [string, string][] = [
   ['About', '/about'],
   ['FAQ', '/faq'],
+  ["What's new", '/whats-new'],
   ['Terms', '/terms'],
   ['Privacy', '/privacy'],
   ['GitHub', 'https://github.com/Itaypk/Taskboard'],

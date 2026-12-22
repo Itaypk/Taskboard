@@ -23,8 +23,9 @@ name/default/provenance reference.
 - `TASKER_ABUSE_EMAIL` — abuse-report address referenced from the policy pages (default
   `abuse@backlog.fyi`).
 - `TASKER_HIDDEN_PAGES` — comma-separated content pages this instance doesn't serve: any of `terms`,
-  `privacy`, `about`, `faq` (default none; an unknown name stops startup). A hidden page answers 404,
-  drops out of the footer, and links to it from the other pages render as plain text. Without both
+  `privacy`, `about`, `faq`, `whats-new` (default none; an unknown name stops startup). A hidden page answers 404,
+  drops out of the footer, and links to it from the other pages render as plain text.
+  Hiding `whats-new` also removes its menu item and its link in the "new version" message. Without both
   `terms` and `privacy`, the sign-in dialog shows no "you agree to our Terms" line. The bundled text
   describes the hosted instance, so a public instance should hide or replace what doesn't apply to it.
 

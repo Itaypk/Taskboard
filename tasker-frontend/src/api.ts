@@ -214,7 +214,7 @@ function jsonBody(body: unknown): RequestInit {
     };
 }
 
-// --- Static content pages (/terms, /privacy, /about, /faq) ---
+// --- Static content pages (/terms, /privacy, /about, /faq, /whats-new) ---
 
 export interface ContentPageBody {
     /** The page text, rendered by the server from its markdown. */
@@ -224,6 +224,10 @@ export interface ContentPageBody {
 /** Public. The page shows its own error, so no toast. */
 export const fetchContentPage = (slug: ContentPageSlug): Promise<ContentPageBody> =>
     request<ContentPageBody>(`/api/public/content/${slug}`, {}, { emitErrors: false });
+
+/** The signed-in user has seen the "What's new" page. Background: a failure only leaves the dot in the menu. */
+export const markWhatsNewSeen = (): Promise<void> =>
+    apiRequest('/whats-new/seen', { method: 'POST' }, { emitErrors: false });
 
 // --- Boards ---
 
@@ -364,7 +368,8 @@ export const fetchTasks = (boardId: string, status: TaskStatusFilter = 'todo'): 
 /**
  * One-shot staleness snapshot for an open board tab. Each `*ChangedAt` is the watermark for that
  * entity type (or null if nothing recorded); the caller keeps the last-seen values and refetches only
- * what moved. `appVersion` lets the SPA notice a backend redeploy and prompt a refresh.
+ * what moved. `appVersion` lets the SPA notice a backend redeploy and prompt a refresh,
+ * and `whatsNewCount` (null when the page is hidden) whether that version has news for the user.
  */
 export interface SyncSnapshot {
     checkedAt: string;
@@ -373,6 +378,7 @@ export interface SyncSnapshot {
     categoriesChangedAt: string | null;
     planChangedAt: string | null;
     appVersion: string;
+    whatsNewCount: number | null;
 }
 
 /** A background poll: its caller swallows failures, so it raises no toast either (a blip, or offline). */
@@ -505,7 +511,7 @@ export const deleteTag = (boardId: string, id: string): Promise<void> =>
 
 type UserSettingsPayload = Pick<UserSettings, 'displayName' | 'contextBlock' | 'timeZone' | 'preferredLanguage' | 'appReminders' | 'gender' | 'agentDescription' | 'planningCron' | 'weekStartDay' | 'autoArchiveDays' | 'aiEnabled' | 'aiEnhancedReminders' | 'taskHelperEnabled' | 'dailyDigestEnabled' | 'dailyDigestDueTasks' | 'dailyDigestCron' | 'dailyDigestChannel' | 'dailyDigestBoardChanges' | 'dailyDigestBoardEdits'>;
 
-export const fetchUserSettings = (): Promise<UserSettingsPayload> =>
+export const fetchUserSettings = (): Promise<UserSettingsPayload & Pick<UserSettings, 'whatsNewUnseen'>> =>
     apiRequest('/settings');
 
 export const updateUserSettings = (payload: UserSettingsPayload): Promise<UserSettingsPayload> =>

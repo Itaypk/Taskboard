@@ -1388,7 +1388,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .btn-expand-text:hover { color: var(--ink); }
 
 /*
- * Static content pages (/terms, /privacy, /about, /faq). Global rather than a CSS Module: the server
+ * Static content pages (/terms, /privacy, /about, /faq, /whats-new). Global rather than a CSS Module: the server
  * renders the same markup into index.html for clients without JavaScript (IndexHtmlController), and
  * it can't know the hashed module class names. Sharing them also means the SPA's swap is seamless.
  */
