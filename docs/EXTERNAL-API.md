@@ -176,7 +176,8 @@ classes, so rules and error wording stay shared.
   the `TaskerPrincipal`, statelessness and the session-cookie isolation all carry over
   (`McpEndpointIntegrationTest`). The chain only asks for a valid token there, because one URL
   serves every tool: each tool's scope is checked in `McpToolExecutor`, and `tools/list` shows a
-  token only the tools its scope allows.
+  token only the tools its scope allows. `get_week_plan` needs only `read`, as the consent page says;
+  the tools that reach the calendar need `plan`. (REST asks for `plan` on every plan endpoint.)
 - **Two protocol generations.** The MCP Java SDK (plain `mcp-core`, not Spring AI) has a modern
   server for the stateless 2026-07-28 revision, which refuses `initialize`, and a classic stateless
   server for 2025-11-25 and earlier. Both are built from one tool list (`BacklogMcpTools`), and

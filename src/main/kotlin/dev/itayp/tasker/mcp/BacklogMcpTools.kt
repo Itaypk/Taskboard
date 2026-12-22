@@ -188,7 +188,7 @@ class BacklogMcpTools(
                 ),
                 required = listOf("week"),
             ),
-            scope = McpToolScope.PLAN, readOnly = true, destructive = false, idempotent = true, openWorld = false,
+            scope = McpToolScope.READ, readOnly = true, destructive = false, idempotent = true, openWorld = false,
         ) { caller, args ->
             plans.getWeek(caller.userId, args.requiredString("week"), args.boolean("includeHidden") ?: false, caller.readable)
         },

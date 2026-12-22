@@ -146,12 +146,12 @@ class McpEndpointIntegrationTest(
     fun `tools are listed by the token's scope, with every hint explicit`() {
         val read = toolNames(result(legacy(mintToken(ApiTokenScope.READ), "tools/list", emptyMap())))
         assertThat(read).containsExactlyInAnyOrder(
-            "get_profile", "list_boards", "list_categories", "list_tags", "search_tasks", "get_task",
+            "get_profile", "list_boards", "list_categories", "list_tags", "search_tasks", "get_task", "get_week_plan",
         )
 
         val write = toolNames(result(legacy(mintToken(ApiTokenScope.WRITE), "tools/list", emptyMap())))
         assertThat(write).contains("create_task", "update_task", "complete_task", "archive_task")
-        assertThat(write).doesNotContain("get_week_plan", "submit_week_plan", "cancel_event")
+        assertThat(write).doesNotContain("submit_week_plan", "cancel_event")
 
         val plan = result(legacy(mintToken(ApiTokenScope.PLAN), "tools/list", emptyMap()))
         assertThat(tools(plan)).hasSize(13)
@@ -184,6 +184,17 @@ class McpEndpointIntegrationTest(
         )
         assertThat(result["isError"].asBoolean()).isTrue()
         assertThat(result["content"][0]["text"].asString()).contains("scope: write")
+    }
+
+    @Test
+    fun `a read token reads the week plan but can't change it`() {
+        val token = mintToken(ApiTokenScope.READ)
+        assertThat(call(token, "get_week_plan", "week" to "current")["structuredContent"]["weekStart"].asString()).isNotBlank()
+
+        listOf(
+            call(token, "submit_week_plan", "week" to "current", "tasks" to emptyList<Any>()),
+            call(token, "cancel_event", "eventId" to UUID.randomUUID().toString()),
+        ).forEach { assertThat(it["content"][0]["text"].asString()).contains("scope: plan") }
     }
 
     @Test

@@ -29,8 +29,8 @@ import java.util.UUID
  *
  * Shared by the REST controller and any other external surface. Writes go through
  * [DirectPlanService], which reaches the same finalization path as the built-in planner; reads
- * compose the existing membership-scoped services. Callers must hold the `plan` scope (enforced by
- * each surface), because a plan change sends calendar invitations. Refusals are thrown as
+ * compose the existing membership-scoped services. Writes need the `plan` scope (enforced by
+ * each surface), since a plan change sends calendar invitations. Refusals are thrown as
  * [ExternalApiProblem]. `readable` is which boards the surface may show its caller, as in
  * [ExternalTaskOperations]: planned tasks on the others are counted but not shown, and a submit
  * leaves them as they are.
