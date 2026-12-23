@@ -1052,6 +1052,7 @@
     "changeSlotFailed": "Couldn't move the task to that time. Please try again.",
     "contextMenu": {
       "markTodo": "Mark to-do",
+      "unarchive": "Unarchive",
       "markDone": "Mark done",
       "doItNow": "Do it now",
       "edit": "Edit",
