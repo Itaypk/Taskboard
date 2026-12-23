@@ -370,7 +370,25 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
       document.removeEventListener('visibilitychange', sync);
     };
   }, [loading, drawerOpen, fetchStatus, activeBoardId]);
-  const selectedTask = tasks.find(t => t.id === selectedId) ?? null;
+
+  // Archived tasks load into their own list, but they open, save and delete like any other, so
+  // whatever acts on one task goes through these three rather than through `tasks` alone.
+  const findTask = useCallback(
+    (id: string | null) => tasks.find(t => t.id === id) ?? archivedTasks.find(t => t.id === id) ?? null,
+    [tasks, archivedTasks],
+  );
+  const patchTask = useCallback((id: string, change: (task: Task) => Task) => {
+    const patch = (list: Task[]) => list.map(t => t.id === id ? change(t) : t);
+    setTasks(patch);
+    setArchivedTasks(patch);
+  }, []);
+  const dropTask = useCallback((id: string) => {
+    const drop = (list: Task[]) => list.filter(t => t.id !== id);
+    setTasks(drop);
+    setArchivedTasks(drop);
+  }, []);
+
+  const selectedTask = findTask(selectedId);
 
   // Sort mode is a per-board view preference. It's kept in an in-memory map (so a change re-renders)
   // that lazily seeds from localStorage the first time a board is viewed — no set-state-in-effect.
@@ -471,16 +489,16 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
       } else {
         // `updated.version` is the copy the drawer's form was built from; the rest of `base` is what
         // a conflict is measured against.
-        const original = tasks.find(t => t.id === updated.id);
+        const original = findTask(updated.id);
         const base = { ...(original ?? { ...updated, sortKey: '' }), version: updated.version };
         try {
           saved = await saveTaskEdit(activeBoardId, base, () => payload, 'ask', { emitErrors: false });
         } catch (e) {
           // Show the drawer the latest copy, so "save mine anyway" builds on its version.
-          if (e instanceof TaskEditConflictError) setTasks(prev => prev.map(t => t.id === e.latest.id ? e.latest : t));
+          if (e instanceof TaskEditConflictError) patchTask(e.latest.id, () => e.latest);
           throw e;
         }
-        setTasks(prev => prev.map(t => t.id === saved.id ? saved : t));
+        patchTask(saved.id, () => saved);
       }
 
       // Refetch tags in case a new tag was created
@@ -499,13 +517,13 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
     if (!activeBoardId) return;
     try {
       await deleteTask(activeBoardId, id);
-      setTasks(prev => prev.filter(t => t.id !== id));
+      dropTask(id);
       // No undo: the delete is already behind a confirmation, and the row is gone server-side.
       notifyToast({ key: 'task-deleted', message: t('toast.taskDeleted') });
     } catch (e) {
       console.error('Failed to delete task', e);
     }
-  }, [activeBoardId, t]);
+  }, [activeBoardId, dropTask, t]);
 
   const handleDuplicate = useCallback(async (id: string) => {
     if (!activeBoardId) return;
@@ -522,12 +540,12 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
     try {
       await moveTaskToBoard(activeBoardId, id, targetBoardId, categoryId);
       // The task now lives on another board — drop it from the current board's view and any plan.
-      setTasks(prev => prev.filter(t => t.id !== id));
+      dropTask(id);
       setCurrentPlan(prev => prev ? { ...prev, tasks: prev.tasks.filter(t => t.id !== id) } : prev);
     } catch (e) {
       console.error('Failed to move task', e);
     }
-  }, [activeBoardId]);
+  }, [activeBoardId, dropTask]);
 
   const handleClearTutorial = useCallback(async () => {
     if (!activeBoardId) return;
@@ -581,7 +599,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
   // `latest` comes from a drawer that just saved edits: `tasks` in this closure predates that save,
   // and the PUT is a full replace, so building on the stale copy would undo the edits.
   const handleMarkTodo = useCallback((id: string, latest?: Task) => {
-    const task = latest ?? tasks.find(t => t.id === id) ?? archivedTasks.find(t => t.id === id);
+    const task = latest ?? findTask(id);
     if (!task || !activeBoardId) return;
     saveTaskEdit(activeBoardId, task, from => ({ ...payloadOf(from), status: 'todo' }), 'reapply').then(saved => {
       setTasks(prev => {
@@ -594,7 +612,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
     }).catch(e => {
       console.error('Failed to mark task todo', e);
     });
-  }, [tasks, archivedTasks, activeBoardId]);
+  }, [findTask, activeBoardId]);
 
   /**
    * The post-completion toast. Undo is offered only for a plain task, where it is exactly the
@@ -649,27 +667,27 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
    * checkbox that lags the click feels broken; a failed save puts the old note back.
    */
   const handleToggleChecklistItem = useCallback((id: string, index: number) => {
-    const task = tasks.find(t => t.id === id);
+    const task = findTask(id);
     if (!task?.description || !activeBoardId) return;
     const description = toggleChecklistItem(task.description, index);
     if (description === task.description) return;
     const setDescription = (value: string) =>
-      setTasks(prev => prev.map(t => t.id === id ? { ...t, description: value } : t));
+      patchTask(id, t => ({ ...t, description: value }));
     setDescription(description);
     // `ask`, not `reapply`: the item is picked by position, which means nothing in a note someone
     // else has since rewritten.
     saveTaskEdit(activeBoardId, task, from => ({ ...payloadOf(from), description }), 'ask').then(saved => {
-      setTasks(prev => prev.map(t => t.id === id ? saved : t));
+      patchTask(id, () => saved);
     }).catch(e => {
       if (e instanceof TaskEditConflictError) {
-        setTasks(prev => prev.map(t => t.id === id ? e.latest : t));
+        patchTask(id, () => e.latest);
         notifyToast({ key: 'task-edit-conflict', message: t('toast.checklistConflict') });
         return;
       }
       console.error('Failed to toggle checklist item', e);
       setDescription(task.description!);
     });
-  }, [tasks, activeBoardId, t]);
+  }, [findTask, patchTask, activeBoardId, t]);
 
   /** Brings a waiting recurring task back now (e.g. after an accidental "done"). The server re-derives the deadline. */
   const handleDoItNow = useCallback(async (id: string) => {
@@ -732,10 +750,10 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
   }, [currentPlan, activeBoardId, refreshPlanAndTasks, t]);
 
   const requestDelete = useCallback((id: string) => {
-    const task = tasks.find(t => t.id === id) ?? archivedTasks.find(t => t.id === id);
+    const task = findTask(id);
     if (!task) return;
     setDeleteConfirm({ taskId: id, title: task.title });
-  }, [tasks, archivedTasks]);
+  }, [findTask]);
 
   // Empty unless the keyed fetch matches the active board (ignores a stale prior-board fetch).
   const members = useMemo(
@@ -755,25 +773,28 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
 
   const handleSetAssignee = useCallback(async (taskId: string, userId: string | null) => {
     if (!activeBoardId) return;
-    setTasks(prev => prev.map(t => t.id === taskId ? { ...t, assigneeUserId: userId } : t));
+    patchTask(taskId, t => ({ ...t, assigneeUserId: userId }));
     try {
       await setTaskAssignee(activeBoardId, taskId, userId);
     } catch (e) {
       console.error('Failed to set assignee', e);
       fetchTasks(activeBoardId, fetchStatus).then(setTasks).catch(() => {});
     }
-  }, [activeBoardId, fetchStatus]);
+  }, [activeBoardId, fetchStatus, patchTask]);
 
   const buildContextMenuActions = useCallback((taskId: string, inPlan: boolean): ContextMenuAction[] => {
-    const task = tasks.find(t => t.id === taskId);
+    const task = findTask(taskId);
     if (!task) return [];
+    const archived = task.status === 'archived';
     const actions: ContextMenuAction[] = [];
-    if (task.status === 'done') {
+    if (archived) {
+      actions.push({ label: t('app.contextMenu.unarchive'), onClick: () => { handleMarkTodo(taskId); } });
+    } else if (task.status === 'done') {
       actions.push({ label: t('app.contextMenu.markTodo'), onClick: () => { handleMarkTodo(taskId); } });
     } else {
       actions.push({ label: t('app.contextMenu.markDone'), onClick: () => { handleMarkDone(taskId); } });
     }
-    if (task.recurrence && isFutureDate(task.relevantFrom)) {
+    if (!archived && task.recurrence && isFutureDate(task.relevantFrom)) {
       actions.push({ label: t('app.contextMenu.doItNow'), onClick: () => { void handleDoItNow(taskId); } });
     }
     actions.push({ label: t('app.contextMenu.edit'), onClick: () => { setIsCreating(false); setSelectedId(taskId); } });
@@ -784,7 +805,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
         actions.push({ label: t('app.contextMenu.claim'), onClick: () => { void handleSetAssignee(taskId, currentUserId); } });
       }
     }
-    if (!inPlan && currentPlan !== null) {
+    if (!archived && !inPlan && currentPlan !== null) {
       actions.push({ label: t('app.contextMenu.addToPlan'), onClick: () => {
         setScheduleModal({ taskId, title: task.title, estimatedMinutes: task.estimatedMinutes });
       }});
@@ -808,7 +829,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
     }
     actions.push({ label: t('app.contextMenu.delete'), danger: true, onClick: () => { requestDelete(taskId); } });
     return actions;
-  }, [tasks, boards, categoryById, currentPlan, sharedBoard, currentUserId, handleSetAssignee, handleMarkDone, handleDoItNow, handleMarkTodo, handleRemoveFromPlan, handleDuplicate, requestDelete, t]);
+  }, [findTask, boards, categoryById, currentPlan, sharedBoard, currentUserId, handleSetAssignee, handleMarkDone, handleDoItNow, handleMarkTodo, handleRemoveFromPlan, handleDuplicate, requestDelete, t]);
 
   const handleDragStart = (event: DragStartEvent) => {
     setDraggingId(String(event.active.id));
@@ -824,11 +845,13 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
     const draggedId = String(active.id);
     const overId    = String(over.id);
 
-    const oldIndex = visibleIds.indexOf(draggedId);
-    const newIndex = visibleIds.indexOf(overId);
+    // Archived tasks trail the list in their own order; only the rest can be rearranged.
+    const reorderable = visibleTasks.filter(t => t.status !== 'archived');
+    const oldIndex = reorderable.findIndex(t => t.id === draggedId);
+    const newIndex = reorderable.findIndex(t => t.id === overId);
     if (oldIndex === -1 || newIndex === -1) return;
 
-    const reordered = arrayMove(visibleTasks, oldIndex, newIndex);
+    const reordered = arrayMove(reorderable, oldIndex, newIndex);
 
     // Optimistic update with synthetic, lexicographically-comparable sort keys
     // so the local order is stable until the server confirms.
@@ -854,7 +877,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
       console.error('Failed to reorder task', e);
       fetchTasks(activeBoardId, fetchStatus).then(setTasks).catch(() => {});
     }
-  }, [visibleIds, visibleTasks, fetchStatus, activeBoardId, sortMode]);
+  }, [visibleTasks, fetchStatus, activeBoardId, sortMode]);
 
   const handleDragCancel = () => setDraggingId(null);
 
@@ -1031,7 +1054,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
                     leaving: leavingId === task.id,
                     inCurrentPlan: isInCurrentPlan(task),
                     assignee: resolveAssignee(task),
-                    draggable: canReorder,
+                    draggable: canReorder && task.status !== 'archived',
                     onClick: () => { setIsCreating(false); setSelectedId(task.id); },
                     onContextMenu: (e: React.MouseEvent) => setContextMenu({ x: e.clientX, y: e.clientY, taskId: task.id, inPlan: isInCurrentPlan(task) }),
                     onFollowLink: () => followTaskLink(task),
