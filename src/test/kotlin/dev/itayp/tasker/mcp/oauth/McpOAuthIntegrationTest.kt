@@ -33,6 +33,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import java.io.File
 import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -688,9 +689,13 @@ class McpOAuthIntegrationTest : McpOAuthFlowSupport() {
 
     @Test
     fun `the server card says a token is optional once clients can sign in`() {
-        val header = json.readTree(get("/mcp/server-card").body())["remotes"][0]["headers"][0]
+        val card = json.readTree(get("/mcp/server-card").body())
+        val header = card["remotes"][0]["headers"][0]
         assertThat(header["isRequired"].asBoolean()).isFalse()
         assertThat(header["description"].asString()).contains("MCP authorization")
+
+        // The hosted instance has this switch on, so this is the card server.json must match.
+        assertThat(card["remotes"]).isEqualTo(json.readTree(File("server.json"))["remotes"])
     }
 
     // Client registration (phase 3)

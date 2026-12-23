@@ -81,10 +81,21 @@ the [OpenAPI description]({{APP_URL}}/external-api/openapi.yaml) has the details
 
 ## Can my AI assistant use it?
 
-Yes. There's a ready-made [skill]({{APP_URL}}/external-api/SKILL.md) for AI assistants that can
-run commands, such as Claude Code or Codex: give it to your assistant along with a token from
-Settings → Connections, and it can look up your tasks, add new ones, mark them done, and even plan
+Yes. Assistants that support MCP, such as Claude, ChatGPT, Claude Code or Cursor, can connect to
+`{{APP_URL}}/mcp`. They can then look up your tasks, add new ones, mark them done, and even plan
 your week with you.
+
+{{#MCP_OAUTH}}
+Most connect by signing in to {{APP_NAME}}: you choose what the assistant may do, and can
+disconnect it at any time under Settings → Connections → Connected apps.
+
+{{/MCP_OAUTH}}
+You can also connect with a token from Settings → Connections, which you choose the permissions
+for. For assistants that can run commands but don't use MCP, there's a ready-made
+[skill]({{APP_URL}}/external-api/SKILL.md) that works with the same token.
+
+An assistant only reaches your own boards, and one connected over MCP sees nothing at all while
+the AI features are turned off in your settings.
 
 ## Can I run it myself?
 

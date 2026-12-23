@@ -321,7 +321,7 @@ Phase 6 notes:
   scanner block exempts `/.well-known`, and the CSP's `connect-src 'self'` covers the consent
   page's fetch (checked against itayp-dev on 2026-12-21).
 
-Turning it on for the hosted instance (phase 7, after interop):
+Turning it on for the hosted instance (phase 7, after interop; done on 2026-12-23):
 
 1. `TASKER_MCP_OAUTH_ENABLED=true` in the service's credentials, then deploy.
 2. `server.json`: the header's `isRequired` to `false` and its description to the card's
@@ -332,7 +332,7 @@ Turning it on for the hosted instance (phase 7, after interop):
 5. "What's new": the `{{#MCP_OAUTH}}` entry in `whats-new.md` appears by itself once the switch is on.
    Move it under the date of that release, and drop the token-only wording above it if it reads oddly.
 
-Deferred, tracked in #379 until picked up: scope step-up (about a day; see decision 6),
+Deferred, tracked in #497: scope step-up (about a day; see decision 6),
 confidential clients, token introspection.
 
 Decided in phase 2: `offline_access` is not listed in `scopes_supported`. Claude appends it to the
