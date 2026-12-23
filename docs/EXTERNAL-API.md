@@ -219,13 +219,18 @@ classes, so rules and error wording stay shared.
   both (`McpVersion.CONTRACT`) per "Versioning" below. Publishing is manual:
 
   ```bash
-  openssl genpkey -algorithm Ed25519 -out key.pem   # once; keep key.pem out of the repo
-  echo "backlog.fyi. IN TXT \"v=MCPv1; k=ed25519; p=$(openssl pkey -in key.pem -pubout -outform DER | tail -c 32 | base64)\""
-  # add that TXT record at the DNS provider, wait for it to propagate, then:
+  # Once: make the key, and print the value of the TXT record to add on backlog.fyi.
+  openssl genpkey -algorithm Ed25519 -out key.pem
+  echo "v=MCPv1; k=ed25519; p=$(openssl pkey -in key.pem -pubout -outform DER | tail -c 32 | base64)"
+
+  # Each time, from the repository root (where server.json is):
   mcp-publisher login dns --domain backlog.fyi \
-    --private-key "$(openssl pkey -in key.pem -noout -text | grep -A3 'priv:' | tail -n +2 | tr -d ' :\n')"
+    --private-key "$(<print key.pem> | openssl pkey -noout -text | grep -A3 'priv:' | tail -n +2 | tr -d ' :\n')"
   mcp-publisher publish
   ```
+
+  Keep the key out of this repository, in a secret store, and replace `<print key.pem>` with the
+  command that prints it from there, so it never has to sit on disk in plaintext.
 
   The registry only lists the server; it doesn't check the URL. The Claude and ChatGPT directories
   need OAuth first (#378).
