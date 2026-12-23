@@ -65,6 +65,20 @@ class ClientMetadataDocumentsTest {
     }
 
     @Test
+    fun `accepts a client that prefers another auth method but supports none, as ChatGPT's document does`() {
+        serve(
+            200,
+            document(
+                ""","token_endpoint_auth_method":"private_key_jwt","token_endpoint_auth_methods_supported":["none","private_key_jwt"],""" +
+                    """"grant_types":["authorization_code","refresh_token","urn:ietf:params:oauth:grant-type:jwt-bearer"],""" +
+                    """"jwks_uri":"https://client.example/oauth/jwks.json"""",
+            ),
+        )
+
+        assertThat(documents.fetch(clientId).clientName).isEqualTo("Claude Code")
+    }
+
+    @Test
     fun `refuses a document naming another client_id, compared without normalization`() {
         serve(200, document(id = "$clientId/"))
         assertThat(failure().transient).isFalse()

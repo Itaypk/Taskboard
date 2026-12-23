@@ -66,8 +66,15 @@ class ClientMetadataDocuments(
         if (json.text("client_id") != clientId) invalid("client_id doesn't match the URL")
         if (json.has("client_secret") || json.has("client_secret_expires_at")) invalid("it has a client secret")
         // We only serve public clients. With neither field present, the draft says to assume `none`.
-        json.text("token_endpoint_auth_method")?.let { if (it != NONE) invalid("token_endpoint_auth_method must be none") }
-        json.strings("token_endpoint_auth_methods_supported")?.let { if (NONE !in it) invalid("none isn't among its auth methods") }
+        // A client that lists the methods it can use is fine whenever `none` is one of them, whatever
+        // it prefers: ChatGPT's document prefers `private_key_jwt` but supports `none`, and our metadata
+        // offers only `none`, so that's what it uses here. It is then a public client like any other.
+        val supportedMethods = json.strings("token_endpoint_auth_methods_supported")
+        val declaredMethod = json.text("token_endpoint_auth_method")
+        when {
+            supportedMethods != null -> if (NONE !in supportedMethods) invalid("none isn't among its auth methods")
+            declaredMethod != null && declaredMethod != NONE -> invalid("token_endpoint_auth_method must be none")
+        }
         json.strings("grant_types")?.let { if (AUTHORIZATION_CODE !in it) invalid("grant_types lacks authorization_code") }
         json.strings("response_types")?.let { if (CODE !in it) invalid("response_types lacks code") }
         val redirectUris = json.strings("redirect_uris") ?: invalid("redirect_uris is required")
