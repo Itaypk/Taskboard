@@ -705,7 +705,24 @@
     "resetTaskStatus": "Set all copied tasks to To-do",
     "confirm": "Duplicate"
   },
+  "taskSearch": {
+    "title": "Search all tasks",
+    "placeholder": "Search tasks on all boards",
+    "close": "Close",
+    "recent": "Recently done",
+    "results": "Search results",
+    "hint": "Search titles and notes on all your boards, including done and archived tasks.",
+    "searching": "Searching…",
+    "noResults": "No tasks found.",
+    "failed": "Search didn't work. Check your connection and try again.",
+    "truncated": "Showing the first {{shown}} tasks. Add another word to narrow it down.",
+    "status": {
+      "done": "Done",
+      "archived": "Archived"
+    }
+  },
   "brandBoard": {
+    "searchTasks": "Search all tasks…",
     "members_one": "{{count}} member",
     "members_other": "{{count}} members",
     "currentBoard": "Current board: {{name}}. Switch board",

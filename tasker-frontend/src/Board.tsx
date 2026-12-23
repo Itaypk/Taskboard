@@ -34,6 +34,7 @@ import { BrandBoard } from './components/BrandBoard';
 import { BoardNameDialog } from './components/BoardNameDialog';
 import { DuplicateBoardDialog } from './components/DuplicateBoardDialog';
 import { ExportDialog } from './components/ExportDialog';
+import { TaskSearchDialog } from './components/TaskSearchDialog';
 import { WeeklyPlanDrawer } from './components/WeeklyPlanDrawer';
 import { ContextMenu, type ContextMenuAction } from './components/ContextMenu';
 import { ConfirmDialog } from './components/ConfirmDialog';
@@ -46,7 +47,7 @@ import { SaveAccountModal } from './components/SaveAccountModal';
 import { QuickAddModal } from './components/QuickAddModal';
 import { BoardSettingsModal } from './components/BoardSettingsModal';
 import { DEFAULT_SETTINGS } from './data';
-import { fetchBoards, createBoard, duplicateBoard, fetchTasks, fetchCategories, fetchUserSettings, fetchTags, updateTag, fetchCurrentPlan, fetchSync, createTask, deleteTask, duplicateTask, moveTaskToBoard, reorderTask, removeTaskFromPlan, clearTutorialTasks, addTaskToPlan, changeTaskSlot, notifyError, fetchMembers, setTaskAssignee, type TaskStatusFilter, type Board, type BoardMember } from './api';
+import { fetchBoards, createBoard, duplicateBoard, fetchTasks, fetchCategories, fetchUserSettings, fetchTags, updateTag, fetchCurrentPlan, fetchSync, createTask, deleteTask, duplicateTask, moveTaskToBoard, reorderTask, removeTaskFromPlan, clearTutorialTasks, addTaskToPlan, changeTaskSlot, notifyError, fetchMembers, setTaskAssignee, type TaskStatusFilter, type Board, type BoardMember, type TaskSearchHit } from './api';
 import { payloadOf, saveTaskEdit, TaskEditConflictError } from './taskConflict';
 import { notifyToast } from './toast';
 import { formatDate } from './i18n/format';
@@ -63,6 +64,7 @@ const SORT_MODE_KEY = 'backlog.sortMode:';
 const VIEW_MODE_KEY = 'backlog.viewMode:';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { takeLinkedBoardId } from './boardLink';
+import { isSearchHotkey } from './searchHotkey';
 import { resolveTaskLink, settingsSectionFromLocation, type BoardSettingsTab, type SettingsSection } from './taskLink';
 import { useAuth } from './auth/AuthContext';
 import { mascotFor } from './mascots';
@@ -179,6 +181,10 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
   const [viewModeByBoard, setViewModeByBoard] = useState<Record<string, ViewMode>>({});
   const [showArchived, setShowArchived] = useState(false);
   const [archivedTasks, setArchivedTasks] = useState<Task[]>([]);
+  const [searchOpen, setSearchOpen] = useState(false);
+  // A task opened from search. The board's own lists may not hold it: it can be done, archived or
+  // waiting for a later date, and after a board switch they aren't loaded yet.
+  const [foundTask, setFoundTask] = useState<Task | null>(null);
   const [currentPlan, setCurrentPlan]  = useState<CurrentPlan | null>(null);
   const [planDrawerOpen, setPlanDrawerOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; taskId: string; inPlan: boolean } | null>(null);
@@ -371,16 +377,17 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
     };
   }, [loading, drawerOpen, fetchStatus, activeBoardId]);
 
-  // Archived tasks load into their own list, but they open, save and delete like any other, so
-  // whatever acts on one task goes through these three rather than through `tasks` alone.
+  // Archived tasks load into their own list and a searched one is kept apart, but they open, save and
+  // delete like any other, so whatever acts on one task goes through these three rather than `tasks` alone.
   const findTask = useCallback(
-    (id: string | null) => tasks.find(t => t.id === id) ?? archivedTasks.find(t => t.id === id) ?? null,
-    [tasks, archivedTasks],
+    (id: string | null) => [...tasks, ...archivedTasks, ...(foundTask ? [foundTask] : [])].find(t => t.id === id) ?? null,
+    [tasks, archivedTasks, foundTask],
   );
   const patchTask = useCallback((id: string, change: (task: Task) => Task) => {
     const patch = (list: Task[]) => list.map(t => t.id === id ? change(t) : t);
     setTasks(patch);
     setArchivedTasks(patch);
+    setFoundTask(found => found?.id === id ? change(found) : found);
   }, []);
   const dropTask = useCallback((id: string) => {
     const drop = (list: Task[]) => list.filter(t => t.id !== id);
@@ -474,7 +481,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
     [settings.categories],
   );
 
-  const closeDrawer = () => { setSelectedId(null); setIsCreating(false); };
+  const closeDrawer = () => { setSelectedId(null); setIsCreating(false); setFoundTask(null); };
 
   const handleSave = async (updated: Omit<Task, 'sortKey'>): Promise<Task | undefined> => {
     if (!activeBoardId) return;
@@ -631,12 +638,12 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
       message: nextDate ? t('toast.recurringDone', { date: nextDate }) : t('toast.taskDone'),
       action: saved.recurrence
         ? undefined
-        : { label: t('toast.undo'), onClick: () => handleMarkTodo(saved.id) },
+        : { label: t('toast.undo'), onClick: () => handleMarkTodo(saved.id, saved) },
     });
   }, [handleMarkTodo, t]);
 
   const handleMarkDone = useCallback((id: string, latest?: Task) => {
-    const task = latest ?? tasks.find(t => t.id === id);
+    const task = latest ?? findTask(id);
     if (!task || !activeBoardId) return;
     // A recurring task only moves to its next date, so it stays put on the Recurring and All views.
     const leaves = !task.recurrence || filter === 'todo' || filter === 'plan';
@@ -660,7 +667,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
       console.error('Failed to mark task done', e);
       setLeavingId(null);
     });
-  }, [tasks, activeBoardId, filter, fetchStatus, announceCompletion]);
+  }, [findTask, activeBoardId, filter, fetchStatus, announceCompletion]);
 
   /**
    * Flips one checklist item in a task's note straight from the board (#237). Optimistic, since a
@@ -896,6 +903,26 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
     setActiveBoardId(boardId);
   }, [activeBoardId]);
 
+  const openFoundTask = ({ boardId, task }: TaskSearchHit) => {
+    setSearchOpen(false);
+    switchBoard(boardId);
+    setIsCreating(false);
+    setFoundTask(task);
+    setSelectedId(task.id);
+  };
+
+  // The search hotkeys. Not over another dialog, which would end up under the search.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!isSearchHotkey(e) || document.querySelector('.modal-overlay--open, .overlay--open')) return;
+      e.preventDefault();
+      setSearchOpen(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
+
   const handleCreateBoard = useCallback(async (name: string) => {
     const created = await createBoard(name);
     setBoards(prev => [...prev, created]);
@@ -972,6 +999,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
           boards={boards}
           activeBoardId={activeBoardId}
           onSwitch={switchBoard}
+          onSearch={() => setSearchOpen(true)}
           onCreate={() => setBoardCreateOpen(true)}
           onOpenSettings={() => { setBoardSettingsTab('general'); setBoardSettingsOpen(true); }}
           onDuplicate={() => setBoardDuplicateOpen(true)}
@@ -1255,6 +1283,8 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
         onConfirm={handleDuplicateBoard}
         onClose={() => setBoardDuplicateOpen(false)}
       />
+
+      {searchOpen && <TaskSearchDialog boards={boards} onOpenTask={openFoundTask} onClose={closeSearch} />}
 
       {boardExportOpen && activeBoardId && (
         <ExportDialog initialChoice="todoist-csv" boardId={activeBoardId} onClose={() => setBoardExportOpen(false)} />

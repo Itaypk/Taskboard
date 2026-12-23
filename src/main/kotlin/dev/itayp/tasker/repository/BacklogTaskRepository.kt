@@ -2,6 +2,7 @@ package dev.itayp.tasker.repository
 
 import dev.itayp.tasker.jpa.BacklogTaskEntity
 import dev.itayp.tasker.model.TaskStatus
+import org.springframework.data.domain.Limit
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -68,6 +69,13 @@ interface BacklogTaskRepository : JpaRepository<BacklogTaskEntity, UUID>, Backlo
         boardIds: Collection<UUID>,
         status: TaskStatus,
     ): List<BacklogTaskEntity>
+
+    /** Latest changed first. `COALESCE`, because Postgres sorts a null `updated_at` ahead of every date. */
+    @Query(
+        "SELECT t FROM BacklogTaskEntity t WHERE t.boardId IN :boardIds AND t.status = :status " +
+            "ORDER BY COALESCE(t.updatedAt, t.createdAt) DESC, t.id",
+    )
+    fun findLatestChanged(boardIds: Collection<UUID>, status: TaskStatus, limit: Limit): List<BacklogTaskEntity>
 
     fun findAllByBoardIdInAndStatusAndDeadlineLessThanEqual(
         boardIds: Collection<UUID>,
