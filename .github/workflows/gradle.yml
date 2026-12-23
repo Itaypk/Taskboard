@@ -174,6 +174,14 @@ jobs:
     needs: [ frontend, build ]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
+    # Two merges close together run two of these at once, and whichever publishes last would
+    # become "latest" (GitHub marks each new release latest by default), which is what the ops
+    # repo's deploy picks up. Run them one at a time, so the check in "Create release" holds.
+    # Never cancel one: every build keeps its release.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -193,6 +201,7 @@ jobs:
     # The ops repo's deploy refuses anything but exactly one matching asset (a Spring build's
     # -plain.jar has no Main-Class), so refuse to publish an ambiguous release in the first place.
     - name: Create release
+      id: release
       env:
         GH_TOKEN: ${{ github.token }}
         TAG: build-${{ github.run_number }}
@@ -204,14 +213,24 @@ jobs:
           echo "::error::expected exactly 1 JAR, got ${#jars[@]}: ${jars[*]:-<none>}"
           exit 1
         fi
+        # Only the newest build becomes "latest": a run that waited behind a newer one keeps its
+        # release (and image tag) but leaves "latest" where it is.
+        current=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || echo build-0)
+        latest=true
+        if [ "${current#build-}" -gt "$GITHUB_RUN_NUMBER" ]; then
+          echo "::notice::$current is newer than this build, so it stays the latest release"
+          latest=false
+        fi
+        echo "latest=$latest" >> "$GITHUB_OUTPUT"
         gh release create "$TAG" "${jars[0]}" \
           --repo "$GITHUB_REPOSITORY" \
           --target "$GITHUB_SHA" \
           --title "$TAG (${GITHUB_SHA::7})" \
-          --generate-notes
+          --generate-notes \
+          --latest="$latest"
 
     # The same JAR as the release, as a container image for self-hosting (docs/SELF-HOSTING.md).
-    # Tagged with the release tag and `latest`; image names must be lowercase.
+    # Tagged with the release tag, and `latest` when the release is; image names must be lowercase.
     - name: Image name
       run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
@@ -232,7 +251,7 @@ jobs:
         push: true
         tags: |
           ${{ env.IMAGE }}:build-${{ github.run_number }}
-          ${{ env.IMAGE }}:latest
+          ${{ steps.release.outputs.latest == 'true' && format('{0}:latest', env.IMAGE) || '' }}
         labels: |
           org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           org.opencontainers.image.revision=${{ github.sha }}
