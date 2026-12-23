@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   fetchSync: vi.fn(),
   updateTask: vi.fn(),
   deleteTask: vi.fn(),
+  searchTasks: vi.fn(),
+  fetchRecentlyDone: vi.fn(),
 }));
 
 vi.mock('./api', async () => {
@@ -46,6 +48,7 @@ beforeEach(() => {
   api.fetchTasks.mockImplementation(async (_board: string, status: string) => (status === 'archived' ? [archived] : [open]));
   api.updateTask.mockImplementation(async (_board: string, id: string, payload: Partial<Task>) => ({ ...archived, ...payload, id }));
   api.deleteTask.mockResolvedValue(undefined);
+  api.fetchRecentlyDone.mockResolvedValue([]);
 });
 
 async function openArchivedTask() {
@@ -86,5 +89,42 @@ describe('Board: archived tasks', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
     fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'Delete task' })).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(screen.queryByText('Renew passport')).not.toBeInTheDocument());
+  });
+});
+
+describe('Board: search', () => {
+  const found = task('far-1', 'File the tax return', { status: 'done', description: 'Folder in the attic' });
+
+  beforeEach(() => {
+    api.fetchBoards.mockResolvedValue([
+      { id: 'board-1', name: 'Home', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple' },
+      { id: 'board-2', name: 'Work', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple' },
+    ]);
+    api.searchTasks.mockResolvedValue({ hits: [{ boardId: 'board-2', task: found }], truncated: false });
+  });
+
+  it('opens a task from another board, though that board only lists open tasks', async () => {
+    render(<MemoryRouter><Board onSignOut={vi.fn()} /></MemoryRouter>);
+    await screen.findByText('Water the plants');
+    fireEvent.click(screen.getByRole('button', { name: /Current board: Home/ }));
+    expect(screen.getByRole('menuitem', { name: /Search all tasks/ })).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: '/' });
+    expect(screen.queryByRole('menuitem', { name: /Search all tasks/ })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search all tasks' }), { target: { value: 'tax' } });
+    fireEvent.click(await screen.findByRole('option', { name: /File the tax return/ }));
+
+    const drawer = await screen.findByRole('dialog', { name: 'Task details' });
+    expect(within(drawer).getByDisplayValue('File the tax return')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Current board: Work/ })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Search all tasks' })).not.toBeInTheDocument();
+
+    // Another dialog is open now, so the hotkey stays out of its way.
+    fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK', ctrlKey: true });
+    expect(screen.queryByRole('combobox', { name: 'Search all tasks' })).not.toBeInTheDocument();
+
+    fireEvent.click(within(drawer).getByRole('button', { name: /Mark to-do/ }));
+    await waitFor(() => expect(api.updateTask).toHaveBeenCalledWith(
+      'board-2', 'far-1', expect.objectContaining({ status: 'todo' }), expect.anything(),
+    ));
   });
 });

@@ -440,6 +440,26 @@ export interface PlanSummary {
 export const fetchPlans = (): Promise<PlanSummary[]> =>
     apiRequest('/plans');
 
+/** A found task and the board it's on. */
+export interface TaskSearchHit {
+    boardId: string;
+    task: Task;
+}
+
+export interface TaskSearchResult {
+    hits: TaskSearchHit[];
+    /** More tasks matched than are listed. */
+    truncated: boolean;
+}
+
+/** Every board, every status, archived included; best match first. The search dialog shows its own error. */
+export const searchTasks = (query: string): Promise<TaskSearchResult> =>
+    apiRequest('/task-search', { method: 'POST', ...jsonBody({ query }) }, { emitErrors: false });
+
+/** The few tasks marked done last, on any board. */
+export const fetchRecentlyDone = (): Promise<TaskSearchHit[]> =>
+    apiRequest('/task-search/recent', {}, { emitErrors: false });
+
 export const createTask = (boardId: string, payload: Omit<Task, 'id' | 'createdAt' | 'sortKey'>, config?: RequestConfig): Promise<Task> =>
     apiRequest(`/boards/${boardId}/tasks`, { method: 'POST', ...jsonBody(payload) }, config);
 

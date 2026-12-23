@@ -135,6 +135,27 @@
 
 .itemActive { font-weight: 600; }
 
+/* As wide as a board's dot plus some, pulled back so the labels line up. */
+.searchIcon {
+  flex: none;
+  margin-inline: -3px;
+}
+
+.hotkey {
+  margin-inline-start: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--paper-border-2);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+/* No keyboard to press it on. */
+@media (hover: none) {
+  .hotkey { display: none; }
+}
+
 /* Filled dot marks the active board; others get a hollow ring. */
 .itemDot {
   flex: none;

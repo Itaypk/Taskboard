@@ -3,11 +3,14 @@ import { useTranslation } from 'react-i18next';
 import type { Board } from '../api';
 import styles from './BrandBoard.module.css';
 import { useBranding } from '../publicConfig';
+import { isSearchHotkey } from '../searchHotkey';
 
 interface BrandBoardProps {
   boards: Board[];
   activeBoardId: string | null;
   onSwitch: (boardId: string) => void;
+  /** Opens the search over every board. */
+  onSearch: () => void;
   onCreate: () => void;
   /** Opens the unified board settings dialog (rename, mascot, members, delete). */
   onOpenSettings: () => void;
@@ -48,6 +51,15 @@ function ChevronIcon() {
   );
 }
 
+function SearchIcon() {
+  return (
+    <svg className={styles.searchIcon} width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+      <circle cx="6" cy="6" r="4" />
+      <path d="M9 9l3.5 3.5" />
+    </svg>
+  );
+}
+
 /**
  * Brand + board switcher fused into one header unit: the Backlog.fyi tape with
  * the active board name as a paper tag pinned beside it, the tag itself being
@@ -66,6 +78,7 @@ export function BrandBoard({
   boards,
   activeBoardId,
   onSwitch,
+  onSearch,
   onCreate,
   onOpenSettings,
   onDuplicate,
@@ -80,7 +93,8 @@ export function BrandBoard({
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    // The search opens over the menu, which would still be there once it closes.
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' || isSearchHotkey(e)) setOpen(false); };
     const onClick = (e: MouseEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
     };
@@ -117,6 +131,20 @@ export function BrandBoard({
 
         {open && (
           <ul className={styles.menu} role="menu">
+            <li role="none">
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.item}
+                onClick={() => run(onSearch)}
+                aria-keyshortcuts="/ Control+K Meta+K"
+              >
+                <SearchIcon />
+                {t('brandBoard.searchTasks')}
+                <kbd className={styles.hotkey} aria-hidden>/</kbd>
+              </button>
+            </li>
+            <li className={styles.divider} role="separator" />
             {boards.map(board => (
               <li key={board.id} role="none">
                 <button

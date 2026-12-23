@@ -77,6 +77,8 @@ class PostgresIntegrationTest(
     @Autowired val boardCrypto: BoardCryptoService,
     @Autowired val boardMembershipService: BoardMembershipService,
     @Autowired val backlogTaskService: BacklogTaskService,
+    @Autowired val taskSearchService: dev.itayp.tasker.service.TaskSearchService,
+    @Autowired val boardService: dev.itayp.tasker.service.BoardService,
     @Autowired val jdbc: JdbcTemplate,
     @Autowired val channelLinkService: ChannelLinkService,
     @Autowired val objectMapper: ObjectMapper,
@@ -515,5 +517,39 @@ class PostgresIntegrationTest(
         val everyTodo = taskRepository.findListing(todo, 0, null).map { it.id }
         assertThat(taskRepository.findListing(todo, 1, 2).map { it.id }).isEqualTo(everyTodo.subList(1, 3))
         assertThat(taskRepository.findListing(open.copy(boardIds = emptyList()), 0, null)).isEmpty()
+    }
+
+    @Test
+    fun `task search spans boards and statuses, and lists the latest done tasks`() {
+        val userId = UUID.randomUUID()
+        userAuthService.ensureDevUser(userId, telegramId = System.nanoTime())
+        val home = boardMembershipService.resolveDefaultBoard(userId)
+        val work = boardService.createBoardForOwner(userId, "Work")
+        fun task(boardId: UUID, title: String, status: TaskStatus, changed: Instant?) {
+            val category = categoryRepository.save(BacklogTaskCategoryEntity().apply {
+                this.boardId = boardId
+                label = "Search $title"
+                swatchId = CategoryColor.SUNSHINE
+            })
+            taskRepository.save(BacklogTaskEntity().apply {
+                this.boardId = boardId
+                this.title = boardCrypto.encrypt(boardId, title)
+                this.status = status
+                this.category = category
+                sortKey = "zz$title"
+                createdAt = Instant.parse("2020-01-01T00:00:00Z")
+                updatedAt = changed
+            })
+        }
+        task(home, "Zebra crossing", TaskStatus.TODO, null)
+        task(work, "Zebra report", TaskStatus.ARCHIVED, Instant.parse("2026-01-01T00:00:00Z"))
+        task(work, "Zebra invoice", TaskStatus.DONE, null)
+        task(home, "Zebra feed", TaskStatus.DONE, Instant.parse("2026-02-01T00:00:00Z"))
+
+        assertThat(taskSearchService.search(userId, "zebra").tasks.map { it.title })
+            .containsExactly("Zebra crossing", "Zebra feed", "Zebra invoice", "Zebra report")
+        // A done task that was never updated sorts by when it was created, not first.
+        assertThat(taskSearchService.recentlyDone(userId).map { it.title }).containsExactly("Zebra feed", "Zebra invoice")
+        assertThat(taskSearchService.search(UUID.randomUUID(), "zebra").tasks).isEmpty()
     }
 }

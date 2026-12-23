@@ -241,6 +241,14 @@ fun BacklogTask.toResponse() = TaskResponse(
     version = version,
 )
 
+/** A found task and the board it's on, which the client opens it on. */
+data class TaskSearchHit(val boardId: String, val task: TaskResponse)
+
+/** [truncated]: more tasks matched than are listed. */
+data class TaskSearchResponse(val hits: List<TaskSearchHit>, val truncated: Boolean)
+
+fun BacklogTask.toSearchHit() = TaskSearchHit(boardId.toString(), toResponse())
+
 fun BacklogTaskCategory.toResponse() = CategoryResponse(
     id = id.toString(),
     label = label,

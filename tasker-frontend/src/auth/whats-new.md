@@ -1,6 +1,9 @@
-{{#MCP_OAUTH}}
 ## December 23, 2026
 
+### Search all your tasks
+Find any task by its title or notes, on any board, including done and archived ones. Choose "Search all tasks" in the board menu, or press / or Ctrl+K (⌘K on a Mac).
+
+{{#MCP_OAUTH}}
 ### Connect an assistant by signing in
 Claude, ChatGPT and other assistants can now connect by signing in to {{APP_NAME}}, with no token to copy. You choose what they may do, and can disconnect them in [Settings](/settings/connections) at any time.
 
