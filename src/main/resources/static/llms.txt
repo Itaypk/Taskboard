@@ -20,7 +20,8 @@ request is authenticated as one specific user and can only reach that user's boa
 - [Server Card](https://backlog.fyi/mcp/server-card): how to connect, before connecting.
 
 Access to both needs a personal API token, created in the app under Settings -> Connections and
-shown once. Send it as `Authorization: Bearer <token>`.
+shown once. Send it as `Authorization: Bearer <token>`. MCP clients that support MCP authorization
+(OAuth) can instead sign in to the user's account and connect without a token.
 
 ## Optional
 

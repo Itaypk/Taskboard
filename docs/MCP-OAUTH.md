@@ -321,7 +321,7 @@ Phase 6 notes:
   scanner block exempts `/.well-known`, and the CSP's `connect-src 'self'` covers the consent
   page's fetch (checked against itayp-dev on 2026-12-21).
 
-Turning it on for the hosted instance (phase 7, after interop):
+Turning it on for the hosted instance (phase 7, after interop; done on 2026-12-23):
 
 1. `TASKER_MCP_OAUTH_ENABLED=true` in the service's credentials, then deploy.
 2. `server.json`: the header's `isRequired` to `false` and its description to the card's

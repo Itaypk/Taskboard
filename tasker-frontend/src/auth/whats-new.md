@@ -1,13 +1,15 @@
+{{#MCP_OAUTH}}
+## December 23, 2026
+
+### Connect an assistant by signing in
+Claude, ChatGPT and other assistants can now connect by signing in to {{APP_NAME}}, with no token to copy. You choose what they may do, and can disconnect them in [Settings](/settings/connections) at any time.
+
+{{/MCP_OAUTH}}
 ## December 20, 2026
 
 ### Connect your AI assistant
 Assistants that support MCP can now read and update your tasks and your weekly plan in {{APP_NAME}}. Create a token in [Settings](/settings/connections) to connect one.
 
-{{#MCP_OAUTH}}
-### Connect an assistant by signing in
-Claude, ChatGPT and other assistants can now connect by signing in to {{APP_NAME}}, with no token to copy. You choose what they may do, and can disconnect them in [Settings](/settings/connections) at any time.
-
-{{/MCP_OAUTH}}
 ### Reminders for one-off events
 If you get task reminders on Telegram, you now also get one 15 minutes before an event you added outside your weekly plan.
 

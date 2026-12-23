@@ -3,7 +3,7 @@
   "name": "fyi.backlog/backlog",
   "title": "Backlog.fyi",
   "description": "A personal task manager and AI weekly planner: search, add and update tasks, and plan the week.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "websiteUrl": "https://backlog.fyi",
   "repository": {
     "url": "https://github.com/Itaypk/Taskboard",
@@ -16,8 +16,8 @@
       "headers": [
         {
           "name": "Authorization",
-          "description": "Bearer <token>, with a token created under Settings → Connections.",
-          "isRequired": true,
+          "description": "Bearer <token>, with a token created under Settings → Connections. Not needed by clients that sign in with MCP authorization.",
+          "isRequired": false,
           "isSecret": true
         }
       ]

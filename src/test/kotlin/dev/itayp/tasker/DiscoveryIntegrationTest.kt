@@ -83,12 +83,13 @@ class DiscoveryIntegrationTest(
         assertThat(card["description"].asString().length).isLessThanOrEqualTo(100)
 
         // server.json is what gets published to the official registry; on the hosted instance (the
-        // default base URL) the card must describe the same server.
+        // default base URL) the card must describe the same server. The hosted instance lets clients
+        // sign in, so the remotes are compared in McpOAuthIntegrationTest, which has that switch on.
         val registry = mapper.readTree(File("server.json"))
         for (field in listOf("name", "version", "description")) {
             assertThat(card[field].asString()).`as`(field).isEqualTo(registry[field].asString())
         }
-        assertThat(card["remotes"]).isEqualTo(registry["remotes"])
+        assertThat(card["remotes"][0]["url"]).isEqualTo(registry["remotes"][0]["url"])
     }
 
     @Test
