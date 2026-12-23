@@ -9,6 +9,7 @@ import dev.itayp.tasker.service.BacklogTaskCategoryService
 import dev.itayp.tasker.service.BacklogTaskService
 import dev.itayp.tasker.service.BoardService
 import dev.itayp.tasker.service.UserAuthService
+import io.micrometer.core.instrument.MeterRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -46,6 +47,7 @@ class McpEndpointIntegrationTest(
     @Autowired val categoryService: BacklogTaskCategoryService,
     @Autowired val backlogTaskService: BacklogTaskService,
     @Autowired val userAuthService: UserAuthService,
+    @Autowired val meterRegistry: MeterRegistry,
 ) {
 
     @AfterEach
@@ -108,6 +110,19 @@ class McpEndpointIntegrationTest(
     @Test
     fun `no token is a 401`() {
         assertThat(legacy(null, "tools/list", emptyMap()).statusCode).isEqualTo(HttpStatus.UNAUTHORIZED)
+    }
+
+    @Test
+    fun `requests to the MCP endpoint are tagged with its path, not UNKNOWN`() {
+        fun count() = meterRegistry.find("http.server.requests").tags("uri", "/mcp", "status", "401").timer()?.count() ?: 0
+        val before = count()
+
+        legacy(null, "tools/list", emptyMap())
+
+        // The observation stops after the response is written, so give it a moment.
+        val deadline = Instant.now().plusSeconds(5)
+        while (count() == before && Instant.now().isBefore(deadline)) Thread.sleep(20)
+        assertThat(count()).isEqualTo(before + 1)
     }
 
     @Test
