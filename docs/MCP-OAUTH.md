@@ -332,7 +332,7 @@ Turning it on for the hosted instance (phase 7, after interop; done on 2026-12-2
 5. "What's new": the `{{#MCP_OAUTH}}` entry in `whats-new.md` appears by itself once the switch is on.
    Move it under the date of that release, and drop the token-only wording above it if it reads oddly.
 
-Deferred, tracked in #379 until picked up: scope step-up (about a day; see decision 6),
+Deferred, tracked in #497: scope step-up (about a day; see decision 6),
 confidential clients, token introspection.
 
 Decided in phase 2: `offline_access` is not listed in `scopes_supported`. Claude appends it to the
