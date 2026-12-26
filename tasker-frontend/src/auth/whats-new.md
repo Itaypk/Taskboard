@@ -1,3 +1,8 @@
+## December 26, 2026
+
+### Better lettering in Hebrew, Arabic and Russian
+Text in Hebrew, Arabic and Russian now has fonts chosen to match the rest of the app, including in task titles and notes. Emphasized Hebrew and Arabic text appears in handwriting instead of slanted letters.
+
 ## December 23, 2026
 
 ### Search all your tasks

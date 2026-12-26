@@ -212,6 +212,8 @@
   margin: 4px 0 18px;
   color: var(--cb-ink);
 }
+/* Arabic vowel marks collide with the line above at the Latin line height. */
+.heroH1:lang(ar) { line-height: 1.4; }
 .heroEm {
   font-style: italic;
   font-weight: 500;
