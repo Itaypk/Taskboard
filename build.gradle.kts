@@ -55,9 +55,9 @@ dependencies {
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("tools.jackson.module:jackson-module-kotlin")
     implementation("org.liquibase:liquibase-core")
-    implementation("io.micrometer:micrometer-registry-prometheus:1.18.0")
+    implementation("io.micrometer:micrometer-registry-prometheus:1.18.1")
     implementation("net.logstash.logback:logstash-logback-encoder:9.0")
-    implementation("com.github.jknack:handlebars:4.6.0")
+    implementation("com.github.jknack:handlebars:4.6.1")
     implementation("org.commonmark:commonmark:0.33.0")
     implementation("org.jsoup:jsoup:1.24.1")
     // Remote MCP server (#257): the plain SDK, not Spring AI. Two artifacts: the protocol core and
@@ -68,7 +68,7 @@ dependencies {
     // and an HTTP client whose DNS hook can refuse private addresses (SSRF guard). OkHttp is already
     // here through the Telegram client; Apache HttpClient would do too, but Spring would then pick
     // it over the JDK client for every RestTemplate/RestClient in the app.
-    implementation("org.mnode.ical4j:ical4j:4.5.0")
+    implementation("org.mnode.ical4j:ical4j:4.5.1")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("org.telegram:telegrambots-springboot-longpolling-starter:10.4.0")
     implementation("org.telegram:telegrambots-client:10.4.0")
