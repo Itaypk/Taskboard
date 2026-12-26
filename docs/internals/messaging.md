@@ -1,10 +1,6 @@
----
-paths:
-  - "src/main/kotlin/dev/itayp/tasker/channel/**"
-  - "src/test/kotlin/dev/itayp/tasker/channel/**"
-  - "src/main/resources/messages*.properties"
-  - "docs/MESSAGING-CHANNELS.md"
----
+# Messaging channels: how it works
+
+Describes how this works today. If it disagrees with the code, trust the code and update this file.
 
 ## Messaging channels (WhatsApp)
 

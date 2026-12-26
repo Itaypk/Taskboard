@@ -1,12 +1,6 @@
----
-paths:
-  - "src/main/kotlin/dev/itayp/tasker/taskimport/**"
-  - "src/main/kotlin/dev/itayp/tasker/taskexport/**"
-  - "src/test/kotlin/dev/itayp/tasker/taskimport/**"
-  - "src/test/kotlin/dev/itayp/tasker/taskexport/**"
-  - "docs/TASK-IMPORT.md"
-  - "docs/TASK-EXPORT.md"
----
+# Task import and export: how it works
+
+Describes how this works today. If it disagrees with the code, trust the code and update this file.
 
 ## Task import from other apps
 

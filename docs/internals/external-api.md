@@ -1,15 +1,6 @@
----
-paths:
-  - "src/main/kotlin/dev/itayp/tasker/external/**"
-  - "src/main/kotlin/dev/itayp/tasker/mcp/**"
-  - "src/main/kotlin/dev/itayp/tasker/controller/ApiCatalogController.kt"
-  - "src/main/kotlin/dev/itayp/tasker/controller/ApiTokenController.kt"
-  - "src/test/kotlin/dev/itayp/tasker/external/**"
-  - "src/test/kotlin/dev/itayp/tasker/mcp/**"
-  - "src/main/resources/static/external-api/**"
-  - "server.json"
-  - "docs/EXTERNAL-API.md"
----
+# External API and MCP: how it works
+
+Describes how this works today. If it disagrees with the code, trust the code and update this file.
 
 ## External API (`/api/external/v1`)
 

@@ -1,22 +1,6 @@
----
-paths:
-  - "src/main/kotlin/dev/itayp/tasker/security/**"
-  - "src/main/kotlin/dev/itayp/tasker/config/*Security*"
-  - "src/main/kotlin/dev/itayp/tasker/config/*Auth*"
-  - "src/main/kotlin/dev/itayp/tasker/config/*Session*"
-  - "src/main/kotlin/dev/itayp/tasker/controller/*Auth*"
-  - "src/main/kotlin/dev/itayp/tasker/controller/*Oidc*"
-  - "src/main/kotlin/dev/itayp/tasker/controller/*Session*"
-  - "src/main/kotlin/dev/itayp/tasker/controller/*AccountLink*"
-  - "src/main/kotlin/dev/itayp/tasker/service/*Auth*"
-  - "src/main/kotlin/dev/itayp/tasker/service/*Login*"
-  - "src/main/kotlin/dev/itayp/tasker/service/*Session*"
-  - "src/main/kotlin/dev/itayp/tasker/service/*AccountLink*"
-  - "src/main/kotlin/dev/itayp/tasker/jpa/*Auth*"
-  - "src/main/kotlin/dev/itayp/tasker/mcp/oauth/**"
-  - "src/test/kotlin/dev/itayp/tasker/**/*Security*"
-  - "src/test/kotlin/dev/itayp/tasker/**/*Auth*"
----
+# Auth: how it works
+
+Describes how this works today. If it disagrees with the code, trust the code and update this file.
 
 ## Auth model (important — affects every new endpoint)
 
@@ -24,9 +8,9 @@ There are eight independent `SecurityFilterChain` beans (seven unless MCP OAuth 
 
 1. **`h2ConsoleFilterChain` (`@Order(0)`)** - applies for the `dev` profile only; allows full access to the `/h2-console` endpoint.
 2. **`prometheusFilterChain` (`@Order(1)`)** — matches only `/actuator/prometheus`. Stateless HTTP Basic Auth; credentials come from `PrometheusAuthProperties` (`TASKER_PROMETHEUS_USERNAME` / `TASKER_PROMETHEUS_PASSWORD`). CSRF disabled.
-3. **`externalApiFilterChain` (`@Order(2)`)** — matches `/api/external/**` and `/mcp` (the MCP server). Stateless bearer-token auth for the external API (see `.claude/rules/external-api.md`). CSRF disabled.
+3. **`externalApiFilterChain` (`@Order(2)`)** — matches `/api/external/**` and `/mcp` (the MCP server). Stateless bearer-token auth for the external API (see `docs/internals/external-api.md`). CSRF disabled.
 4. **`internalFilterChain` (`@Order(3)`)** — matches only `/internal/inbound-mail`, where the MTA delivers inbound email. Stateless, CSRF disabled, `permitAll`: the shared delivery token is checked in `InboundMailController` (constant time). Must stay unreachable from outside (the hosted Nginx 404s `/internal/`). See `docs/INBOUND-EMAIL.md`.
-5. **`calendarFeedFilterChain` (`@Order(4)`)** — matches `/calendar/**`, the calendar subscription feed (`GET /calendar/<token>.ics`, `CalendarFeedController`). Stateless (a poll never creates a session or sets a cookie), CSRF disabled, GET/HEAD `permitAll`: the 256-bit token in the path is the authentication, checked in the controller. See `.claude/rules/calendar.md`.
+5. **`calendarFeedFilterChain` (`@Order(4)`)** — matches `/calendar/**`, the calendar subscription feed (`GET /calendar/<token>.ics`, `CalendarFeedController`). Stateless (a poll never creates a session or sets a cookie), CSRF disabled, GET/HEAD `permitAll`: the 256-bit token in the path is the authentication, checked in the controller. See `docs/internals/calendar.md`.
 6. **`webhookFilterChain` (`@Order(5)`)** — matches `/webhooks/**`, inbound chat-platform webhooks (today `GET|POST /webhooks/whatsapp`, `WhatsAppWebhookController`; everything else under the prefix is denied). Stateless, CSRF disabled, `permitAll` on exactly those methods and paths: the provider's HMAC over the raw body (`WebhookSignatures`) is the authentication, checked in the controller in constant time. A signed delivery always answers 200, since anything else makes Meta redeliver for a week. Only logs deliveries until `TASKER_WHATSAPP_ACCESS_TOKEN` and the phone number id are set, then hands them to capture (`WhatsAppMessaging`); never log bodies, phone numbers or message text outside the `TASKER_WHATSAPP_LOG_PAYLOADS` testing aid. Plan: `docs/MESSAGING-CHANNELS.md`.
 7. **`mcpAuthorizationServerFilterChain` (`@Order(6)`)** — only with `tasker.mcp.oauth.enabled` (#379, `docs/MCP-OAUTH.md`; off until tried with real clients): the OAuth authorization server's own endpoints (`/oauth2/*`, `/.well-known/oauth-authorization-server`), on Spring's authorization server with our storage (`HashedOAuth2AuthorizationService`: hashes only, refresh rotation with replay detection). Reads the `SESSION` cookie at `/oauth2/authorize` but never creates a session, and sends a signed-out browser to the SPA's `/connect` (sign-in, then consent); CSRF off (the consent `state` binds the answer to its authorization). The consent answer comes back as JSON, not a redirect, because the hosted CSP's `form-action 'self'` would block a form post's redirect to the app.
 8. **`securityFilterChain` (`@Order(7)`)** — everything else. Session-based with a `SameSite=Lax`, `HttpOnly`, `Secure` (prod) cookie (`SESSION`), 30-day rolling timeout. 

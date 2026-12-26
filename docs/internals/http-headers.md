@@ -1,10 +1,6 @@
----
-paths:
-  - "src/main/kotlin/dev/itayp/tasker/config/SecurityConfiguration.kt"
-  - "src/main/kotlin/dev/itayp/tasker/controller/IndexHtmlController.kt"
-  - "tasker-frontend/index.html"
-  - "tasker-frontend/public/**"
----
+# Response headers and caching: how it works
+
+Describes how this works today. If it disagrees with the code, trust the code and update this file.
 
 ## Security response headers and caching
 

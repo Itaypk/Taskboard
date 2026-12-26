@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this project is
 
-**Backlog.fyi** is an AI-powered weekly planner: a task backlog plus a Telegram-driven weekly planning conversation that turns the tasks you agree to into calendar time blocks (by emailing calendar invitations or through a subscribed calendar feed; it reads the user's own calendars through secret iCal addresses, see `.claude/rules/calendar.md`). The internal codebase package is `dev.itayp.tasker` (historical name); the public-facing product name is **Backlog.fyi**, but it's configurable per instance (`TASKER_APP_NAME`), so user-visible copy never hard-codes it: message bundles and prompt templates say `@APP_NAME@` / `@APP_URL@` (substituted by `BrandedMessageSource` / `PromptTemplateLoader`; `BrandedMessageSourceTest` fails on a literal `backlog.fyi` in a bundle), SPA strings interpolate `{{appName}}` from `useBranding()` (`src/publicConfig.ts`), and the HTML document itself (title, meta/OG tags, JSON-LD, no-JS fallback) is rendered server-side from the built `index.html` as a Handlebars template by `IndexHtmlController`. The product vision (core loop, task fields, integrations, non-goals) lives in `docs/SPEC.md` — read it before making design decisions. 
+**Backlog.fyi** is an AI-powered weekly planner: a task backlog plus a Telegram-driven weekly planning conversation that turns the tasks you agree to into calendar time blocks (by emailing calendar invitations or through a subscribed calendar feed; it reads the user's own calendars through secret iCal addresses, see `docs/internals/calendar.md`). The internal codebase package is `dev.itayp.tasker` (historical name); the public-facing product name is **Backlog.fyi**, but it's configurable per instance (`TASKER_APP_NAME`), so user-visible copy never hard-codes it: message bundles and prompt templates say `@APP_NAME@` / `@APP_URL@` (substituted by `BrandedMessageSource` / `PromptTemplateLoader`; `BrandedMessageSourceTest` fails on a literal `backlog.fyi` in a bundle), SPA strings interpolate `{{appName}}` from `useBranding()` (`src/publicConfig.ts`), and the HTML document itself (title, meta/OG tags, JSON-LD, no-JS fallback) is rendered server-side from the built `index.html` as a Handlebars template by `IndexHtmlController`. The product vision (core loop, task fields, integrations, non-goals) lives in `docs/SPEC.md` — read it before making design decisions. 
 
 Current state: the backlog CRUD (tasks, categories, tags) is implemented end-to-end. Auth is **decoupled from Telegram** — registration/login go through an `auth_identities` table (one user → many providers), with Telegram OIDC login, Google OIDC login, passwordless email magic-link, operator-listed username/password (for self-hosting), demo, and dev-login session auth wired up, plus account-linking ("connected accounts"). The weekly planning conversation and LLM-driven planner are working, with calendar delivery (invitations or a subscribed feed) and read-only access to the user's calendars through secret iCal addresses. No Google Calendar API integration. See `docs/archive/AUTH-DECOUPLING.md` for the auth-decoupling design and what's deferred (remaining deferred work is tracked as GitHub issues).
 
@@ -29,20 +29,20 @@ A few things to consider while working on the project:
 - `tools/` — ad-hoc asset-prep scripts (background removal, bottom-gap leveling, WebP conversion). See `tools/README.md` for the "add a new board mascot" workflow.
 - `.github/workflows/gradle.yml` — PR verification (on PRs to `main`) and release (on push to `main`, via the `release` job): a `frontend` job (`npm ci` + `lint` + `test` + `build` in `tasker-frontend/`), the backend `build` job (`./gradlew build` — compiles, runs backend tests, bundles the frontend), and a `dependency-submission` job for Dependabot. Keep both the frontend job and the backend job green — neither subsumes the other (Gradle's `buildFrontend` task runs `npm run build` as a side effect, but never `lint` or `test`).
 
-## Topic files: read before touching the area
+## Internals reference: read before touching the area
 
-These load on their own only when a matching file is opened with the Read tool, so read the file yourself when working through the shell.
+These files describe how each area works today; none of them loads automatically. If one disagrees with the code, trust the code and update the file.
 
 | Before touching | Read |
 |---|---|
-| Login, sessions, filter chains, account linking, OAuth | `.claude/rules/auth.md` |
-| `/api/external/v1`, `/mcp`, API tokens, discovery documents | `.claude/rules/external-api.md` |
-| Calendar invitations, the feed, iCal sources, holidays, `GuardedHttpClient` | `.claude/rules/calendar.md` |
-| WhatsApp, Telegram, chat capture | `.claude/rules/messaging.md` |
-| Mail-to-task | `.claude/rules/inbound-email.md` |
-| Import or export of other apps' files | `.claude/rules/task-import.md` |
-| CSP, security headers, `Cache-Control` | `.claude/rules/http-headers.md` |
-| Environment variables, AI models and tiers, usage limits, email senders | `.claude/rules/configuration.md` |
+| Login, sessions, filter chains, account linking, OAuth | `docs/internals/auth.md` |
+| `/api/external/v1`, `/mcp`, API tokens, discovery documents | `docs/internals/external-api.md` |
+| Calendar invitations, the feed, iCal sources, holidays, `GuardedHttpClient` | `docs/internals/calendar.md` |
+| WhatsApp, Telegram, chat capture | `docs/internals/messaging.md` |
+| Mail-to-task | `docs/internals/inbound-email.md` |
+| Import or export of other apps' files | `docs/internals/task-import.md` |
+| CSP, security headers, `Cache-Control` | `docs/internals/http-headers.md` |
+| Environment variables, AI models and tiers, usage limits, email senders | `docs/internals/configuration.md` |
 
 ## Web environment note
 
@@ -59,7 +59,7 @@ Frontend (run from `tasker-frontend/`, only needed for fast iteration with HMR):
 
 ## Auth and endpoints (essentials)
 
-Full model (filter chains, login paths, linking, sessions): `.claude/rules/auth.md`.
+Full model (filter chains, login paths, linking, sessions): `docs/internals/auth.md`.
 
 - Controllers inject `@AuthenticationPrincipal principal: TaskerPrincipal` and use `principal.userId: UUID`. Never hardcode user ids, and never assume `user.telegramId` is non-null or reachable.
 - Board content (tasks, categories, tags) lives under `/api/v1/boards/{boardId}/…`, and every board-scoped service method opens with `BoardMembershipService.requireMember(userId, boardId)`. New board-content endpoints must follow this shape.
@@ -70,7 +70,7 @@ Full model (filter chains, login paths, linking, sessions): `.claude/rules/auth.
 - Any new path that creates tasks, boards, categories or tags calls the matching `UsageLimitService.requireRoomFor…` before it writes.
 - Google login scopes stay `openid email`; Calendar access must never be added there.
 
-## Rules that apply before you open the topic file
+## Constraints
 
 - **External API / MCP**: never add token auth to `/api/v1`, and never point an agent at it (its `PUT` is a full replace). New external endpoints are thin adapters over `External*Operations`; never reimplement access checks there. Plans are written only through `DirectPlanService`.
 - **Prompts**: text written by others goes in through `ExternalContent.wrap`, with `ExternalContent.RULE` in the system prompt.
@@ -132,7 +132,7 @@ updates (`BacklogTaskRepository`'s `@Modifying` queries) don't bump it.
 
 ## Configuration (essentials)
 
-Variable reference: `docs/CONFIGURATION.md`. Details that bite: `.claude/rules/configuration.md`.
+Variable reference: `docs/CONFIGURATION.md`. Details that bite: `docs/internals/configuration.md`.
 
 - **`TASKER_DATA_KEK` is required in prod, and losing it permanently loses all encrypted data.**
 - Under `prod` only the base URL, DB and KEK are required; every integration is optional and must degrade instead of failing startup. An unresolved `${VAR}` binds as a literal string, so a required variable needs an explicit check.

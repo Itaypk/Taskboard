@@ -1,12 +1,6 @@
----
-paths:
-  - "src/main/kotlin/dev/itayp/tasker/config/**"
-  - "src/main/resources/application*.yaml"
-  - "deploy/**"
-  - "Dockerfile"
-  - "docs/CONFIGURATION.md"
-  - "docs/SELF-HOSTING.md"
----
+# Configuration: how it works
+
+Describes how this works today. If it disagrees with the code, trust the code and update this file.
 
 ## Configuration
 

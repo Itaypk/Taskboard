@@ -1,11 +1,6 @@
----
-paths:
-  - "src/main/kotlin/dev/itayp/tasker/calendar/**"
-  - "src/main/kotlin/dev/itayp/tasker/net/**"
-  - "src/test/kotlin/dev/itayp/tasker/calendar/**"
-  - "src/test/kotlin/dev/itayp/tasker/net/**"
-  - "src/main/resources/**/holiday-regions.properties"
----
+# Calendar: how it works
+
+Describes how this works today. If it disagrees with the code, trust the code and update this file.
 
 ## Calendar delivery
 

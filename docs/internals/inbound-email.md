@@ -1,9 +1,6 @@
----
-paths:
-  - "src/main/kotlin/dev/itayp/tasker/**/*Inbound*"
-  - "src/test/kotlin/dev/itayp/tasker/**/*Inbound*"
-  - "docs/INBOUND-EMAIL.md"
----
+# Inbound email: how it works
+
+Describes how this works today. If it disagrees with the code, trust the code and update this file.
 
 ## Inbound email
 
