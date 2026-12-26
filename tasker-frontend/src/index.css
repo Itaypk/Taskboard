@@ -37,10 +37,12 @@
   --accent-edge:   #D9CFB3;
   --accent-ink:    #2E2814;
 
-  /* Type */
-  --font-serif: 'Fraunces', 'Hoefler Text', 'Iowan Old Style', Georgia, serif;
-  --font-ui:    'Plus Jakarta Sans', system-ui, sans-serif;
-  --font-mono:  'IBM Plex Mono', 'SF Mono', Menlo, monospace;
+  /* Type. The Latin faces lack Hebrew, Arabic and (except the mono) Cyrillic; the 'Display …' and
+     'UI …' companions fill in per character (see tools/refresh-google-fonts.sh). The mono labels
+     borrow the UI companions: system monospace Hebrew and Arabic look out of place. */
+  --font-serif: 'Fraunces', 'Display Hebrew', 'Display Arabic', 'Display Cyrillic', 'Hoefler Text', 'Iowan Old Style', Georgia, serif;
+  --font-ui:    'Plus Jakarta Sans', 'UI Hebrew', 'UI Arabic', 'UI Cyrillic', system-ui, sans-serif;
+  --font-mono:  'IBM Plex Mono', 'UI Hebrew', 'UI Arabic', 'SF Mono', Menlo, monospace;
 
   /* Height reserved for the site-wide footer (AppFooter), which sits below the
      router. The landing page subtracts it from its full-viewport panels so the

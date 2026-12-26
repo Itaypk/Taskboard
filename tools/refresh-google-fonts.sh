@@ -16,6 +16,30 @@
 set -euo pipefail
 
 FAMILIES="family=Fraunces:ital,wght@0,500;0,600;0,700;1,400;1,600&family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+
+# Companions for the scripts the families above don't cover, one @font-face group per line:
+#   alias | Google family:axes | subset | font-style to declare | size-adjust (optional)
+#
+# Aliases sit behind the Latin family in the --font-* stacks (src/index.css), so they apply per
+# character, in any UI language, and a browser downloads one only when the page has such text.
+#
+# Hebrew and Arabic have no italics, and a browser slants the upright glyphs when no italic face
+# exists. Their `italic` rows therefore name a handwritten family: it stops the slanting and keeps
+# the emphasis. size-adjust evens out the apparent size next to the Latin.
+SCRIPT_FACES=(
+  "Display Hebrew|Frank Ruhl Libre:wght@400..700|hebrew|normal|106%"
+  "Display Hebrew|Playpen Sans Hebrew:wght@400..700|hebrew|italic|92%"
+  "Display Arabic|Markazi Text:wght@400..700|arabic|normal|125%"
+  "Display Arabic|Playpen Sans Arabic:wght@400..700|arabic|italic|92%"
+  "Display Cyrillic|Vollkorn:wght@400..700|cyrillic|normal|"
+  "Display Cyrillic|Vollkorn:ital,wght@1,400..700|cyrillic|italic|"
+  "UI Hebrew|IBM Plex Sans Hebrew:wght@400;500;600;700|hebrew|normal|"
+  "UI Hebrew|Playpen Sans Hebrew:wght@400..700|hebrew|italic|92%"
+  "UI Arabic|Vazirmatn:wght@400..700|arabic|normal|"
+  "UI Arabic|Playpen Sans Arabic:wght@400..700|arabic|italic|92%"
+  "UI Cyrillic|Onest:wght@400..700|cyrillic|normal|"
+)
+
 FRONTEND="$(dirname "$0")/../tasker-frontend"
 OUT="$FRONTEND/src/fonts.css"
 FONTS_DIR="$FRONTEND/src/assets/fonts"
@@ -28,6 +52,19 @@ tmp_css="$(mktemp)"
 trap 'rm -f "$tmp_css"' EXIT
 
 curl -sSf -A "$UA" "https://fonts.googleapis.com/css2?$FAMILIES" > "$tmp_css"
+
+for row in "${SCRIPT_FACES[@]}"; do
+  IFS='|' read -r alias family subset style adjust <<< "$row"
+  # Google precedes each @font-face with a `/* subset */` comment; keep only the wanted subset.
+  faces="$(curl -gsSf -A "$UA" "https://fonts.googleapis.com/css2?family=${family// /+}&display=swap" \
+    | awk -v subset="/* $subset */" '/^\/\*/ { keep = ($0 == subset) } keep')"
+  [ -n "$faces" ] || { echo "No $subset subset in $family" >&2; exit 1; }
+  {
+    echo "/* $alias, $style: ${family%%:*} */"
+    sed -E -e "s|font-family: .*;|font-family: '$alias';|" -e "s|font-style: .*;|font-style: $style;|" \
+      ${adjust:+-e "s|^( *)font-display: .*;|&\n\1size-adjust: $adjust;|"} <<< "$faces"
+  } >> "$tmp_css"
+done
 
 # Re-created from scratch each run: filenames are gstatic's own content hashes, so a stale file
 # left behind by a since-changed font version would just be dead weight, never a broken reference.
@@ -49,6 +86,7 @@ done
   echo " * Vendored web-font faces + files. GENERATED — do not edit by hand."
   echo " * Regenerate with tools/refresh-google-fonts.sh (see that script for why these are vendored)."
   echo " * Source: https://fonts.googleapis.com/css2?$FAMILIES"
+  echo " * plus the per-script companions listed in SCRIPT_FACES in that script."
   echo " */"
   cat "$tmp_css"
 } > "$OUT"
