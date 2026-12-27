@@ -10,6 +10,7 @@ const PAGE_TITLE_KEYS: Record<ContentPageSlug, string> = {
     privacy: 'policyPage.privacyTitle',
     about: 'policyPage.aboutTitle',
     faq: 'policyPage.faqTitle',
+    assistants: 'policyPage.assistantsTitle',
     'whats-new': 'policyPage.whatsNewTitle',
 };
 

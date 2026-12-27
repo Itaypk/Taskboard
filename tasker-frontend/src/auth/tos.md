@@ -1,4 +1,4 @@
-Last updated: August 29, 2026
+Last updated: December 27, 2026
 
 ## TL;DR
 
@@ -50,6 +50,7 @@ Some data (such as logs or backups) may be retained for up to 30 days after dele
 The service relies on third-party providers, which may process or have access to your data. These include (but are not limited to):
 
 - Telegram (for messaging)
+- Meta (for WhatsApp messaging, if you connect it)
 - AI providers via OpenRouter (for AI features)
 - Email providers (for sending emails)
 - Grafana Cloud (for logs and metrics)
@@ -103,6 +104,10 @@ You are responsible for keeping backups of important data.
 If you connect external services (such as calendars), the service may read or modify data as needed to function.
 
 Sync issues, duplicates, delays, or unintended changes may occur.
+
+You can connect outside apps and AI assistants to your account. They act on your behalf, within the access level you choose, and what they do counts as done by you. This can include changing or archiving tasks, and sending or cancelling calendar invitations.
+
+These assistants are run by other companies under their own terms. They can make mistakes, so review what they do, and disconnect any you no longer use.
 
 ## 10. Security
 

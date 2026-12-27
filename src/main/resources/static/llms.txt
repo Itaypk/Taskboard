@@ -17,6 +17,7 @@ request is authenticated as one specific user and can only reach that user's boa
 ## MCP server
 
 - [MCP endpoint](https://backlog.fyi/mcp): the same tasks and weekly plan as Model Context Protocol tools (Streamable HTTP). Use it from assistants that connect MCP servers rather than load skills.
+- [Connecting an assistant](https://backlog.fyi/assistants): setup for users, access levels, example prompts and troubleshooting.
 - [Server Card](https://backlog.fyi/mcp/server-card): how to connect, before connecting.
 
 Access to both needs a personal API token, created in the app under Settings -> Connections and

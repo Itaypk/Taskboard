@@ -688,6 +688,7 @@
     "backHome": "חזרה ל‑{{appName}}",
     "aboutTitle": "אודות",
     "faqTitle": "שאלות נפוצות",
+    "assistantsTitle": "חיבור עוזר AI",
     "whatsNewTitle": "מה חדש",
     "englishOnly": "דף זה זמין באנגלית בלבד.",
     "loadFailed": "לא ניתן לטעון את הדף. כדאי לבדוק את החיבור ולנסות שוב."

@@ -1,4 +1,4 @@
-Last updated: November 27, 2026
+Last updated: December 27, 2026
 
 ## TL;DR
 
@@ -7,6 +7,7 @@ Last updated: November 27, 2026
 * Your data is not sold
 * You can export or delete your data anytime
 * Third-party services are involved (Telegram, WhatsApp, AI providers, etc.)
+* If you connect your own AI assistant (such as Claude or ChatGPT), it gets the data it asks for, under its provider's terms
 * Some logs/backups may be kept for up to 30 days
 
 ---
@@ -26,6 +27,7 @@ The service may collect and store:
 * Calendar data (if you connect a calendar). If you let the planner see your calendar, its secret address is stored encrypted; its events are read when a planning conversation starts and are not stored. The countries you pick for public holidays are stored as plain country codes
 * Messages sent via Telegram, WhatsApp or email integrations
 * For a connected WhatsApp account: its phone number (encrypted) and WhatsApp's account identifier (encrypted)
+* For an app or assistant you connect: its name, the access level you chose, and when it was connected and last used
 * Basic technical data (e.g., logs, usage, error reports)
 
 ## 3. How Data Is Used
@@ -67,6 +69,7 @@ Your data is not shared with third parties except:
 
 * When required by law
 * When necessary to operate the service (see section 6)
+* When you connect an app or assistant yourself (see section 7)
 
 ## 6. Third-Party Services
 
@@ -91,11 +94,23 @@ When you use AI features:
 * Your input may be sent to third-party AI providers
 * Responses are generated based on that input
 * If you let the planner see your calendar, event times (and titles, unless you choose busy times only) are part of that input
-* Providers that may use your input to train models are excluded
+* Providers that may use your input to train models are excluded. This covers the AI features built into {{APP_NAME}}, not an assistant you connect yourself
 
 {{AI_RETENTION_NOTE}}
 
 AI systems may produce incorrect or unexpected outputs.
+
+### Assistants you connect yourself
+
+You can connect an outside assistant, such as Claude or ChatGPT, to your account. It then acts for you, within the access level you choose:
+
+* It can read your tasks (titles, notes, dates, tags), boards, weekly plans and one-off events, and your display name, language and time zone. On shared boards, this includes tasks other members wrote
+* If you allow it, it can also add and change tasks, or set your weekly plan
+* It can't read events from the calendars you connected, your email address, or your conversations with the built-in assistant
+
+What it reads is sent to the company that runs it, and is handled under that company's terms and privacy policy, not this one. That includes how long it is kept and whether it is used to train models, so check its settings.
+
+Nothing is sent unless you connect an assistant. You can disconnect it at any time under **Settings → Connections**, which stops its access right away but doesn't delete what it already received. Records of a disconnected app are deleted after about a week. Turning off AI access in your settings blocks every assistant connected this way, and keeps shared boards you belong to out of other members' assistants too.
 
 ## 8. Logs and Monitoring
 
@@ -121,6 +136,7 @@ However, no system is completely secure, and no guarantees are made regarding ab
 
 * Active account data is stored as long as your account exists
 * Logs and backups may be retained for up to 30 days
+* A connected app's access is kept until you disconnect it or it expires, and its record is deleted about a week later
 
 ## 11. Children’s Privacy
 

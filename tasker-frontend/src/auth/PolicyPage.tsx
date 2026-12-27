@@ -115,6 +115,11 @@ export function FaqPage() {
     return <PolicyPage title={t('policyPage.faqTitle')} slug="faq" />;
 }
 
+export function AssistantsPage() {
+    const { t } = useTranslation();
+    return <PolicyPage title={t('policyPage.assistantsTitle')} slug="assistants" />;
+}
+
 export function WhatsNewPage() {
     const { t } = useTranslation();
     const { state } = useAuth();

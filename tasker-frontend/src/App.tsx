@@ -31,6 +31,7 @@ const TermsPage = lazy(() => import('./auth/PolicyPage').then(m => ({ default: m
 const PrivacyPage = lazy(() => import('./auth/PolicyPage').then(m => ({ default: m.PrivacyPage })));
 const AboutPage = lazy(() => import('./auth/PolicyPage').then(m => ({ default: m.AboutPage })));
 const FaqPage = lazy(() => import('./auth/PolicyPage').then(m => ({ default: m.FaqPage })));
+const AssistantsPage = lazy(() => import('./auth/PolicyPage').then(m => ({ default: m.AssistantsPage })));
 const WhatsNewPage = lazy(() => import('./auth/PolicyPage').then(m => ({ default: m.WhatsNewPage })));
 
 /**
@@ -75,6 +76,7 @@ export default function App() {
         {isContentPageShown('privacy') && <Route path="/privacy" element={<LazyContentPage><PrivacyPage /></LazyContentPage>} />}
         {isContentPageShown('about') && <Route path="/about" element={<LazyContentPage><AboutPage /></LazyContentPage>} />}
         {isContentPageShown('faq') && <Route path="/faq" element={<LazyContentPage><FaqPage /></LazyContentPage>} />}
+        {isContentPageShown('assistants') && <Route path="/assistants" element={<LazyContentPage><AssistantsPage /></LazyContentPage>} />}
         {isContentPageShown('whats-new') && <Route path="/whats-new" element={<LazyContentPage><WhatsNewPage /></LazyContentPage>} />}
         <Route path="/email-login" element={<Lazy><EmailLoginConfirmPage /></Lazy>} />
         <Route path="/email-verify" element={<Lazy><EmailVerifyConfirmPage /></Lazy>} />

@@ -56,6 +56,14 @@ class ContentPageRendererTest {
     }
 
     @Test
+    fun `the assistant guide offers sign-in only while it's on, and tokens always`() {
+        val withOAuth = ContentPageRenderer(appProperties, AiProperties(apiKey = ""), McpOAuthProperties(enabled = true), ContentPages(appProperties))
+
+        assertThat(withOAuth.renderBody(ContentPage.ASSISTANTS)).contains("<h2>Connect Claude</h2>", "Connect with a token", "https://tasks.acme.test/mcp")
+        assertThat(renderer.renderBody(ContentPage.ASSISTANTS)).doesNotContain("<h2>Connect Claude</h2>").contains("Connect with a token")
+    }
+
+    @Test
     fun `an unknown section name is refused`() {
         assertThatThrownBy { renderer.resolveSections("{{#TYPO}}\ntext\n{{/TYPO}}\n") }
             .isInstanceOf(IllegalStateException::class.java)
@@ -88,7 +96,7 @@ class ContentPageRendererTest {
     @Test
     fun `hidden pages are matched by name, ignoring case and spaces`() {
         val pages = ContentPages(AppProperties(hiddenPages = listOf(" About", "FAQ ", "")))
-        assertThat(pages.shown).containsExactly(ContentPage.TERMS, ContentPage.PRIVACY, ContentPage.WHATS_NEW)
+        assertThat(pages.shown).containsExactly(ContentPage.TERMS, ContentPage.PRIVACY, ContentPage.ASSISTANTS, ContentPage.WHATS_NEW)
         assertThat(ContentPages(appProperties).shown).containsExactlyElementsOf(ContentPage.entries)
     }
 

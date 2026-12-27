@@ -5,7 +5,10 @@ import LanguageSelector from './LanguageSelector';
 import { isContentPageShown } from '../publicConfig';
 import styles from './AppFooter.module.css';
 
-/** The content pages, in footer order. */
+/**
+ * The content pages in the footer, in order. `/assistants` isn't one: the row is shared with the
+ * board's archived toggle and has no room for a sixth link. The FAQ links to it.
+ */
 const PAGES = ['about', 'faq', 'whats-new', 'terms', 'privacy'] as const;
 
 /** Public source repository (AGPL-3.0). Update here if the repository is renamed or moved. */

@@ -214,7 +214,7 @@ function jsonBody(body: unknown): RequestInit {
     };
 }
 
-// --- Static content pages (/terms, /privacy, /about, /faq, /whats-new) ---
+// --- Static content pages (/terms, /privacy, /about, /faq, /assistants, /whats-new) ---
 
 export interface ContentPageBody {
     /** The page text, rendered by the server from its markdown. */
