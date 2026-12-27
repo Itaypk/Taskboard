@@ -100,6 +100,13 @@ interface BacklogTaskRepository : JpaRepository<BacklogTaskEntity, UUID>, Backlo
     @Query("SELECT tag.id, COUNT(t.id) FROM BacklogTaskEntity t JOIN t.tags tag WHERE t.boardId = :boardId GROUP BY tag.id")
     fun countTasksPerTag(boardId: UUID): List<Array<Any>>
 
+    /** Tasks in [status] per board, leaving out those only relevant after [relevantOn]. Boards with none are absent. */
+    @Query(
+        "SELECT t.boardId AS boardId, COUNT(t) AS taskCount FROM BacklogTaskEntity t WHERE t.boardId IN :boardIds " +
+            "AND t.status = :status AND (t.relevantFrom IS NULL OR t.relevantFrom <= :relevantOn) GROUP BY t.boardId",
+    )
+    fun countRelevantPerBoard(boardIds: Collection<UUID>, status: TaskStatus, relevantOn: LocalDate): List<BoardTaskCount>
+
     @Query("SELECT MAX(t.sortKey) FROM BacklogTaskEntity t WHERE t.boardId = :boardId")
     fun findMaxSortKeyByBoardId(boardId: UUID): String?
 
@@ -146,4 +153,9 @@ interface BacklogTaskRepository : JpaRepository<BacklogTaskEntity, UUID>, Backlo
     @Modifying
     @Query("UPDATE BacklogTaskEntity t SET t.assigneeUserId = NULL WHERE t.boardId = :boardId AND t.assigneeUserId = :userId")
     fun clearAssigneeOnBoardForUser(boardId: UUID, userId: UUID): Int
+}
+
+interface BoardTaskCount {
+    val boardId: UUID
+    val taskCount: Long
 }

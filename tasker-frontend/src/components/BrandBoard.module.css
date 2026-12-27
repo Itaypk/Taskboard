@@ -135,7 +135,7 @@
 
 .itemActive { font-weight: 600; }
 
-/* As wide as a board's dot plus some, pulled back so the labels line up. */
+/* Pulled back so the label lines up with the board names. */
 .searchIcon {
   flex: none;
   margin-inline: -3px;
@@ -156,18 +156,12 @@
   .hotkey { display: none; }
 }
 
-/* Filled dot marks the active board; others get a hollow ring. */
-.itemDot {
+/* Pulled back like the search icon, so the names line up with the search label. */
+.membersIcon {
   flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 1.5px solid var(--paper-border-2);
+  color: var(--ink-soft);
 }
-.itemActive .itemDot {
-  background: var(--accent-edge, var(--ink));
-  border-color: var(--accent-edge, var(--ink));
-}
+.item .membersIcon { margin-inline: -3px -4px; }
 
 .itemName {
   min-width: 0;
@@ -182,20 +176,13 @@
   color: #b91c1c;
 }
 
-/* "Shared board" cue: a small member count next to the board name. */
-.sharedBadge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  margin-inline-start: 2px;
-  border-radius: 999px;
-  background: var(--ink);
-  color: var(--paper-surface);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  flex-shrink: 0;
+/* Open tasks on the board. Plain text rather than a badge, which would read as unread notifications. */
+.itemCount {
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline-start: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
 }

@@ -952,8 +952,9 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
   }, [activeBoardId, boards, switchBoard]);
 
   // Re-sync the board list (e.g. after a membership change updates a board's member count).
+  // In the background: a failure keeps the list we have.
   const refreshBoards = useCallback(() => {
-    fetchBoards().then(setBoards).catch(e => console.error('Failed to refresh boards', e));
+    fetchBoards({ emitErrors: false }).then(setBoards).catch(e => console.error('Failed to refresh boards', e));
   }, []);
 
   // The user left the active (shared) board: drop it locally and switch to another of theirs.
@@ -1004,6 +1005,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
           onOpenSettings={() => { setBoardSettingsTab('general'); setBoardSettingsOpen(true); }}
           onDuplicate={() => setBoardDuplicateOpen(true)}
           onExport={() => setBoardExportOpen(true)}
+          onOpen={refreshBoards}
         />
         <SortMenu value={sortMode} onChange={changeSortMode} />
         <DisplayMenu

@@ -5,6 +5,7 @@ import dev.itayp.tasker.model.BoardRole
 import dev.itayp.tasker.model.BoardSummary
 import dev.itayp.tasker.security.TaskerPrincipal
 import dev.itayp.tasker.service.BoardOwnerRequiredException
+import dev.itayp.tasker.service.BacklogTaskService
 import dev.itayp.tasker.service.BoardService
 import dev.itayp.tasker.service.LastBoardException
 import org.junit.jupiter.api.Test
@@ -39,6 +40,9 @@ class BoardControllerTest(@Autowired val mockMvc: MockMvc) {
     @MockitoBean
     lateinit var boardService: BoardService
 
+    @MockitoBean
+    lateinit var backlogTaskService: BacklogTaskService
+
     private val userId = UUID.fromString("00000000-0000-0000-0000-000000000099")
     private val boardId = UUID.fromString("00000000-0000-0000-0000-000000000003")
 
@@ -49,7 +53,9 @@ class BoardControllerTest(@Autowired val mockMvc: MockMvc) {
     )
 
     @Test
-    fun `GET boards returns the user's boards`() {
+    fun `GET boards returns the user's boards with their open-task counts`() {
+        val emptyBoardId = UUID.randomUUID()
+        whenever(backlogTaskService.countOpenTasksPerBoard(userId)).thenReturn(mapOf(boardId to 14))
         whenever(boardService.listBoardsForUser(userId)).thenReturn(listOf(
             BoardSummary(
                 id = boardId,
@@ -57,6 +63,7 @@ class BoardControllerTest(@Autowired val mockMvc: MockMvc) {
                 role = BoardRole.OWNER,
                 createdAt = Instant.parse("2026-01-01T00:00:00Z"),
             ),
+            BoardSummary(emptyBoardId, "Empty", BoardRole.OWNER, Instant.parse("2026-01-02T00:00:00Z")),
         ))
 
         mockMvc.perform(get("/api/v1/boards").with(authentication(auth)))
@@ -64,6 +71,8 @@ class BoardControllerTest(@Autowired val mockMvc: MockMvc) {
             .andExpect(jsonPath("$[0].id").value(boardId.toString()))
             .andExpect(jsonPath("$[0].name").value("My tasks"))
             .andExpect(jsonPath("$[0].role").value("OWNER"))
+            .andExpect(jsonPath("$[0].openTaskCount").value(14))
+            .andExpect(jsonPath("$[1].openTaskCount").value(0))
     }
 
     @Test

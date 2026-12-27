@@ -82,6 +82,18 @@ class BacklogTaskService(
     }
 
     /**
+     * How many tasks the To Do view shows on each of the user's boards: the same rule as [getTasks],
+     * counted in the database. Boards with none are absent.
+     */
+    @Transactional(readOnly = true)
+    fun countOpenTasksPerBoard(userId: UUID): Map<UUID, Int> {
+        val boardIds = boardMembershipService.listBoardIds(userId)
+        if (boardIds.isEmpty()) return emptyMap()
+        return backlogTaskRepository.countRelevantPerBoard(boardIds, TaskStatus.TODO, todayFor(userId))
+            .associate { it.boardId to it.taskCount.toInt() }
+    }
+
+    /**
      * One page of tasks for the external API's list (#453): on [boardId], or on every board the
      * user belongs to when null, filtered and paged in the database so only the page is decrypted.
      * An empty [priorities] means any priority. [hideFutureDated] applies the To Do view's rule

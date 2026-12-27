@@ -6,6 +6,7 @@ import dev.itayp.tasker.model.request.UpdateBoardRequest
 import dev.itayp.tasker.model.response.BoardResponse
 import dev.itayp.tasker.model.response.toResponse
 import dev.itayp.tasker.security.TaskerPrincipal
+import dev.itayp.tasker.service.BacklogTaskService
 import dev.itayp.tasker.service.BoardService
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -23,14 +24,21 @@ import java.util.UUID
 
 @RestController
 @RequestMapping("/api/v1/boards")
-class BoardController(private val boardService: BoardService) {
+class BoardController(
+    private val boardService: BoardService,
+    private val backlogTaskService: BacklogTaskService,
+) {
 
-    /** The user's boards, default board first. */
+    /** The user's boards, default board first, each with its open-task count. */
     @GetMapping
     fun listBoards(
         @AuthenticationPrincipal principal: TaskerPrincipal,
-    ): ResponseEntity<List<BoardResponse>> =
-        ResponseEntity.ok(boardService.listBoardsForUser(principal.userId).map { it.toResponse() })
+    ): ResponseEntity<List<BoardResponse>> {
+        val openTasks = backlogTaskService.countOpenTasksPerBoard(principal.userId)
+        return ResponseEntity.ok(
+            boardService.listBoardsForUser(principal.userId).map { it.toResponse(openTaskCount = openTasks[it.id] ?: 0) },
+        )
+    }
 
     @PostMapping
     fun createBoard(
