@@ -35,7 +35,7 @@ class PublicConfigProvider(
             telegram = loginMethods.telegram,
             google = loginMethods.google,
             email = loginMethods.email,
-            password = loginMethods.password,
+            password = loginMethods.passwordListed,
             demo = loginMethods.demo,
         ),
         registrationOpen = loginMethods.registrationOpen,

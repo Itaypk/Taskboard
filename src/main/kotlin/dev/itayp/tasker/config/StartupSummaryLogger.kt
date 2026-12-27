@@ -39,7 +39,10 @@ class StartupSummaryLogger(
     fun logSummary() {
         val telegramBot = OnTelegramBotCondition.isTelegramBotEnabled { environment.getProperty(it) }
         val signIn = buildList {
-            if (loginMethods.password) add("password (${localLoginService.userCount} user(s))")
+            if (loginMethods.password) {
+                val unlisted = if (loginMethods.passwordListed) "" else ", unlisted"
+                add("password (${localLoginService.userCount} user(s)$unlisted)")
+            }
             if (loginMethods.email) add("email")
             if (loginMethods.telegram) add("telegram")
             if (loginMethods.google) add("google")
