@@ -26,10 +26,10 @@ interface BrandBoardProps {
 
 const isShared = (board: Board) => board.memberCount > 1;
 
-/** Two people for a shared board, one for a private board. */
-function MembersIcon({ shared }: { shared: boolean }) {
+/** Two people for a shared board, a lock for a private one: one person is too easy to mistake for two at this size. */
+function SharingIcon({ shared }: { shared: boolean }) {
   return (
-    <svg className={styles.membersIcon} width="15" height="13" viewBox="0 0 15 13" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden>
+    <svg className={styles.sharingIcon} width="15" height="13" viewBox="0 0 15 13" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden>
       {shared ? (
         <>
           <circle cx="5.5" cy="3.7" r="2.4" />
@@ -38,8 +38,8 @@ function MembersIcon({ shared }: { shared: boolean }) {
         </>
       ) : (
         <>
-          <circle cx="7.5" cy="3.7" r="2.4" />
-          <path d="M3 11.7c0-2.6 2-4.2 4.5-4.2s4.5 1.6 4.5 4.2" />
+          <rect x="3" y="5.5" width="9" height="6.5" rx="1.3" />
+          <path d="M5 5.5V3.8a2.5 2.5 0 0 1 5 0v1.7" />
         </>
       )}
     </svg>
@@ -152,7 +152,7 @@ export function BrandBoard({
           aria-label={activeBoard ? t('brandBoard.currentBoard', { name: activeBoard.name }) : t('brandBoard.switchBoard')}
           title={activeBoard ? `${activeBoard.name}, ${membersLabel(activeBoard)}` : t('brandBoard.switchBoard')}
         >
-          {activeBoard && isShared(activeBoard) && <MembersIcon shared />}
+          {activeBoard && isShared(activeBoard) && <SharingIcon shared />}
           <span className={styles.labelName}>{activeBoard?.name ?? t('brandBoard.boardFallback')}</span>
           <span className={styles.labelInitials} aria-hidden>{boardInitials(activeBoard?.name)}</span>
           <ChevronIcon />
@@ -185,7 +185,7 @@ export function BrandBoard({
                   aria-label={describe(board)}
                   title={describe(board)}
                 >
-                  <MembersIcon shared={isShared(board)} />
+                  <SharingIcon shared={isShared(board)} />
                   <span className={styles.itemName}>{board.name}</span>
                   {board.openTaskCount != null && <span className={styles.itemCount}>{board.openTaskCount}</span>}
                 </button>

@@ -157,11 +157,11 @@
 }
 
 /* Pulled back like the search icon, so the names line up with the search label. */
-.membersIcon {
+.sharingIcon {
   flex: none;
   color: var(--ink-soft);
 }
-.item .membersIcon { margin-inline: -3px -4px; }
+.item .sharingIcon { margin-inline: -3px -4px; }
 
 .itemName {
   min-width: 0;
