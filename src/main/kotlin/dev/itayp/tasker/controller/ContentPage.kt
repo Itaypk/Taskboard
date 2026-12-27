@@ -40,6 +40,10 @@ enum class ContentPage(val path: String, val file: String, val title: String, va
         "/faq", "faq.md", "Frequently asked questions",
         "What {{APP_NAME}} is, how it works, how your data is handled, and what it costs.",
     ),
+    ASSISTANTS(
+        "/assistants", "assistants.md", "Connect your AI assistant",
+        "How to use {{APP_NAME}} from Claude, ChatGPT and other assistants: setup, access levels, example prompts and troubleshooting.",
+    ),
     WHATS_NEW(
         "/whats-new", "whats-new.md", "What's new",
         "The latest features and improvements in {{APP_NAME}}.",

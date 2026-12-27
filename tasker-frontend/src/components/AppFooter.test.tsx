@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe('AppFooter', () => {
-  it('links to every static content page and the source repository on wide screens', () => {
+  it('links to the content pages and the source repository on wide screens', () => {
     stubViewport(false);
     render(<MemoryRouter><AppFooter /></MemoryRouter>);
 

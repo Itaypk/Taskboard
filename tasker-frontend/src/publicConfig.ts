@@ -52,7 +52,7 @@ export interface PublicConfig {
     connectedApps: boolean;
 }
 
-export type ContentPageSlug = 'terms' | 'privacy' | 'about' | 'faq' | 'whats-new';
+export type ContentPageSlug = 'terms' | 'privacy' | 'about' | 'faq' | 'assistants' | 'whats-new';
 
 /** Whether this instance serves the content page at `slug`. */
 export function isContentPageShown(slug: ContentPageSlug): boolean {
@@ -72,7 +72,7 @@ export const DEFAULT_PUBLIC_CONFIG: PublicConfig = {
     inboundMail: false,
     calendarSources: true,
     holidayCalendars: true,
-    contentPages: ['terms', 'privacy', 'about', 'faq', 'whats-new'],
+    contentPages: ['terms', 'privacy', 'about', 'faq', 'assistants', 'whats-new'],
     delivery: { telegramBot: true, email: true, calendarFeed: true },
     connectedApps: false,
 };

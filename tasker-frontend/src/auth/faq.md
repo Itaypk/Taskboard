@@ -94,6 +94,8 @@ You can also connect with a token from Settings → Connections, which you choos
 for. For assistants that can run commands but don't use MCP, there's a ready-made
 [skill]({{APP_URL}}/external-api/SKILL.md) that works with the same token.
 
+The [assistant guide](/assistants) has the steps, and what to ask once it's connected.
+
 An assistant only reaches your own boards, and one connected over MCP sees nothing at all while
 the AI features are turned off in your settings.
 

@@ -664,6 +664,7 @@
     "backHome": "Back to {{appName}}",
     "aboutTitle": "About",
     "faqTitle": "Frequently asked questions",
+    "assistantsTitle": "Connect your AI assistant",
     "whatsNewTitle": "What's new",
     "englishOnly": "This page is available in English only.",
     "loadFailed": "Couldn't load this page. Check your connection and try again."
