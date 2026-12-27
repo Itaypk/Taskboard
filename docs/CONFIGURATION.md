@@ -63,6 +63,10 @@ instance.
 - `TASKER_LOCAL_USERS_FILE` — the same entries, one per line (`#` comments allowed), read from a file.
   Easier than the variable in Docker Compose, which would otherwise need every `$` in a hash
   doubled. Both sources may be combined; a username may appear only once.
+- `TASKER_LOCAL_USERS_LISTED` — whether the sign-in dialog shows the username/password form (default
+  `true`). With `false` the logins above still work, but the form appears only at `/?login=password`.
+  For an instance that is open to the public through other methods and needs a password account for
+  one outsider, such as an app directory's reviewer. It hides the form; it isn't access control.
 
 The login page reads which methods are on from the config inlined into `index.html` (also served
 as JSON at `GET /api/public/config`), so none of this needs a frontend rebuild. The startup log prints a one-line summary of the enabled sign-in methods

@@ -71,6 +71,7 @@ class McpServerConfiguration(
     @Bean
     fun legacyMcpTransport(): HttpServletStatelessServerTransport =
         HttpServletStatelessServerTransport.builder()
+            .jsonMapper(mcpJsonMapper())
             .messageEndpoint(ENDPOINT)
             .contextExtractor(McpCallerExtractor)
             .build()

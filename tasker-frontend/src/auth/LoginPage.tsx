@@ -42,6 +42,10 @@ function readLoginNoticeKey(): string | null {
     return null;
 }
 
+/** `/?login=password` opens the password form even where the instance doesn't list it (`TASKER_LOCAL_USERS_LISTED`). */
+function asksForPasswordForm(): boolean {
+    return new URLSearchParams(window.location.search).get('login') === 'password';
+}
 
 // The sandbox is the primary call-to-action, so its two expected failures deserve to say what
 // actually happened: 429 is the per-IP throttle (everyone behind one office/carrier gateway shares
@@ -64,7 +68,7 @@ export function LoginPage({ next, connecting = false }: { next?: string; connect
     // A failed Telegram/Google redirect lands on "/" with the modal closed — auto-open it to show the error.
     const initialNoticeKey = readLoginNoticeKey();
     const initialNotice = initialNoticeKey ? t(initialNoticeKey) : null;
-    const [modalOpen, setModalOpen] = useState(initialNotice != null);
+    const [modalOpen, setModalOpen] = useState(initialNotice != null || asksForPasswordForm());
     const [error, setError] = useState<string | null>(initialNotice);
     const [busy, setBusy] = useState(false);
     // Someone was signed in here and didn't sign out: their session ended on its own (#363).
@@ -426,7 +430,7 @@ function LoginModal({
                 {!config.registrationOpen && <p className={styles.modalSub}>{t('login.modal.subClosed')}</p>}
 
                 <div className={styles.channels}>
-                    {config.login.password && <PasswordForm />}
+                    {(config.login.password || asksForPasswordForm()) && <PasswordForm />}
 
                     {config.login.google && (
                         <a

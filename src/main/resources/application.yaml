@@ -158,6 +158,8 @@ tasker:
     local:
       users: ${TASKER_LOCAL_USERS:}
       users-file: ${TASKER_LOCAL_USERS_FILE:}
+      # false: the password form is only at /?login=password, not in the sign-in dialog.
+      listed: ${TASKER_LOCAL_USERS_LISTED:true}
   prometheus:
     username: ${TASKER_PROMETHEUS_USERNAME:prometheus}
     password: ${TASKER_PROMETHEUS_PASSWORD:prometheus-dev}

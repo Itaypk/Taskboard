@@ -1,6 +1,7 @@
 package dev.itayp.tasker.service
 
 import dev.itayp.tasker.channel.email.EmailProperties
+import dev.itayp.tasker.config.AuthProperties
 import dev.itayp.tasker.config.GoogleAuthProperties
 import dev.itayp.tasker.config.TelegramAuthProperties
 import org.springframework.stereotype.Component
@@ -16,6 +17,7 @@ class LoginMethods(
     private val googleAuthProperties: GoogleAuthProperties,
     private val emailProperties: EmailProperties,
     private val localLoginService: LocalLoginService,
+    private val authProperties: AuthProperties,
     private val registrationPolicy: RegistrationPolicy,
 ) {
     val telegram: Boolean get() = telegramAuthProperties.loginConfigured
@@ -26,6 +28,9 @@ class LoginMethods(
     val email: Boolean get() = emailProperties.enabled
 
     val password: Boolean get() = localLoginService.enabled
+
+    /** Whether the sign-in dialog offers [password]; an unlisted form is only at `/?login=password`. */
+    val passwordListed: Boolean get() = password && authProperties.local.listed
 
     val demo: Boolean get() = registrationPolicy.demoAvailable
 

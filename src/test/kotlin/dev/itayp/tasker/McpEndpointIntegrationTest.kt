@@ -158,6 +158,32 @@ class McpEndpointIntegrationTest(
     }
 
     @Test
+    fun `a malformed request is a plain JSON-RPC error, without a stack trace`() {
+        val token = mintToken(ApiTokenScope.READ)
+        fun post(body: String, accept: String) = rest.postForEntity(
+            "/mcp",
+            HttpEntity(
+                body,
+                HttpHeaders().apply {
+                    contentType = MediaType.APPLICATION_JSON
+                    set(HttpHeaders.ACCEPT, accept)
+                    setBearerAuth(token)
+                },
+            ),
+            String::class.java,
+        )
+
+        val unparseable = post("{", "application/json, text/event-stream")
+        val wrongAccept = post("{}", "application/json")
+
+        assertThat(unparseable.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(unparseable.body)
+            .isEqualTo("""{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid message format"}}""")
+        assertThat(wrongAccept.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(wrongAccept.body).contains("text/event-stream required").doesNotContain("stackTrace")
+    }
+
+    @Test
     fun `tools are listed by the token's scope, with every hint explicit`() {
         val read = toolNames(result(legacy(mintToken(ApiTokenScope.READ), "tools/list", emptyMap())))
         assertThat(read).containsExactlyInAnyOrder(

@@ -149,6 +149,19 @@ describe('LoginPage', () => {
         expect(passwordLogin).toHaveBeenCalledWith('alice', 's3cret');
     });
 
+    it('shows an unlisted password form only at its own address', () => {
+        const unlisted = { ...selfHosted, login: { ...selfHosted.login, password: false, google: true } };
+        withInlineConfig(unlisted);
+        renderPage();
+        fireEvent.click(screen.getByRole('button', { name: /^Log in/ }));
+        expect(screen.queryByLabelText('Username')).not.toBeInTheDocument();
+        cleanup();
+
+        window.history.replaceState(null, '', '/?login=password');
+        renderPage();
+        expect(screen.getByLabelText('Username')).toBeInTheDocument();
+    });
+
     it('names a wrong password', async () => {
         withInlineConfig(selfHosted);
         passwordLogin.mockRejectedValue(new ApiError({

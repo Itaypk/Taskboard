@@ -35,5 +35,11 @@ data class AuthProperties(
     data class LocalUsers(
         val users: List<String> = emptyList(),
         val usersFile: String = "",
+        /**
+         * Whether the sign-in dialog offers the password form. Off, these logins still work, but only
+         * from `/?login=password`: for an instance whose public signs in another way, and that needs
+         * a password account for one outsider (an app directory's reviewer).
+         */
+        val listed: Boolean = true,
     )
 }
