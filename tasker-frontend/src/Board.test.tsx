@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   deleteTask: vi.fn(),
   searchTasks: vi.fn(),
   fetchRecentlyDone: vi.fn(),
+  fetchMembers: vi.fn(),
 }));
 
 vi.mock('./api', async () => {
@@ -89,6 +90,22 @@ describe('Board: archived tasks', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
     fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'Delete task' })).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(screen.queryByText('Renew passport')).not.toBeInTheDocument());
+  });
+});
+
+describe('Board: menu', () => {
+  it('names shared and private boards, and refreshes the open-task counts when it opens', async () => {
+    const boards = (homeCount: number) => [
+      { id: 'board-1', name: 'Home', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 3, mascot: 'pineapple', openTaskCount: homeCount },
+      { id: 'board-2', name: 'Work', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple', openTaskCount: 1 },
+    ];
+    api.fetchMembers.mockResolvedValue([]);
+    api.fetchBoards.mockResolvedValueOnce(boards(5)).mockResolvedValue(boards(4));
+    render(<MemoryRouter><Board onSignOut={vi.fn()} /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: /Current board: Home/ }));
+
+    expect(await screen.findByRole('menuitemradio', { name: 'Home, 3 members, 4 open tasks' })).toBeChecked();
+    expect(screen.getByRole('menuitemradio', { name: 'Work, Private, 1 open task' })).not.toBeChecked();
   });
 });
 

@@ -18,16 +18,32 @@ interface BrandBoardProps {
   onDuplicate: () => void;
   /** Opens the export dialog on the active board. */
   onExport: () => void;
+  /** The menu is opening: a chance to refresh the task counts it shows. */
+  onOpen: () => void;
   /** Brand wordmark shown on the Dymo tape. */
   brandName?: string;
 }
 
-/** Small "shared" cue: a member count shown when a board has more than one member. */
-function SharedBadge({ count }: { count: number }) {
-  const { t } = useTranslation();
-  if (count <= 1) return null;
-  const label = t('brandBoard.members', { count });
-  return <span className={styles.sharedBadge} title={label} aria-label={label}>{count}</span>;
+const isShared = (board: Board) => board.memberCount > 1;
+
+/** Two people for a shared board, a lock for a private one: one person is too easy to mistake for two at this size. */
+function SharingIcon({ shared }: { shared: boolean }) {
+  return (
+    <svg className={styles.sharingIcon} width="15" height="13" viewBox="0 0 15 13" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden>
+      {shared ? (
+        <>
+          <circle cx="5.5" cy="3.7" r="2.4" />
+          <path d="M1 11.7c0-2.6 2-4.2 4.5-4.2s4.5 1.6 4.5 4.2" />
+          <path d="M10 1.5a2.4 2.4 0 0 1 0 4.4M11.7 7.9c1.4.6 2.3 1.9 2.3 3.8" />
+        </>
+      ) : (
+        <>
+          <rect x="3" y="5.5" width="9" height="6.5" rx="1.3" />
+          <path d="M5 5.5V3.8a2.5 2.5 0 0 1 5 0v1.7" />
+        </>
+      )}
+    </svg>
+  );
 }
 
 /**
@@ -83,6 +99,7 @@ export function BrandBoard({
   onOpenSettings,
   onDuplicate,
   onExport,
+  onOpen,
   brandName,
 }: BrandBoardProps) {
   const { t } = useTranslation();
@@ -107,6 +124,18 @@ export function BrandBoard({
   }, [open]);
 
   const activeBoard = boards.find(b => b.id === activeBoardId);
+  const membersLabel = (board: Board) =>
+    isShared(board) ? t('brandBoard.members', { count: board.memberCount }) : t('brandBoard.private');
+  // Spells out what the icon and the bare number stand for.
+  const describe = (board: Board) => [
+    board.name,
+    membersLabel(board),
+    ...(board.openTaskCount != null ? [t('brandBoard.openTasks', { count: board.openTaskCount })] : []),
+  ].join(', ');
+  const toggle = () => {
+    if (!open) onOpen();
+    setOpen(!open);
+  };
   const run = (action: () => void) => { setOpen(false); action(); };
 
   return (
@@ -117,15 +146,15 @@ export function BrandBoard({
         <button
           type="button"
           className={styles.label}
-          onClick={() => setOpen(o => !o)}
+          onClick={toggle}
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label={activeBoard ? t('brandBoard.currentBoard', { name: activeBoard.name }) : t('brandBoard.switchBoard')}
-          title={activeBoard?.name ?? t('brandBoard.switchBoard')}
+          title={activeBoard ? `${activeBoard.name}, ${membersLabel(activeBoard)}` : t('brandBoard.switchBoard')}
         >
+          {activeBoard && isShared(activeBoard) && <SharingIcon shared />}
           <span className={styles.labelName}>{activeBoard?.name ?? t('brandBoard.boardFallback')}</span>
           <span className={styles.labelInitials} aria-hidden>{boardInitials(activeBoard?.name)}</span>
-          {activeBoard && <SharedBadge count={activeBoard.memberCount} />}
           <ChevronIcon />
         </button>
 
@@ -153,11 +182,12 @@ export function BrandBoard({
                   aria-checked={board.id === activeBoardId}
                   className={`${styles.item} ${board.id === activeBoardId ? styles.itemActive : ''}`}
                   onClick={() => run(() => onSwitch(board.id))}
-                  title={board.name}
+                  aria-label={describe(board)}
+                  title={describe(board)}
                 >
-                  <span className={styles.itemDot} aria-hidden />
+                  <SharingIcon shared={isShared(board)} />
                   <span className={styles.itemName}>{board.name}</span>
-                  <SharedBadge count={board.memberCount} />
+                  {board.openTaskCount != null && <span className={styles.itemCount}>{board.openTaskCount}</span>}
                 </button>
               </li>
             ))}

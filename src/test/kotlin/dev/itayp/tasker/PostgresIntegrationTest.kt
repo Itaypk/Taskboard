@@ -520,6 +520,40 @@ class PostgresIntegrationTest(
     }
 
     @Test
+    fun `open-task counts match what the To Do view lists`() {
+        val userId = UUID.randomUUID()
+        userAuthService.ensureDevUser(userId, telegramId = System.nanoTime())
+        val home = boardMembershipService.resolveDefaultBoard(userId)
+        val work = boardService.createBoardForOwner(userId, "Work")
+        val empty = boardService.createBoardForOwner(userId, "Empty")
+        val category = categoryRepository.findAllByBoardId(work).first()
+        fun task(status: TaskStatus = TaskStatus.TODO, relevantFrom: LocalDate? = null) {
+            taskRepository.save(BacklogTaskEntity().apply {
+                boardId = work
+                title = boardCrypto.encrypt(work, "Counted")
+                this.status = status
+                this.relevantFrom = relevantFrom
+                this.category = category
+                sortKey = "a"
+                createdAt = Instant.now()
+            })
+        }
+        task()
+        task(relevantFrom = LocalDate.of(2020, 1, 1))
+        task(relevantFrom = LocalDate.of(2999, 1, 1))
+        task(status = TaskStatus.DONE)
+        task(status = TaskStatus.ARCHIVED)
+
+        val counts = backlogTaskService.countOpenTasksPerBoard(userId)
+
+        assertThat(counts[work]).isEqualTo(2)
+        assertThat(counts).doesNotContainKey(empty)
+        listOf(home, work).forEach { boardId ->
+            assertThat(counts[boardId] ?: 0).isEqualTo(backlogTaskService.getTasks(userId, boardId, TaskStatus.TODO).size)
+        }
+    }
+
+    @Test
     fun `task search spans boards and statuses, and lists the latest done tasks`() {
         val userId = UUID.randomUUID()
         userAuthService.ensureDevUser(userId, telegramId = System.nanoTime())

@@ -1,3 +1,8 @@
+## December 27, 2026
+
+### Open tasks on every board
+The board menu now shows how many open tasks each board has, and an icon tells shared boards from private ones.
+
 ## December 26, 2026
 
 ### Better lettering in Hebrew, Arabic and Russian

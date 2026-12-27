@@ -81,15 +81,18 @@ data class BoardResponse(
     val createdAt: String,
     val memberCount: Int,
     val mascot: String,
+    /** What the To Do view would show; null where the endpoint doesn't count (only the board list does). */
+    val openTaskCount: Int? = null,
 )
 
-fun BoardSummary.toResponse() = BoardResponse(
+fun BoardSummary.toResponse(openTaskCount: Int? = null) = BoardResponse(
     id = id.toString(),
     name = name,
     role = role.name,
     createdAt = createdAt.toString(),
     memberCount = memberCount,
     mascot = mascot,
+    openTaskCount = openTaskCount,
 )
 
 data class BoardMemberResponse(

@@ -240,11 +240,13 @@ export interface Board {
     memberCount: number;
     /** Cosmetic mascot id (see `mascots.ts`); always a known id. */
     mascot: string;
+    /** Tasks the "To do" filter would show. Only `fetchBoards` fills it in. */
+    openTaskCount?: number | null;
 }
 
 /** The user's boards, default board first (the backend orders by membership age). */
-export const fetchBoards = (): Promise<Board[]> =>
-    apiRequest('/boards');
+export const fetchBoards = (config?: RequestConfig): Promise<Board[]> =>
+    apiRequest('/boards', {}, config);
 
 export const createBoard = (name: string): Promise<Board> =>
     apiRequest('/boards', { method: 'POST', ...jsonBody({ name }) });
