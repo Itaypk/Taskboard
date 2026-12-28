@@ -166,8 +166,8 @@ these in `MASCOTS`/`BoardMascot`; they are celebration assets, not a board masco
   for the mobile breakpoint (see step 4). Supports `--height`, `--quality`.
 - **`make-favicon.py`** — takes a square-ish app-icon concept on a white background,
   crops tight and fades the backdrop to transparency, and writes the full favicon set
-  (`favicon.ico`, `favicon-{16,32,48}x{16,32,48}.png`), the opaque `apple-touch-icon.png`,
-  and the opaque `icon-{192,512}x{192,512}.png` pair referenced by `public/manifest.json`
+  (`favicon.ico`, `favicon-{16,32,48}x{16,32,48}.png`), the opaque, cream-backed
+  `apple-touch-icon.png`, and the transparent `icon-{192,512}x{192,512}.png` pair referenced by `public/manifest.json`
   — all from one source image, so regenerating the icon regenerates every size together.
 - **`i18n-inventory.mjs`** — heuristic scan of `tasker-frontend/src/**/*.tsx` for hardcoded
   user-facing strings, sized per component. Feeds `../docs/archive/I18N-INVENTORY.md` (the i18n
