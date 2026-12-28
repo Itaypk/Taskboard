@@ -13,6 +13,8 @@ data class BoardSummary(
     val memberCount: Int = 1,
     /** Cosmetic mascot id (see [BoardMascot]); always a canonical id, never null. */
     val mascot: String = BoardMascot.DEFAULT.id,
+    /** Whether this is the member's default board, where tasks that don't name a board land. */
+    val isDefault: Boolean = false,
 )
 
 /** One member of a board, with a server-resolved display name (see [dev.itayp.tasker.service.MemberDisplayNameResolver]). */

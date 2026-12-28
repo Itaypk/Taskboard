@@ -242,7 +242,7 @@ Each task line may carry annotations after the title:
 
 ## Categories (for `create_task`)
 
-If the user has more than one board, categories are grouped per board with that board's `board_id`. A new task goes to the default board unless you pass `board_id` to `create_task`; the `category_id` you choose must belong to that board.
+If the categories are grouped under board headers, each header carries that board's `board_id`. A new task goes to the board marked default unless you pass `board_id` to `create_task`; if no board is marked default, always pass `board_id`. The `category_id` you choose must belong to that board.
 
 {{categories}}
 

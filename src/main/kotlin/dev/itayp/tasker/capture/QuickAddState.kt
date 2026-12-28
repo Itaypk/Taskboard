@@ -38,6 +38,11 @@ sealed interface QuickAddState {
          * and it is re-read off every fresh draft, so an adjustment can turn it on or off.
          */
         val planThisWeek: Boolean = false,
+        /**
+         * The board the card was drafted for. The user's default board can change while the card
+         * waits, and the draft's category only exists on this one.
+         */
+        val boardId: UUID? = null,
     ) : QuickAddState
 
     /** The user tapped "Adjust"; waiting for them to say what to change. */
@@ -46,6 +51,8 @@ sealed interface QuickAddState {
         val originalRequest: String,
         val clarifications: List<ClarificationExchange>,
         override val createdAt: Instant,
+        /** As in [AwaitingConfirmation.boardId]. */
+        val boardId: UUID? = null,
     ) : QuickAddState
 
     /**

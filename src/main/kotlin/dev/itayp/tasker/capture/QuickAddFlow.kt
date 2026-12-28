@@ -267,14 +267,18 @@ class QuickAddFlow(
                 beginFromMedia(userId, channel, inbound.attachments, inbound.caption, boardId)
             } else when (state) {
                 is QuickAddState.AwaitingDescription -> onDescription(userId, channel, inbound, boardId)
-                is QuickAddState.AwaitingConfirmation -> onConfirmation(userId, channel, state, inbound, boardId)
-                is QuickAddState.AwaitingAdjustment -> onAdjustment(userId, channel, state, inbound, boardId)
+                is QuickAddState.AwaitingConfirmation -> onConfirmation(userId, channel, state, inbound, boardId ?: draftedBoard(userId, state.boardId))
+                is QuickAddState.AwaitingAdjustment -> onAdjustment(userId, channel, state, inbound, boardId ?: draftedBoard(userId, state.boardId))
                 is QuickAddState.AwaitingClarification -> onClarification(userId, channel, state, inbound, boardId)
                 // Handled above; listed so this stays exhaustive.
                 is QuickAddState.AwaitingPlanDay, is QuickAddState.AwaitingPlanTime -> null
             }
         )
     }
+
+    /** The board a waiting draft was made for, unless the user has since lost it. */
+    private fun draftedBoard(userId: UUID, boardId: UUID?): UUID? =
+        boardId?.takeIf { boardMembershipService.isMember(userId, it) }
 
     private fun onDescription(
         userId: UUID,
@@ -307,7 +311,7 @@ class QuickAddFlow(
                 }
                 OPTION_ADJUST -> {
                     channel.send(ChannelMessage.Text(msg(userId, "quickadd.adjust.prompt")))
-                    QuickAddState.AwaitingAdjustment(state.items, state.originalRequest, state.clarifications, now())
+                    QuickAddState.AwaitingAdjustment(state.items, state.originalRequest, state.clarifications, now(), state.boardId)
                 }
                 else -> { renderCard(userId, channel, state.items, boardId); state }
             }
@@ -413,6 +417,7 @@ class QuickAddFlow(
                     renderCard(userId, channel, validated, boardId)
                     QuickAddState.AwaitingConfirmation(
                         validated, op.originalRequest, op.clarifications, now(), outcome.planThisWeek,
+                        boardId = boardId ?: boardMembershipService.resolveDefaultBoard(userId),
                     )
                 }
             },

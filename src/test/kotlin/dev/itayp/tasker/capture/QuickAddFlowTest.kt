@@ -759,6 +759,20 @@ class QuickAddFlowTest {
         )
 
     @Test
+    fun `a waiting draft saves to the board it was made for after the default board changes`() {
+        val draftedOn = UUID.randomUUID()
+        whenever(boardMembershipService.isMember(userId, draftedOn)).thenReturn(true)
+        val created: BacklogTask = mock()
+        whenever(created.id).thenReturn(UUID.randomUUID())
+        whenever(created.title).thenReturn("Buy milk")
+        whenever(backlogTaskService.createTask(eq(userId), eq(draftedOn), any())).thenReturn(created)
+
+        advance(confirmation(listOf(taskItem())).copy(boardId = draftedOn), ChannelInbound.Selection(QuickAddFlow.OPTION_SAVE))
+
+        verify(backlogTaskService).createTask(eq(userId), eq(draftedOn), any())
+    }
+
+    @Test
     fun `saving a task the user asked for this week offers a day in the plan`() {
         stubCreatedTask()
         stubCurrentPlan()
