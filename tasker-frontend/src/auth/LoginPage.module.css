@@ -228,6 +228,11 @@
   max-width: 480px;
 }
 
+/* `/connect`: the sign-in methods sit on the note itself, so the title gives them room. */
+.connectH1 { font-size: 40px; line-height: 1.05; margin-block-end: 14px; }
+.connectMethods { max-width: 400px; }
+.connectMethods .fine { text-align: start; color: var(--cb-ink-soft); }
+
 .ctaRow {
   display: flex;
   align-items: center;
@@ -599,5 +604,6 @@
   .copyright { display: none; }
   .heroSticky { padding: 28px 26px; }
   .heroH1 { font-size: 44px; }
+  .connectH1 { font-size: 34px; }
   .modal { padding: 28px 22px 22px; }
 }

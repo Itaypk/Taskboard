@@ -414,9 +414,10 @@
     "loading": "Loading…",
     "tag": "Connect an app",
     "signIn": {
-      "title": "Sign in to connect an app to {{appName}}",
-      "body": "Sign in to continue.",
-      "newAccount": "No account yet? Signing in creates one."
+      "title": "Connect your AI app to {{appName}}",
+      "body": "{{appName}} is a personal task manager and weekly planner.",
+      "orRegister": "Sign in or create a free account to start.",
+      "existingOnly": "Sign in to start."
     },
     "gone": {
       "title": "This request has expired",

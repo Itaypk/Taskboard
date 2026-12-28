@@ -223,24 +223,44 @@ describe('LoginPage', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    it('says why on the way to connecting an app, without the sandbox or the pitch', async () => {
-        withInlineConfig({ ...selfHosted, login: { ...selfHosted.login, demo: true } });
+    const renderConnecting = () =>
         render(<MemoryRouter><LoginPage next="/oauth2/authorize?client_id=x" connecting /></MemoryRouter>);
 
-        expect(screen.getByRole('heading', { level: 1, name: 'Sign in to connect an app to Acme Tasks' })).toBeInTheDocument();
+    it('says why on the way to connecting an app, without the sandbox or the pitch', () => {
+        withInlineConfig({ ...selfHosted, login: { ...selfHosted.login, demo: true } });
+        renderConnecting();
+
+        expect(screen.getByRole('heading', { level: 1, name: 'Connect your AI app to Acme Tasks' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Start now/i })).not.toBeInTheDocument();
         expect(screen.queryAllByRole('heading', { level: 2 })).toHaveLength(0);
-        fireEvent.click(screen.getByRole('button', { name: /^Sign in/ }));
-        expect(await screen.findByLabelText('Username')).toBeInTheDocument();
         // Password users can't register, so nobody is promised an account.
-        expect(screen.queryByText(/No account yet/)).not.toBeInTheDocument();
+        expect(screen.getByText('Acme Tasks is a personal task manager and weekly planner. Sign in to start.')).toBeInTheDocument();
     });
 
-    it('tells a newcomer on the way to connecting that signing in creates an account', () => {
-        withInlineConfig({ ...selfHosted, registrationOpen: true, login: { ...selfHosted.login, email: true } });
-        render(<MemoryRouter><LoginPage next="/oauth2/authorize?client_id=x" connecting /></MemoryRouter>);
+    it('offers the sign-in methods on the connect page itself, returning to the authorization', () => {
+        withInlineConfig({
+            ...selfHosted,
+            registrationOpen: true,
+            login: { telegram: true, google: true, email: true, password: true, demo: false },
+        });
+        renderConnecting();
 
-        expect(screen.getByText('Sign in to continue. No account yet? Signing in creates one.')).toBeInTheDocument();
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Log in/ })).not.toBeInTheDocument();
+        for (const name of [/Google/, /Telegram/]) {
+            const href = screen.getByRole('link', { name }).getAttribute('href')!;
+            expect(new URL(href, 'http://localhost').searchParams.get('next')).toBe('/oauth2/authorize?client_id=x');
+        }
+        expect(screen.getByLabelText('Username')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /email/i }));
+        expect(screen.getByLabelText('Email address')).toBeInTheDocument();
+    });
+
+    it('invites a newcomer on the way to connecting to create an account', () => {
+        withInlineConfig({ ...selfHosted, registrationOpen: true, login: { ...selfHosted.login, email: true } });
+        renderConnecting();
+
+        expect(screen.getByText(/Sign in or create a free account to start\./)).toBeInTheDocument();
     });
 
     it('keeps the hosted landing page when there is no usable inline config', () => {
@@ -279,7 +299,7 @@ describe('LoginPage', () => {
         it('leaves the note out on the way to connecting an app', () => {
             withInlineConfig(hosted);
             remember({ method: 'google', claimed: true });
-            render(<MemoryRouter><LoginPage next="/oauth2/authorize?client_id=x" connecting /></MemoryRouter>);
+            renderConnecting();
 
             expect(screen.queryByText(/your session ended/i)).toBeNull();
         });
