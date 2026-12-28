@@ -43,6 +43,6 @@ class ExternalBoardController(
     fun listTags(
         @AuthenticationPrincipal principal: TaskerPrincipal,
         @RequestParam(required = false) board: String?,
-    ): ResponseEntity<List<ExternalTagResponse>> =
+    ): ResponseEntity<List<ExternalBoardTagResponse>> =
         ResponseEntity.ok(operations.listTags(principal.userId, board, ReadableBoards.ALL))
 }

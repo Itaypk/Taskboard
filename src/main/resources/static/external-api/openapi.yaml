@@ -98,7 +98,7 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/Tag" }
+                items: { $ref: "#/components/schemas/BoardTag" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
   /api/external/v1/tasks:
@@ -445,6 +445,16 @@ components:
         label: { type: string }
         colorId: { type: string }
 
+    BoardTag:
+      type: object
+      description: A tag with its board. Two boards may each have a tag with the same label.
+      required: [id, boardId, label, colorId]
+      properties:
+        id: { type: string, format: uuid }
+        boardId: { type: string, format: uuid }
+        label: { type: string }
+        colorId: { type: string }
+
     Tag:
       type: object
       required: [id, label, colorId]
@@ -481,6 +491,9 @@ components:
           description: When true the task is excluded from every AI read path, this API included.
         createdAt: { type: string, format: date-time }
         updatedAt: { type: [string, "null"], format: date-time }
+        recurrence:
+          description: The repeat rule, or null for a one-time task.
+          oneOf: [{ $ref: "#/components/schemas/Recurrence" }, { type: "null" }]
         version:
           type: integer
           description: Increases on every change to the task. Send it as `If-Match` on `PATCH` to refuse a stale write.
@@ -496,6 +509,24 @@ components:
         truncated:
           type: boolean
           description: True when results were cut off by `limit` — narrow the query or page with `offset`.
+
+    Recurrence:
+      type: object
+      description: |
+        A repeat rule. Shapes: `{kind: EVERY_N_DAYS | EVERY_N_MONTHS, every}`, `{kind: WEEKLY, day: 1-7}`
+        (1 = Monday), `{kind: MONTHLY, day: 1-31}`, `{kind: YEARLY, month, day}`. The task's `relevantFrom`
+        is its next occurrence, and its `deadline` always comes from `dueWithinDays`.
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [EVERY_N_DAYS, EVERY_N_MONTHS, WEEKLY, MONTHLY, YEARLY] }
+        every: { type: [integer, "null"], minimum: 1 }
+        day: { type: [integer, "null"], minimum: 1, maximum: 31 }
+        month: { type: [integer, "null"], minimum: 1, maximum: 12 }
+        dueWithinDays:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 365
+          description: Days after each occurrence that it's due. Without it there is no deadline.
 
     CreateTaskRequest:
       type: object
@@ -513,8 +544,8 @@ components:
         description: { type: string, maxLength: 5000 }
         url: { type: string, maxLength: 2000 }
         priority: { type: string, enum: [low, medium, high] }
-        deadline: { type: string, description: "YYYY-MM-DD" }
-        estimatedMinutes: { type: integer }
+        deadline: { type: string, description: "YYYY-MM-DD. Refused on a repeating task; use `recurrence.dueWithinDays`." }
+        estimatedMinutes: { type: integer, minimum: 1 }
         tags:
           type: array
           items: { type: string }
@@ -523,6 +554,7 @@ components:
             created with an auto-assigned color.
         relevantFrom: { type: string, description: "YYYY-MM-DD" }
         hiddenFromAssistant: { type: boolean, default: false }
+        recurrence: { $ref: "#/components/schemas/Recurrence" }
 
     UpdateTaskRequest:
       type: object
@@ -534,8 +566,8 @@ components:
         description: { type: string, maxLength: 5000 }
         url: { type: string, maxLength: 2000 }
         priority: { type: string, enum: [low, medium, high] }
-        deadline: { type: string, description: "YYYY-MM-DD" }
-        estimatedMinutes: { type: integer }
+        deadline: { type: string, description: "YYYY-MM-DD. Refused on a repeating task; use `recurrence.dueWithinDays`." }
+        estimatedMinutes: { type: integer, minimum: 1 }
         status:
           type: string
           enum: [todo, done, archived]
@@ -547,11 +579,14 @@ components:
           description: Replaces the task's tags entirely. Omit to leave them alone.
         relevantFrom: { type: string, description: "YYYY-MM-DD" }
         hiddenFromAssistant: { type: boolean }
+        recurrence:
+          description: Replaces the whole rule. Clear `recurrence` to stop repeating.
+          allOf: [{ $ref: "#/components/schemas/Recurrence" }]
         clear:
           type: array
           items:
             type: string
-            enum: [description, url, priority, deadline, estimatedMinutes, relevantFrom, tags]
+            enum: [description, url, priority, deadline, estimatedMinutes, relevantFrom, tags, recurrence]
           description: 'Fields to unset, e.g. {"clear": ["deadline"]}.'
 
     WeekPlan:

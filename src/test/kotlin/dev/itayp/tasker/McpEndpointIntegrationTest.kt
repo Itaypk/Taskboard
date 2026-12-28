@@ -251,6 +251,32 @@ class McpEndpointIntegrationTest(
     }
 
     @Test
+    fun `a value that can't be stored as sent is refused on either protocol, not altered or a server fault`() {
+        val token = mintToken(ApiTokenScope.WRITE)
+        fun create(vararg arguments: Pair<String, Any?>): List<JsonNode> {
+            val params = mapOf("name" to "create_task", "arguments" to mapOf("title" to "x", *arguments))
+            return listOf(
+                result(legacy(token, "tools/call", params)),
+                result(modern(token, "tools/call", params, name = "create_task")),
+            )
+        }
+
+        listOf(
+            "estimatedMinutes" to -5,
+            "estimatedMinutes" to 1.5,
+            "deadline" to "2027-02-30",
+        ).forEach { (field, value) ->
+            assertThat(create(field to value)).allSatisfy { refused ->
+                assertThat(refused["isError"].asBoolean()).isTrue()
+                assertThat(refused["content"][0]["text"].asString()).contains(field)
+            }
+        }
+        assertThat(create("estimatedMinutes" to 30.0)).allSatisfy { created ->
+            assertThat(created["structuredContent"]["estimatedMinutes"].asInt()).isEqualTo(30)
+        }
+    }
+
+    @Test
     fun `an update from a stale version saves nothing and says how to recover`() {
         val token = mintToken(ApiTokenScope.WRITE)
         val task = result(legacy(token, "tools/call", mapOf("name" to "create_task", "arguments" to mapOf("title" to "Versioned"))))["structuredContent"]

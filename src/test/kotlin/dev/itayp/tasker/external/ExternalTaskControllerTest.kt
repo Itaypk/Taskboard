@@ -48,6 +48,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 /**
@@ -616,6 +617,72 @@ class ExternalTaskControllerTest(@Autowired val mockMvc: MockMvc) {
         )
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.detail").value(containsString("http://")))
+    }
+
+    @Test
+    fun `PATCH rejects values that can't be stored as sent, naming the field`() {
+        whenever(backlogTaskService.findTask(userId, taskId)).thenReturn(aTask())
+
+        mapOf(
+            """{"estimatedMinutes":-5}""" to "'estimatedMinutes' must be at least 1",
+            """{"estimatedMinutes":0}""" to "'estimatedMinutes' must be at least 1",
+            """{"estimatedMinutes":1.5}""" to "'estimatedMinutes' must be a whole number",
+            """{"recurrence":{"kind":"WEEKLY","day":1.5}}""" to "'day' must be a whole number",
+            """{"deadline":"2027-02-30"}""" to "'deadline' is not a real date",
+            """{"relevantFrom":"2027-13-01"}""" to "'relevantFrom' is not a real date",
+            """{"title":"  "}""" to "'title' must not be blank",
+        ).forEach { (body, detail) ->
+            mockMvc.perform(
+                patch("$basePath/$taskId").with(authentication(auth)).contentType(MediaType.APPLICATION_JSON).content(body)
+            )
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.detail").value(containsString(detail)))
+        }
+    }
+
+    @Test
+    fun `PATCH refuses a deadline on a repeating task instead of dropping it`() {
+        stubBoards()
+        val recurring = aTask().copy(
+            recurrence = TaskRecurrence(RecurrenceKind.WEEKLY, day = 3, dueWithinDays = 2),
+            deadline = LocalDate.parse("2027-01-08"),
+        )
+        whenever(backlogTaskService.findTask(userId, taskId)).thenReturn(recurring)
+        whenever(backlogTaskService.updateTask(eq(userId), eq(boardId), eq(taskId), any())).thenReturn(recurring)
+        fun send(body: String) = mockMvc.perform(
+            patch("$basePath/$taskId").with(authentication(auth)).contentType(MediaType.APPLICATION_JSON).content(body)
+        )
+
+        listOf(
+            """{"deadline":"2027-01-20"}""",
+            """{"deadline":"2027-01-08","relevantFrom":"2027-01-13"}""",
+            """{"deadline":"2027-01-20","recurrence":{"kind":"WEEKLY","day":4}}""",
+            """{"clear":["deadline"]}""",
+        ).forEach {
+            send(it).andExpect(status().isBadRequest).andExpect(jsonPath("$.detail").value(containsString("dueWithinDays")))
+        }
+        verify(backlogTaskService, never()).updateTask(any(), any(), any(), any())
+
+        listOf(
+            """{"deadline":"2027-01-08","title":"Same deadline"}""",
+            """{"deadline":"2027-01-20","clear":["recurrence"]}""",
+            """{"clear":["deadline"],"recurrence":{"kind":"WEEKLY","day":3}}""",
+        ).forEach { send(it).andExpect(status().isOk) }
+    }
+
+    @Test
+    fun `POST refuses a deadline together with a repeat rule`() {
+        stubBoards()
+        whenever(categoryService.getCategories(userId, boardId)).thenReturn(listOf(aTask().category))
+
+        mockMvc.perform(
+            post(basePath)
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"title":"x","boardId":"$boardId","deadline":"2027-01-20","recurrence":{"kind":"WEEKLY","day":3}}""")
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.detail").value(containsString("dueWithinDays")))
     }
 
     // --- Create ---

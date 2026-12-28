@@ -20,6 +20,7 @@ import dev.itayp.tasker.service.TaskEditConflictException
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
+import java.time.LocalDate
 import java.util.UUID
 
 /**
@@ -174,9 +175,11 @@ class ExternalTaskOperations(
                 badRequest("Unknown priority '$it'. Allowed: ${TaskPriority.allowedValues.joinToString()}.")
             }
         }
+        validateEstimate(request.estimatedMinutes)
         validateDate(request.deadline, "deadline")
         validateDate(request.relevantFrom, "relevantFrom")
         validateRecurrence(request.recurrence)
+        if (request.recurrence != null && !request.deadline.isNullOrBlank()) badRequest(DEADLINE_WITH_RECURRENCE)
         validateUrl(request.url)
 
         val created = backlogTaskService.createTask(
@@ -225,6 +228,8 @@ class ExternalTaskOperations(
             throw StaleTaskVersionException(id, current.version)
         }
 
+        if (request.title != null && request.title.isBlank()) badRequest("'title' must not be blank.")
+
         val clear = request.clear.orEmpty().map { it.trim() }.toSet()
         val unknownClear = clear - ExternalUpdateTaskRequest.CLEARABLE_FIELDS
         if (unknownClear.isNotEmpty()) {
@@ -244,9 +249,11 @@ class ExternalTaskOperations(
                 "Unknown status '$it'. Allowed: ${TaskStatus.entries.joinToString { s -> s.name.lowercase() }}.",
             )
         } ?: current.status
+        validateEstimate(request.estimatedMinutes)
         validateDate(request.deadline, "deadline")
         validateDate(request.relevantFrom, "relevantFrom")
         validateRecurrence(request.recurrence)
+        validateDeadlineAgainstRule(request, clear, current)
         request.url?.let { validateUrl(it, current.url) }
 
         val categoryId = if (request.categoryId != null) {
@@ -374,7 +381,38 @@ class ExternalTaskOperations(
         TaskStatus.entries.find { it.name.equals(raw, ignoreCase = true) }
 
     private fun validateDate(raw: String?, field: String) {
-        if (!raw.isNullOrBlank() && !DATE_PATTERN.matches(raw)) badRequest("'$field' must be YYYY-MM-DD.")
+        if (raw.isNullOrBlank()) return
+        if (!DATE_PATTERN.matches(raw)) badRequest("'$field' must be YYYY-MM-DD.")
+        if (runCatching { LocalDate.parse(raw) }.isFailure) badRequest("'$field' is not a real date: $raw.")
+    }
+
+    /**
+     * A recurring task's deadline is always derived from its rule, and the service ignores any other.
+     * So a deadline the caller asked for, or asked to clear, is refused rather than dropped. Sending
+     * back the deadline it already has, with the schedule untouched, asks for nothing and is fine.
+     */
+    private fun validateDeadlineAgainstRule(request: ExternalUpdateTaskRequest, clear: Set<String>, current: BacklogTask) {
+        val rule = if ("recurrence" in clear) null else request.recurrence ?: current.recurrence?.toInput()
+        if (rule == null) return
+        if ("deadline" in clear) {
+            if (rule.dueWithinDays != null) {
+                badRequest(
+                    "This task repeats, and its deadline comes from recurrence.dueWithinDays. To remove it, " +
+                        "send the 'recurrence' again without dueWithinDays.",
+                )
+            }
+            return
+        }
+        if (request.deadline.isNullOrBlank()) return
+        val scheduleUntouched = request.recurrence == null && request.relevantFrom == null && "relevantFrom" !in clear
+        if (scheduleUntouched && request.deadline == current.deadline?.toString()) return
+        badRequest(DEADLINE_WITH_RECURRENCE)
+    }
+
+    private fun validateEstimate(minutes: Int?) {
+        if (minutes != null && minutes < 1) {
+            badRequest("'estimatedMinutes' must be at least 1. For no estimate, leave it out when creating, or clear it when updating.")
+        }
     }
 
     /**
@@ -409,6 +447,10 @@ class ExternalTaskOperations(
         const val DEFAULT_LIMIT = 50
         const val MAX_LIMIT = 200
         val STATUS_VALUES = listOf("todo", "done", "archived", "all")
+        private const val DEADLINE_WITH_RECURRENCE =
+            "A repeating task can't have its own 'deadline': each occurrence is due recurrence.dueWithinDays days " +
+                "after it starts, and 'relevantFrom' sets when the next one starts. Use those instead, or leave " +
+                "'recurrence' out for a one-time task."
         private val DATE_PATTERN = Regex("""^\d{4}-\d{2}-\d{2}$""")
     }
 }

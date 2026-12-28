@@ -2,8 +2,10 @@ package dev.itayp.tasker.external
 
 import dev.itayp.tasker.calendar.CalendarDelivery
 import dev.itayp.tasker.config.SecurityConfiguration
+import dev.itayp.tasker.model.BacklogTaskTag
 import dev.itayp.tasker.model.BoardRole
 import dev.itayp.tasker.model.BoardSummary
+import dev.itayp.tasker.model.TagColor
 import dev.itayp.tasker.model.UserSettings
 import dev.itayp.tasker.security.ApiTokenAuthenticationFilter
 import dev.itayp.tasker.security.TaskerPrincipal
@@ -122,6 +124,20 @@ class ExternalBoardControllerTest(@Autowired val mockMvc: MockMvc) {
 
         mockMvc.perform(get("/api/external/v1/categories").with(authentication(readAuth)))
             .andExpect(status().isOk)
+    }
+
+    @Test
+    fun `tags carry their board, so the same label on two boards can be told apart`() {
+        whenever(boardService.listBoardsForUser(userId)).thenReturn(boards())
+        for (board in listOf(boardId, otherBoardId)) {
+            whenever(tagService.getTags(userId, board))
+                .thenReturn(listOf(BacklogTaskTag(UUID.randomUUID(), board, "deep-work", TagColor.SAGE, null)))
+        }
+
+        mockMvc.perform(get("/api/external/v1/tags").with(authentication(readAuth)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].boardId").value(boardId.toString()))
+            .andExpect(jsonPath("$[1].boardId").value(otherBoardId.toString()))
     }
 
     @Test
