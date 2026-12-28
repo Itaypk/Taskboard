@@ -126,9 +126,11 @@ export function BrandBoard({
   const activeBoard = boards.find(b => b.id === activeBoardId);
   const membersLabel = (board: Board) =>
     isShared(board) ? t('brandBoard.members', { count: board.memberCount }) : t('brandBoard.private');
+  const showsDefault = (board: Board) => board.isDefault && boards.length > 1;
   // Spells out what the icon and the bare number stand for.
   const describe = (board: Board) => [
     board.name,
+    ...(showsDefault(board) ? [t('brandBoard.defaultBoard')] : []),
     membersLabel(board),
     ...(board.openTaskCount != null ? [t('brandBoard.openTasks', { count: board.openTaskCount })] : []),
   ].join(', ');
@@ -187,6 +189,7 @@ export function BrandBoard({
                 >
                   <SharingIcon shared={isShared(board)} />
                   <span className={styles.itemName}>{board.name}</span>
+                  {showsDefault(board) && <span className={styles.defaultTag}>{t('brandBoard.default')}</span>}
                   {board.openTaskCount != null && <span className={styles.itemCount}>{board.openTaskCount}</span>}
                 </button>
               </li>

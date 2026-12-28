@@ -252,17 +252,19 @@ class WeeklyPlanningPromptAssembler(
     }
 
     /**
-     * Categories for `create_task`. With a single board, a flat list as before. With several, the
-     * list is grouped under a board header carrying the `board_id` so the model can target a board
-     * via `create_task(board_id=…)`; the first board is the default (used when `board_id` is omitted).
+     * Categories for `create_task`. When the default board is the only one, a flat list.
+     * Otherwise the list is grouped under a board header carrying the `board_id` so the model can
+     * target a board via `create_task(board_id=…)`; the default board (used when `board_id` is
+     * omitted) is marked. It is missing from [boards] when it is closed to AI, and then every task
+     * needs a `board_id`.
      */
     private fun renderCategoriesForBoards(userId: UUID, boards: List<BoardSummary>): String {
-        if (boards.size <= 1) {
-            val boardId = boards.firstOrNull()?.id ?: return "_(none)_"
-            return renderCategoryLines(categoryService.getCategories(userId, boardId))
+        if (boards.isEmpty()) return "_(none)_"
+        boards.singleOrNull()?.takeIf { it.isDefault }?.let {
+            return renderCategoryLines(categoryService.getCategories(userId, it.id))
         }
-        return boards.withIndex().joinToString("\n\n") { (i, board) ->
-            val header = "Board \"${board.name}\" (board_id: ${board.id})${if (i == 0) " — default" else ""}"
+        return boards.joinToString("\n\n") { board ->
+            val header = "Board \"${board.name}\" (board_id: ${board.id})${if (board.isDefault) " — default" else ""}"
             "$header\n" + renderCategoryLines(categoryService.getCategories(userId, board.id))
         }
     }

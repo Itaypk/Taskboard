@@ -1196,7 +1196,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
         open={boardSettingsOpen}
         board={activeBoard}
         currentUserId={currentUserId}
-        canDelete={boards.length > 1}
+        hasOtherBoards={boards.length > 1}
         canInvite={claimed}
         onSaveAccount={() => { setBoardSettingsOpen(false); setSaveAccountOpen(true); }}
         initialTab={boardSettingsTab}

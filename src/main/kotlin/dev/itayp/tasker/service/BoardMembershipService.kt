@@ -1,7 +1,9 @@
 package dev.itayp.tasker.service
 
+import dev.itayp.tasker.jpa.BoardMembershipEntity
 import dev.itayp.tasker.model.BoardRole
 import dev.itayp.tasker.repository.BoardMembershipRepository
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -22,27 +24,38 @@ import java.util.UUID
 class BoardMembershipService(
     private val boardMembershipRepository: BoardMembershipRepository,
 ) {
+    private val log = LoggerFactory.getLogger(BoardMembershipService::class.java)
 
     /**
-     * The user's default board: the oldest membership (`joined_at`, tie-broken by board id) — the
-     * same ordering [BoardService.listBoardsForUser] surfaces first. Used by channel-less task
+     * The user's default board: the one they chose, else the oldest membership — first in
+     * [DEFAULT_FIRST], the ordering [BoardService.listBoardsForUser] shares. Used by channel-less task
      * writes that don't carry a board (the planner's create-task tool, demo seeding). Throws if the
      * user has no board (registration always creates one).
      */
     @Transactional(readOnly = true)
     fun resolveDefaultBoard(userId: UUID): UUID {
         return boardMembershipRepository.findAllByUserId(userId)
-            .minWithOrNull(compareBy({ it.joinedAt }, { it.boardId }))
+            .minWithOrNull(DEFAULT_FIRST)
             ?.boardId
             ?: throw IllegalStateException("User $userId has no board")
     }
 
-    /** All board ids the user belongs to, default (oldest) first. For read paths that aggregate across boards. */
+    /** All board ids the user belongs to, default first. For read paths that aggregate across boards. */
     @Transactional(readOnly = true)
     fun listBoardIds(userId: UUID): List<UUID> =
         boardMembershipRepository.findAllByUserId(userId)
-            .sortedWith(compareBy({ it.joinedAt }, { it.boardId }))
+            .sortedWith(DEFAULT_FIRST)
             .mapNotNull { it.boardId }
+
+    /** Makes [boardId] the user's default board. Any member may: the choice is theirs alone, also on a shared board. */
+    @Transactional
+    fun setDefaultBoard(userId: UUID, boardId: UUID) {
+        requireMember(userId, boardId)
+        val memberships = boardMembershipRepository.findAllByUserId(userId)
+        memberships.forEach { it.chosenAsDefault = it.boardId == boardId }
+        boardMembershipRepository.saveAll(memberships)
+        log.info("Board {} set as the default board", boardId)
+    }
 
     /**
      * Board ids the user OWNs. Backs owner-scoped policies (auto-archive — Decision 10), so a member
@@ -65,6 +78,12 @@ class BoardMembershipService(
         val membership = boardMembershipRepository.findByUserIdAndBoardId(userId, boardId)
             ?: throw BoardAccessDeniedException(userId, boardId)
         return membership.role!!
+    }
+
+    companion object {
+        /** Orders one user's memberships: the default board they chose, then oldest first (tie-broken by board id). */
+        val DEFAULT_FIRST: Comparator<BoardMembershipEntity> =
+            compareBy({ !it.chosenAsDefault }, { it.joinedAt }, { it.boardId })
     }
 }
 

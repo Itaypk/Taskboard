@@ -176,6 +176,16 @@
   color: #b91c1c;
 }
 
+.defaultTag {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid var(--paper-border-2);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
 /* Open tasks on the board. Plain text rather than a badge, which would read as unread notifications. */
 .itemCount {
   flex: none;

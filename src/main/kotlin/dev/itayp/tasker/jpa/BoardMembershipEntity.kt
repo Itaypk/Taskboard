@@ -33,4 +33,8 @@ class BoardMembershipEntity {
 
     @Column(name = "joined_at", nullable = false)
     var joinedAt: Instant? = null
+
+    /** The user chose this board as their default. At most one per user; none means the oldest membership. */
+    @Column(name = "is_default", nullable = false)
+    var chosenAsDefault: Boolean = false
 }

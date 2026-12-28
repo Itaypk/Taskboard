@@ -4,6 +4,12 @@
   margin: 0 0 10px;
 }
 
+.defaultHint {
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin: 8px 0 0;
+}
+
 .muted {
   color: var(--ink-soft);
   font-size: 14px;

@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
   searchTasks: vi.fn(),
   fetchRecentlyDone: vi.fn(),
   fetchMembers: vi.fn(),
+  setDefaultBoard: vi.fn(),
 }));
 
 vi.mock('./api', async () => {
@@ -39,7 +40,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   api.fetchBoards.mockResolvedValue([
-    { id: 'board-1', name: 'Home', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple' },
+    { id: 'board-1', name: 'Home', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple', isDefault: false },
   ]);
   api.fetchUserSettings.mockResolvedValue({});
   api.fetchCurrentPlan.mockResolvedValue(null);
@@ -96,16 +97,40 @@ describe('Board: archived tasks', () => {
 describe('Board: menu', () => {
   it('names shared and private boards, and refreshes the open-task counts when it opens', async () => {
     const boards = (homeCount: number) => [
-      { id: 'board-1', name: 'Home', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 3, mascot: 'pineapple', openTaskCount: homeCount },
-      { id: 'board-2', name: 'Work', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple', openTaskCount: 1 },
+      { id: 'board-1', name: 'Home', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 3, mascot: 'pineapple', isDefault: true, openTaskCount: homeCount },
+      { id: 'board-2', name: 'Work', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple', isDefault: false, openTaskCount: 1 },
     ];
     api.fetchMembers.mockResolvedValue([]);
     api.fetchBoards.mockResolvedValueOnce(boards(5)).mockResolvedValue(boards(4));
     render(<MemoryRouter><Board onSignOut={vi.fn()} /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: /Current board: Home/ }));
 
-    expect(await screen.findByRole('menuitemradio', { name: 'Home, 3 members, 4 open tasks' })).toBeChecked();
+    expect(await screen.findByRole('menuitemradio', { name: 'Home, Default board, 3 members, 4 open tasks' })).toBeChecked();
     expect(screen.getByRole('menuitemradio', { name: 'Work, Private, 1 open task' })).not.toBeChecked();
+  });
+
+  it('makes a board the default from its settings, also for a member who does not own it', async () => {
+    const boards = (defaultId: string) => ['board-1', 'board-2'].map(id => ({
+      id, name: id === 'board-1' ? 'Home' : 'Work', role: 'MEMBER', createdAt: '2026-01-01T00:00:00Z',
+      memberCount: 2, mascot: 'pineapple', isDefault: id === defaultId,
+    }));
+    api.fetchMembers.mockResolvedValue([]);
+    api.setDefaultBoard.mockResolvedValue(undefined);
+    api.fetchBoards.mockResolvedValue(boards('board-2'));
+    render(<MemoryRouter><Board onSignOut={vi.fn()} /></MemoryRouter>);
+    const openSettings = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: /Current board: Home/ }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Board settings…' }));
+    };
+    await openSettings();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Make this my default board' }));
+    api.fetchBoards.mockResolvedValue(boards('board-1'));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Board settings' })).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Board settings' })).not.toBeInTheDocument());
+    expect(api.setDefaultBoard).toHaveBeenCalledWith('board-1');
+    await openSettings();
+    expect(await screen.findByRole('checkbox', { name: 'This is your default board' })).toBeDisabled();
   });
 });
 
@@ -114,8 +139,8 @@ describe('Board: search', () => {
 
   beforeEach(() => {
     api.fetchBoards.mockResolvedValue([
-      { id: 'board-1', name: 'Home', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple' },
-      { id: 'board-2', name: 'Work', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple' },
+      { id: 'board-1', name: 'Home', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple', isDefault: false },
+      { id: 'board-2', name: 'Work', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple', isDefault: false },
     ]);
     api.searchTasks.mockResolvedValue({ hits: [{ boardId: 'board-2', task: found }], truncated: false });
   });

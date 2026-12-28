@@ -215,6 +215,7 @@ class BoardService(
             boardId, normalized, role, board.createdAt!!,
             memberCount = boardMembershipRepository.countByBoardId(boardId).toInt(),
             mascot = BoardMascot.normalize(board.mascot),
+            isDefault = boardMembershipService.resolveDefaultBoard(userId) == boardId,
         )
     }
 
@@ -252,14 +253,14 @@ class BoardService(
     }
 
     /**
-     * The user's boards, oldest membership first. That ordering is load-bearing: the first entry
-     * is the **default board** (where channel-less task writes land — see
-     * `docs/BOARD-SHARING-PHASE1.md`), and the frontend picks it as the initially active board.
+     * The user's boards, default board first, then oldest membership first. That ordering is
+     * load-bearing: channel-less task writes land on the first entry (see `docs/BOARD-MODEL.md`), and the frontend picks it as the initially active board.
      */
     @Transactional(readOnly = true)
     fun listBoardsForUser(userId: UUID): List<BoardSummary> {
         val memberships = boardMembershipRepository.findAllByUserId(userId)
-            .sortedWith(compareBy({ it.joinedAt }, { it.boardId }))
+            .sortedWith(BoardMembershipService.DEFAULT_FIRST)
+        val defaultBoardId = memberships.firstOrNull()?.boardId
         val boardsById = boardRepository.findAllById(memberships.mapNotNull { it.boardId }).associateBy { it.id }
         return memberships.mapNotNull { membership ->
             val board = boardsById[membership.boardId] ?: return@mapNotNull null
@@ -270,6 +271,7 @@ class BoardService(
                 createdAt = board.createdAt!!,
                 memberCount = boardMembershipRepository.countByBoardId(board.id!!).toInt(),
                 mascot = BoardMascot.normalize(board.mascot),
+                isDefault = board.id == defaultBoardId,
             )
         }
     }

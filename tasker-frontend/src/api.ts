@@ -240,11 +240,13 @@ export interface Board {
     memberCount: number;
     /** Cosmetic mascot id (see `mascots.ts`); always a known id. */
     mascot: string;
+    /** Where the user's tasks land when they don't name a board (Telegram, email, assistants). */
+    isDefault: boolean;
     /** Tasks the "To do" filter would show. Only `fetchBoards` fills it in. */
     openTaskCount?: number | null;
 }
 
-/** The user's boards, default board first (the backend orders by membership age). */
+/** The user's boards, default board first, then by membership age. */
 export const fetchBoards = (config?: RequestConfig): Promise<Board[]> =>
     apiRequest('/boards', {}, config);
 
@@ -258,6 +260,10 @@ export const duplicateBoard = (boardId: string, name: string, resetTaskStatus: b
 /** Updates a board's name and/or mascot (owner only). Omitting `mascot` leaves it unchanged. */
 export const updateBoard = (boardId: string, payload: { name: string; mascot?: string }): Promise<Board> =>
     apiRequest(`/boards/${boardId}`, { method: 'PATCH', ...jsonBody(payload) });
+
+/** Makes this the current user's default board; other members of a shared board keep their own. */
+export const setDefaultBoard = (boardId: string): Promise<void> =>
+    apiRequest(`/boards/${boardId}/default`, { method: 'PUT' });
 
 export const deleteBoard = (boardId: string): Promise<void> =>
     apiRequest(`/boards/${boardId}`, { method: 'DELETE' });
