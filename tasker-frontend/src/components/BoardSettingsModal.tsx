@@ -12,7 +12,6 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { CategoryEditor } from './CategoryEditor';
 import { TagEditor } from './TagEditor';
 import { Tabs } from './Tabs';
-import { Toggle } from './Toggle';
 import type { Category, Tag, Task } from '../types';
 import type { BoardSettingsTab } from '../taskLink';
 import styles from './BoardSettingsModal.module.css';
@@ -35,7 +34,7 @@ interface BoardSettingsModalProps {
     onClose: () => void;
     /** Called after a change that affects the board list (membership count, default board). */
     onMembershipChanged: () => void;
-    /** Called with the updated board after name/mascot are saved. */
+    /** Called with the updated board after name/mascot are saved, or it became the default. */
     onBoardChanged: (board: Board) => void;
     /** Called with the final category list after categories were created/renamed/recolored/deleted. */
     onCategoriesChanged: (categories: Category[]) => void;
@@ -83,7 +82,6 @@ export function BoardSettingsModal({
     // Editable board fields, seeded from the board on the open-edge or when a different board is shown.
     const [name, setName] = useState('');
     const [mascot, setMascot] = useState('');
-    const [isDefault, setIsDefault] = useState(false);
     const [seededId, setSeededId] = useState<string | null>(null);
     const [savingBoard, setSavingBoard] = useState(false);
 
@@ -97,7 +95,6 @@ export function BoardSettingsModal({
         setSeededId(board.id);
         setName(board.name);
         setMascot(board.mascot);
-        setIsDefault(board.isDefault);
         setActiveTab(initialTab ?? 'general');
         setCategoryDraft(categories);
         setTagDraft(tags);
@@ -179,8 +176,7 @@ export function BoardSettingsModal({
 
     const trimmedName = name.trim();
     const boardFieldsDirty = isOwner && (trimmedName !== board.name || mascot !== board.mascot);
-    const becomesDefault = isDefault && !board.isDefault;
-    const dirty = boardFieldsDirty || becomesDefault || labelsDirty;
+    const dirty = boardFieldsDirty || labelsDirty;
     const canSave = dirty && trimmedName.length > 0 && trimmedName.length <= 60 && !savingBoard;
 
     const handleSave = async () => {
@@ -189,7 +185,6 @@ export function BoardSettingsModal({
         try {
             const [updated] = await Promise.all([
                 boardFieldsDirty ? updateBoard(board.id, { name: trimmedName, mascot }) : Promise.resolve(null),
-                ...(becomesDefault ? [setDefaultBoard(board.id)] : []),
                 ...categoryDeletes.map(c => deleteCategory(board.id, c.id)),
                 ...categoryUpdates.map(c => updateCategory(board.id, c.id, { label: c.label, swatchId: c.swatchId })),
                 ...tagDeletes.map(t => deleteTag(board.id, t.id)),
@@ -202,7 +197,6 @@ export function BoardSettingsModal({
             const finalCategories = categoryDraft.map(c => !categoryOriginalIds.has(c.id) ? created[createIdx++] : c);
 
             if (updated) onBoardChanged(updated);
-            if (becomesDefault) onMembershipChanged();
             if (categoryDeletes.length || categoryCreates.length || categoryUpdates.length) onCategoriesChanged(finalCategories);
             if (tagDeletes.length || tagUpdates.length) onTagsChanged();
             onClose();
@@ -256,6 +250,19 @@ export function BoardSettingsModal({
             await reload();
         } catch (e) {
             console.error('Role change failed', e);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const makeDefault = async () => {
+        setBusy(true);
+        try {
+            await setDefaultBoard(board.id);
+            onBoardChanged({ ...board, isDefault: true });
+            onMembershipChanged();
+        } catch (e) {
+            console.error('Failed to set the default board', e); // surfaced via the global error toast
         } finally {
             setBusy(false);
         }
@@ -318,15 +325,15 @@ export function BoardSettingsModal({
                     {hasOtherBoards && (
                         <div className="field">
                             <span className="field__label">{t('boardSettingsModal.defaultBoard')}</span>
-                            <Toggle
-                                checked={isDefault}
-                                disabled={board.isDefault || savingBoard}
-                                onChange={setIsDefault}
-                                label={t(board.isDefault ? 'boardSettingsModal.isDefault' : 'boardSettingsModal.makeDefault')}
-                            />
-                            <p className={styles.defaultHint}>
+                            {/* Announces the change, since the button that made it is gone afterwards. */}
+                            <p className={styles.fieldHint} role="status">
                                 {t(board.isDefault ? 'boardSettingsModal.isDefaultHint' : 'boardSettingsModal.makeDefaultHint')}
                             </p>
+                            {!board.isDefault && (
+                                <button type="button" className={`btn btn--ghost btn--sm ${styles.makeDefaultBtn}`} disabled={busy} onClick={makeDefault}>
+                                    {t('boardSettingsModal.makeDefault')}
+                                </button>
+                            )}
                         </div>
                     )}
 

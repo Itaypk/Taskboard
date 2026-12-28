@@ -1,7 +1,7 @@
 ## December 28, 2026
 
 ### Choose your default board
-Tasks you add from a chat app, email or an AI assistant can now go to any board you like, not just your first one. Open the board, choose "Board settings" in the board menu, and turn on "Make this my default board".
+Tasks you add from a chat app, email or an AI assistant can now go to any board you like, not just your first one. Open the board, choose "Board settings" in the board menu, and press "Make this my default board".
 
 ## December 27, 2026
 

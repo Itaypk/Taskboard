@@ -727,7 +727,6 @@
     "members_one": "{{count}} member",
     "members_other": "{{count}} members",
     "private": "Private",
-    "default": "Default",
     "defaultBoard": "Default board",
     "openTasks_one": "{{count}} open task",
     "openTasks_other": "{{count}} open tasks",
@@ -1111,8 +1110,7 @@
     "defaultBoard": "Default board",
     "makeDefault": "Make this my default board",
     "makeDefaultHint": "Tasks you add from a chat app, email or an AI assistant go here when you don't name a board.",
-    "isDefault": "This is your default board",
-    "isDefaultHint": "Tasks you add from a chat app, email or an AI assistant go here when you don't name a board. To change it, make another board the default.",
+    "isDefaultHint": "This is your default board. Tasks you add from a chat app, email or an AI assistant go here when you don't name a board. To change it, make another board the default.",
     "mascotHint": "The little character in the corner of this board.",
     "mascotAria": "Board mascot",
     "labels": {

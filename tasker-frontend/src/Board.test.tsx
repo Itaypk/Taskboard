@@ -118,19 +118,14 @@ describe('Board: menu', () => {
     api.setDefaultBoard.mockResolvedValue(undefined);
     api.fetchBoards.mockResolvedValue(boards('board-2'));
     render(<MemoryRouter><Board onSignOut={vi.fn()} /></MemoryRouter>);
-    const openSettings = async () => {
-      fireEvent.click(await screen.findByRole('button', { name: /Current board: Home/ }));
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Board settings…' }));
-    };
-    await openSettings();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Make this my default board' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Current board: Home/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Board settings…' }));
     api.fetchBoards.mockResolvedValue(boards('board-1'));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Board settings' })).getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Make this my default board' }));
 
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Board settings' })).not.toBeInTheDocument());
+    expect(await screen.findByText(/This is your default board/)).toBeInTheDocument();
     expect(api.setDefaultBoard).toHaveBeenCalledWith('board-1');
-    await openSettings();
-    expect(await screen.findByRole('checkbox', { name: 'This is your default board' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Make this my default board' })).not.toBeInTheDocument();
   });
 });
 

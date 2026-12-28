@@ -4,10 +4,9 @@
   margin: 0 0 10px;
 }
 
-.defaultHint {
-  font-size: 13px;
-  color: var(--ink-soft);
-  margin: 8px 0 0;
+/* The field is a column that stretches its children, which would make the button look like an input. */
+.makeDefaultBtn {
+  align-self: flex-start;
 }
 
 .muted {
