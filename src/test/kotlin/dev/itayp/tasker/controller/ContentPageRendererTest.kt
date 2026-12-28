@@ -64,6 +64,20 @@ class ContentPageRendererTest {
     }
 
     @Test
+    fun `Claude's directory is linked only by an instance listed there, with sign-in on`() {
+        val url = "https://claude.ai/directory/connectors/acme"
+        fun render(page: ContentPage, enabled: Boolean, directoryUrl: String) = ContentPageRenderer(
+            appProperties, AiProperties(apiKey = ""), McpOAuthProperties(enabled = enabled, claudeDirectoryUrl = directoryUrl), ContentPages(appProperties),
+        ).renderBody(page)
+
+        for (page in listOf(ContentPage.ASSISTANTS, ContentPage.WHATS_NEW)) {
+            assertThat(render(page, enabled = true, directoryUrl = url)).contains("href=\"$url\"").doesNotContain("{{")
+            assertThat(render(page, enabled = true, directoryUrl = "")).doesNotContain("Claude's directory", "{{")
+            assertThat(render(page, enabled = false, directoryUrl = url)).doesNotContain(url, "{{")
+        }
+    }
+
+    @Test
     fun `an unknown section name is refused`() {
         assertThatThrownBy { renderer.resolveSections("{{#TYPO}}\ntext\n{{/TYPO}}\n") }
             .isInstanceOf(IllegalStateException::class.java)

@@ -130,16 +130,17 @@ class ContentPageRenderer(
 
     /**
      * Keeps or drops the parts of a page that apply only to some instances: `{{#NAME}}` … `{{/NAME}}`,
-     * each marker on a line of its own. An unknown name fails, so a typo can't publish or hide text.
+     * each marker on a line of its own. Sections can be nested. An unknown name fails, so a typo can't publish or hide text.
      */
     fun resolveSections(markdown: String): String =
         SECTION.replace(markdown) { match ->
             val (name, content) = match.destructured
-            if (isSectionShown(name)) content else ""
+            if (isSectionShown(name)) resolveSections(content) else ""
         }
 
     private fun isSectionShown(name: String): Boolean = when (name) {
         "MCP_OAUTH" -> mcpOAuthProperties.enabled
+        "CLAUDE_DIRECTORY" -> mcpOAuthProperties.listedInClaudeDirectory
         else -> error("Unknown section {{#$name}} in a content page")
     }
 
@@ -165,6 +166,7 @@ class ContentPageRenderer(
             .replace("{{APP_URL}}", appProperties.baseUrl)
             .replace("{{SUPPORT_EMAIL}}", appProperties.supportEmail)
             .replace("{{ABUSE_EMAIL}}", appProperties.abuseEmail)
+            .replace("{{CLAUDE_DIRECTORY_URL}}", mcpOAuthProperties.claudeDirectoryUrl)
             .replace("{{AI_RETENTION_NOTE}}", if (aiProperties.zeroDataRetentionInEffect) AI_RETENTION_NOTE else "")
 
     /**

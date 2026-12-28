@@ -1,3 +1,10 @@
+{{#CLAUDE_DIRECTORY}}
+## December 28, 2026
+
+### Find {{APP_NAME}} in Claude's directory
+You can now add {{APP_NAME}} to Claude [from its connector directory]({{CLAUDE_DIRECTORY_URL}}): connect, sign in, and choose what Claude may do. Then ask it to find, add or update tasks, or to plan your week with you.
+
+{{/CLAUDE_DIRECTORY}}
 ## December 27, 2026
 
 ### Open tasks on every board

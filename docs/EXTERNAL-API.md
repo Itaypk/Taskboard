@@ -232,8 +232,9 @@ classes, so rules and error wording stay shared.
   Keep the key out of this repository, in a secret store, and replace `<print key.pem>` with the
   command that prints it from there, so it never has to sit on disk in plaintext.
 
-  The registry only lists the server; it doesn't check the URL. The Claude and ChatGPT directories
-  need OAuth first (#378).
+  The registry only lists the server; it doesn't check the URL. Claude's
+  connector directory is separate: the hosted instance is listed there as a Community connector since
+  2026-12-28 (managed at claude.ai/directory/manage). ChatGPT's is on hold (#378).
 - **Versioning.** Two versions, on purpose. Releases move fast and say what code runs; the MCP
   version is semver over the contract clients see and moves slowly, so the registry entry isn't
   republished on every deploy. `McpVersion.CONTRACT` is what the card, `server.json` and the
