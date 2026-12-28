@@ -57,8 +57,10 @@ function demoErrorKey(e: unknown): string {
 }
 
 /**
- * `connecting`: signing in on the way to connecting an app (`/connect?next=…`). The hero says so
- * instead of selling the product, and the sandbox isn't offered: an unclaimed account can't connect.
+ * `connecting`: signing in on the way to connecting an app (`/connect?next=…`). The hero says so and
+ * carries the sign-in methods itself, with no dialog in between: signing in is the only thing to do
+ * here. It doesn't sell the product beyond a line on what it is (someone coming from an assistant's
+ * directory may not know), and the sandbox isn't offered: an unclaimed account can't connect.
  * Nor is the "session ended" note: whoever is here is on their way somewhere else.
  */
 export function LoginPage({ next, connecting = false }: { next?: string; connecting?: boolean } = {}) {
@@ -68,7 +70,7 @@ export function LoginPage({ next, connecting = false }: { next?: string; connect
     // A failed Telegram/Google redirect lands on "/" with the modal closed — auto-open it to show the error.
     const initialNoticeKey = readLoginNoticeKey();
     const initialNotice = initialNoticeKey ? t(initialNoticeKey) : null;
-    const [modalOpen, setModalOpen] = useState(initialNotice != null || asksForPasswordForm());
+    const [modalOpen, setModalOpen] = useState(!connecting && (initialNotice != null || asksForPasswordForm()));
     const [error, setError] = useState<string | null>(initialNotice);
     const [busy, setBusy] = useState(false);
     // Someone was signed in here and didn't sign out: their session ended on its own (#363).
@@ -138,11 +140,13 @@ export function LoginPage({ next, connecting = false }: { next?: string; connect
                     </span>
                     <span className={styles.copyright}>© 2026</span>
                 </div>
-                <nav className={styles.navRight}>
-                    <button type="button" className={styles.navLink} onClick={() => openModal()}>
-                        {t('login.nav.logIn')}
-                    </button>
-                </nav>
+                {!connecting && (
+                    <nav className={styles.navRight}>
+                        <button type="button" className={styles.navLink} onClick={() => openModal()}>
+                            {t('login.nav.logIn')}
+                        </button>
+                    </nav>
+                )}
             </header>
 
             {lastSignIn && !connecting && (
@@ -164,10 +168,11 @@ export function LoginPage({ next, connecting = false }: { next?: string; connect
                         {connecting ? (
                             <>
                                 <div className={styles.heroTag}>{t('connectPage.tag')}</div>
-                                <h1 className={styles.heroH1}>{t('connectPage.signIn.title', { appName: config.branding.name })}</h1>
+                                <h1 className={`${styles.heroH1} ${styles.connectH1}`}>{t('connectPage.signIn.title', { appName: config.branding.name })}</h1>
                                 <p className={styles.heroSub}>
-                                    {t('connectPage.signIn.body')}
-                                    {canRegister && <> {t('connectPage.signIn.newAccount')}</>}
+                                    {t('connectPage.signIn.body', { appName: config.branding.name })}
+                                    {' '}
+                                    {t(canRegister ? 'connectPage.signIn.orRegister' : 'connectPage.signIn.existingOnly')}
                                 </p>
                             </>
                         ) : (
@@ -186,37 +191,49 @@ export function LoginPage({ next, connecting = false }: { next?: string; connect
                         {/* The sandbox leads: nobody signs in to a product they haven't seen, and an
                             unclaimed account becomes a full one just by linking email or Telegram.
                             An instance without the sandbox leads with sign-in instead. */}
-                        <div className={styles.ctaRow}>
-                            {config.login.demo && !connecting ? (
-                                <>
+                        {connecting ? (
+                            <div className={styles.connectMethods}>
+                                <SignInMethods
+                                    config={config}
+                                    busy={busy}
+                                    next={next}
+                                    lastUsed={lastUsed}
+                                    onDevLogin={handleDevLogin}
+                                />
+                            </div>
+                        ) : (
+                            <div className={styles.ctaRow}>
+                                {config.login.demo ? (
+                                    <>
+                                        <button
+                                            type="button"
+                                            className={styles.getStarted}
+                                            onClick={handleDemoLogin}
+                                            disabled={busy}
+                                        >
+                                            {t('login.hero.startNow')} <Arrow direction="forward" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className={styles.sandboxLink}
+                                            onClick={() => openModal()}
+                                            disabled={busy}
+                                        >
+                                            {t('login.hero.signIn')}
+                                        </button>
+                                    </>
+                                ) : (
                                     <button
                                         type="button"
                                         className={styles.getStarted}
-                                        onClick={handleDemoLogin}
-                                        disabled={busy}
-                                    >
-                                        {t('login.hero.startNow')} <Arrow direction="forward" />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className={styles.sandboxLink}
                                         onClick={() => openModal()}
                                         disabled={busy}
                                     >
-                                        {t('login.hero.signIn')}
+                                        {t('login.hero.signInPrimary')} <Arrow direction="forward" />
                                     </button>
-                                </>
-                            ) : (
-                                <button
-                                    type="button"
-                                    className={styles.getStarted}
-                                    onClick={() => openModal()}
-                                    disabled={busy}
-                                >
-                                    {t('login.hero.signInPrimary')} <Arrow direction="forward" />
-                                </button>
-                            )}
-                        </div>
+                                )}
+                            </div>
+                        )}
                         {/* "Start now" can fail with the modal closed; the modal shows its own copy. */}
                         {error && !modalOpen && <p className={`${styles.error} ${styles.heroError}`} role="alert">{error}</p>}
                     </div>
@@ -355,12 +372,6 @@ function LoginModal({
     onClose: () => void;
 }) {
     const { t } = useTranslation();
-    const [emailMode, setEmailMode] = useState(initialEmailMode);
-    const [email, setEmail] = useState('');
-    const [emailSent, setEmailSent] = useState(false);
-    const [emailBusy, setEmailBusy] = useState(false);
-    const [emailErr, setEmailErr] = useState<string | null>(null);
-
     // Keyboard and screen-reader users need focus to land in the dialog, stay there while it's
     // open (the page behind it is still in the DOM), and return to whatever opened it on close.
     const dialogRef = useRef<HTMLDivElement>(null);
@@ -392,6 +403,62 @@ function LoginModal({
         }
     };
 
+    return (
+        <div className={styles.overlay} onClick={onClose}>
+            <div
+                ref={dialogRef}
+                className={styles.modal}
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={trapTab}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="login-modal-title"
+                tabIndex={-1}
+            >
+                <button type="button" className={styles.modalClose} onClick={onClose} aria-label={t('login.modal.close')}>✕</button>
+
+                <div className={styles.modalTag}>{t('login.modal.tag')}</div>
+                <h2 id="login-modal-title" className={styles.modalH}>{t('login.modal.title')}</h2>
+                {!config.registrationOpen && <p className={styles.modalSub}>{t('login.modal.subClosed')}</p>}
+
+                <SignInMethods
+                    config={config}
+                    busy={busy}
+                    next={next}
+                    lastUsed={lastUsed}
+                    initialEmailMode={initialEmailMode}
+                    onDevLogin={onDevLogin}
+                />
+
+                {error && <p className={styles.error} role="alert">{error}</p>}
+            </div>
+        </div>
+    );
+}
+
+/** The sign-in methods this instance offers, with the fine print: in the dialog, or on the connect page itself. */
+function SignInMethods({
+    config,
+    busy,
+    next,
+    lastUsed,
+    initialEmailMode = false,
+    onDevLogin,
+}: {
+    config: PublicConfig;
+    busy: boolean;
+    next?: string;
+    lastUsed: LoginMethod | null;
+    initialEmailMode?: boolean;
+    onDevLogin: () => void;
+}) {
+    const { t } = useTranslation();
+    const [emailMode, setEmailMode] = useState(initialEmailMode);
+    const [email, setEmail] = useState('');
+    const [emailSent, setEmailSent] = useState(false);
+    const [emailBusy, setEmailBusy] = useState(false);
+    const [emailErr, setEmailErr] = useState<string | null>(null);
+
     const submitEmail = async (e: FormEvent) => {
         e.preventDefault();
         const trimmed = email.trim();
@@ -412,113 +479,94 @@ function LoginModal({
     };
 
     return (
-        <div className={styles.overlay} onClick={onClose}>
-            <div
-                ref={dialogRef}
-                className={styles.modal}
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={trapTab}
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="login-modal-title"
-                tabIndex={-1}
-            >
-                <button type="button" className={styles.modalClose} onClick={onClose} aria-label={t('login.modal.close')}>✕</button>
+        <>
+            <div className={styles.channels}>
+                {(config.login.password || asksForPasswordForm()) && <PasswordForm />}
 
-                <div className={styles.modalTag}>{t('login.modal.tag')}</div>
-                <h2 id="login-modal-title" className={styles.modalH}>{t('login.modal.title')}</h2>
-                {!config.registrationOpen && <p className={styles.modalSub}>{t('login.modal.subClosed')}</p>}
-
-                <div className={styles.channels}>
-                    {(config.login.password || asksForPasswordForm()) && <PasswordForm />}
-
-                    {config.login.google && (
-                        <a
-                            href={googleLoginUrl(next)}
-                            className={styles.channelBtn}
-                        >
-                            <GoogleIcon /> {t('login.modal.google')}
-                            {lastUsed === 'google' && <LastUsedBadge />}
-                        </a>
-                    )}
-
-                    {config.login.telegram && (
-                        <a
-                            href={telegramLoginUrl(next)}
-                            className={styles.channelBtn}
-                        >
-                            <TelegramIcon /> {t('login.modal.telegram')}
-                            {lastUsed === 'telegram' && <LastUsedBadge />}
-                        </a>
-                    )}
-
-                    {!config.login.email ? null : emailSent ? (
-                        <p className={styles.emailSent} role="status">
-                            <Trans
-                                i18nKey="login.modal.emailSent"
-                                values={{ email: email.trim() }}
-                                components={{ strong: <strong /> }}
-                            />
-                        </p>
-                    ) : emailMode ? (
-                        <form className={styles.emailForm} onSubmit={submitEmail}>
-                            <input
-                                type="email"
-                                className={styles.emailInput}
-                                placeholder={t('login.modal.emailPlaceholder')}
-                                aria-label={t('login.modal.emailLabel')}
-                                autoComplete="email"
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                                autoFocus
-                                required
-                            />
-                            <button
-                                type="submit"
-                                className={`${styles.channelBtn} ${styles.channelSubmit}`}
-                                disabled={emailBusy}
-                            >
-                                {emailBusy ? t('login.modal.sending') : t('login.modal.sendLink')}
-                            </button>
-                            {emailErr && <p className={styles.error} role="alert">{emailErr}</p>}
-                        </form>
-                    ) : (
-                        <button
-                            type="button"
-                            className={styles.channelBtn}
-                            onClick={() => setEmailMode(true)}
-                        >
-                            <MailIcon /> {t('login.modal.continueEmail')}
-                            {lastUsed === 'email' && <LastUsedBadge />}
-                        </button>
-                    )}
-                </div>
-
-                {!config.login.password && !config.login.telegram && !config.login.google && !config.login.email && (
-                    <p className={styles.error}>{t('login.modal.noMethods')}</p>
+                {config.login.google && (
+                    <a
+                        href={googleLoginUrl(next)}
+                        className={styles.channelBtn}
+                    >
+                        <GoogleIcon /> {t('login.modal.google')}
+                        {lastUsed === 'google' && <LastUsedBadge />}
+                    </a>
                 )}
 
-                {/* <p className={styles.moreNote}>{t('login.modal.moreWays')}</p> */}
+                {config.login.telegram && (
+                    <a
+                        href={telegramLoginUrl(next)}
+                        className={styles.channelBtn}
+                    >
+                        <TelegramIcon /> {t('login.modal.telegram')}
+                        {lastUsed === 'telegram' && <LastUsedBadge />}
+                    </a>
+                )}
 
-                {/* Agreeing to terms that aren't published makes no sense: an instance without either page has no fine print. */}
-                {config.contentPages.includes('terms') && config.contentPages.includes('privacy') && (
-                    <p className={styles.fine}>
+                {!config.login.email ? null : emailSent ? (
+                    <p className={styles.emailSent} role="status">
                         <Trans
-                            i18nKey="login.modal.fine"
-                            components={{ terms: <Link to="/terms" />, privacy: <Link to="/privacy" /> }}
+                            i18nKey="login.modal.emailSent"
+                            values={{ email: email.trim() }}
+                            components={{ strong: <strong /> }}
                         />
                     </p>
-                )}
-
-                {import.meta.env.DEV && (
-                    <button type="button" className={styles.devBtn} onClick={onDevLogin} disabled={busy}>
-                        {t('login.modal.devLogin')}
+                ) : emailMode ? (
+                    <form className={styles.emailForm} onSubmit={submitEmail}>
+                        <input
+                            type="email"
+                            className={styles.emailInput}
+                            placeholder={t('login.modal.emailPlaceholder')}
+                            aria-label={t('login.modal.emailLabel')}
+                            autoComplete="email"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            autoFocus
+                            required
+                        />
+                        <button
+                            type="submit"
+                            className={`${styles.channelBtn} ${styles.channelSubmit}`}
+                            disabled={emailBusy}
+                        >
+                            {emailBusy ? t('login.modal.sending') : t('login.modal.sendLink')}
+                        </button>
+                        {emailErr && <p className={styles.error} role="alert">{emailErr}</p>}
+                    </form>
+                ) : (
+                    <button
+                        type="button"
+                        className={styles.channelBtn}
+                        onClick={() => setEmailMode(true)}
+                    >
+                        <MailIcon /> {t('login.modal.continueEmail')}
+                        {lastUsed === 'email' && <LastUsedBadge />}
                     </button>
                 )}
-
-                {error && <p className={styles.error} role="alert">{error}</p>}
             </div>
-        </div>
+
+            {!config.login.password && !config.login.telegram && !config.login.google && !config.login.email && (
+                <p className={styles.error}>{t('login.modal.noMethods')}</p>
+            )}
+
+            {/* <p className={styles.moreNote}>{t('login.modal.moreWays')}</p> */}
+
+            {/* Agreeing to terms that aren't published makes no sense: an instance without either page has no fine print. */}
+            {config.contentPages.includes('terms') && config.contentPages.includes('privacy') && (
+                <p className={styles.fine}>
+                    <Trans
+                        i18nKey="login.modal.fine"
+                        components={{ terms: <Link to="/terms" />, privacy: <Link to="/privacy" /> }}
+                    />
+                </p>
+            )}
+
+            {import.meta.env.DEV && (
+                <button type="button" className={styles.devBtn} onClick={onDevLogin} disabled={busy}>
+                    {t('login.modal.devLogin')}
+                </button>
+            )}
+        </>
     );
 }
 
