@@ -1,5 +1,10 @@
 ## December 28, 2026
 
+{{#CLAUDE_DIRECTORY}}
+### Find {{APP_NAME}} in Claude's directory
+You can now add {{APP_NAME}} to Claude [from its connector directory]({{CLAUDE_DIRECTORY_URL}}): connect, sign in, and choose what Claude may do. Then ask it to find, add or update tasks, or to plan your week with you.
+
+{{/CLAUDE_DIRECTORY}}
 ### Choose your default board
 Tasks you add from a chat app, email or an AI assistant can now go to any board you like, not just your first one. Open the board, choose "Board settings" in the board menu, and press "Make this my default board".
 

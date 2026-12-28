@@ -367,6 +367,9 @@ up to a week if Google can't be reached). No user data goes with the request.
   registration (`registrations-per-ip-per-hour` 10, `registrations-per-day` 500,
   `document-fetches-per-host` 20 per 10 minutes, `new-document-clients-per-ip-per-hour` 10,
   `new-document-clients-per-day` 500).
+- `TASKER_MCP_CLAUDE_DIRECTORY_URL` — this instance's page in Claude's connector directory (default:
+  empty). When set, with OAuth on, `/assistants` and "What's new" link to it. Leave it empty unless
+  your own server is listed: the hosted instance's listing connects to the hosted instance.
 
 ## Frontend
 

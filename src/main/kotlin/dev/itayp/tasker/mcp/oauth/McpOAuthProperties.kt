@@ -10,6 +10,11 @@ import java.time.Duration
 @ConfigurationProperties("tasker.mcp.oauth")
 data class McpOAuthProperties(
     val enabled: Boolean = false,
+    /**
+     * This instance's page in Claude's connector directory, blank when it isn't listed. A listing
+     * belongs to one server URL, so only the instance it was submitted for can set this.
+     */
+    val claudeDirectoryUrl: String = "",
     /** Opaque and looked up on every request, so revoking takes effect at once; this only bounds a leak. */
     val accessTokenLifetime: Duration = Duration.ofHours(1),
     /** A connection lapses after this long without a refresh. */
@@ -31,4 +36,7 @@ data class McpOAuthProperties(
     val newDocumentClientsPerIpPerHour: Int = 10,
     /** And for everyone together per day. */
     val newDocumentClientsPerDay: Int = 500,
-)
+) {
+    /** Connecting from the directory means signing in, so a listing is only of use with [enabled]. */
+    val listedInClaudeDirectory: Boolean get() = enabled && claudeDirectoryUrl.isNotBlank()
+}

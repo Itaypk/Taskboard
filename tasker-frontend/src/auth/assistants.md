@@ -12,6 +12,13 @@ already in.
 {{#MCP_OAUTH}}
 ## Connect Claude
 
+{{#CLAUDE_DIRECTORY}}
+Open [{{APP_NAME}} in Claude's directory]({{CLAUDE_DIRECTORY_URL}}) and connect it. Sign in to
+{{APP_NAME}}, choose what Claude may do, and you're set.
+
+If you'd rather add it by its address:
+
+{{/CLAUDE_DIRECTORY}}
 1. Open [Connectors](https://claude.ai/customize/connectors) in Claude, then choose
    **Add → Add custom connector**.
 2. Enter `{{APP_URL}}/mcp` and continue. Keep the detected sign-in method, then choose **Add**.
