@@ -2,9 +2,9 @@
 
 Crops tight to the icon (trimming excess white canvas) and fades the white
 backdrop to transparency, then exports the standard sizes browsers/OSes ask
-for. The apple touch icon and the web-app-manifest icons are kept opaque
-(white-filled) since iOS/Android home-screen icons don't render transparency
-reliably.
+for. The web-app-manifest icons are transparent too. The apple touch icon is
+opaque, because iOS fills transparency with black: it's cream to the edges,
+since iOS rounds the corners itself.
 
 Usage:
     python3 tools/make-favicon.py path/to/concept.png
@@ -13,7 +13,7 @@ import argparse
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageChops
 
 PNG_SIZES = {
     "favicon-16x16.png": 16,
@@ -21,6 +21,7 @@ PNG_SIZES = {
     "favicon-48x48.png": 48,
 }
 APPLE_TOUCH_ICON_SIZE = 180
+APPLE_TOUCH_ICON_BACKGROUND = (255, 247, 239)
 MANIFEST_ICON_SIZES = {
     "icon-192x192.png": 192,
     "icon-512x512.png": 512,
@@ -77,10 +78,11 @@ def main() -> None:
 
     transparent.resize((48, 48), Image.LANCZOS).save(out_dir / "favicon.ico", sizes=ICO_SIZES)
 
-    opaque = Image.alpha_composite(Image.new("RGBA", transparent.size, (255, 255, 255, 255)), transparent).convert("RGB")
-    opaque.resize((APPLE_TOUCH_ICON_SIZE, APPLE_TOUCH_ICON_SIZE), Image.LANCZOS).save(out_dir / "apple-touch-icon.png")
+    # "Darker" turns the white backdrop cream while keeping the artwork and its shadows.
+    touch_icon = ImageChops.darker(canvas, Image.new("RGB", canvas.size, APPLE_TOUCH_ICON_BACKGROUND))
+    touch_icon.resize((APPLE_TOUCH_ICON_SIZE, APPLE_TOUCH_ICON_SIZE), Image.LANCZOS).save(out_dir / "apple-touch-icon.png")
     for name, size in MANIFEST_ICON_SIZES.items():
-        opaque.resize((size, size), Image.LANCZOS).save(out_dir / name)
+        transparent.resize((size, size), Image.LANCZOS).save(out_dir / name)
 
     print(f"Wrote {', '.join(PNG_SIZES)}, favicon.ico, apple-touch-icon.png and {', '.join(MANIFEST_ICON_SIZES)} to {out_dir}")
 
