@@ -79,6 +79,17 @@ class UpdateTaskTool(
         val current = backlogTaskService.findTask(userId, taskId)
             ?: return errorJson("Task $taskId not found")
 
+        // The service derives a recurring task's deadline from its rule and ignores any other, so say so
+        // instead of reporting a change that didn't happen.
+        if (current.recurrence != null && root.containsKey("deadline") &&
+            (root["deadline"] as? String).orEmpty() != current.deadline?.toString().orEmpty()
+        ) {
+            return errorJson(
+                "This is a recurring task: its deadline comes from its repeat rule and can't be set here. " +
+                    "Nothing was changed. The user can edit the repeat rule in the app.",
+            )
+        }
+
         // Seed a complete request from the current task, overlaying only the keys the model sent.
         val baseDescription = if (root.containsKey("description")) root["description"] as? String else current.description
         val request = UpdateBacklogTaskRequest(

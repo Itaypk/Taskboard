@@ -278,7 +278,7 @@ class BacklogMcpTools(
             "description" to string("Details, Markdown. Checklists as '- [ ] item'.", maxLength = 5000),
             "url" to string("A link, http:// or https://.", maxLength = 2000),
             "priority" to string("Priority.", enum = PRIORITIES),
-            "deadline" to string("Due date, YYYY-MM-DD."),
+            "deadline" to string("Due date, YYYY-MM-DD. Not for a repeating task: use recurrence.dueWithinDays."),
             "estimatedMinutes" to integer("Estimated effort in whole minutes.", minimum = 1),
             "categoryId" to string("Category id on the task's board."),
             "tags" to array("Tag labels. Existing tags match case-insensitively; new ones are created.", string("A tag label.")),
@@ -286,13 +286,15 @@ class BacklogMcpTools(
             "hiddenFromAssistant" to boolean("Hide the task from assistants, including you."),
             "recurrence" to nested(
                 "Repeat rule. Shapes: {kind: EVERY_N_DAYS or EVERY_N_MONTHS, every}, {kind: WEEKLY, day: 1-7}, " +
-                    "{kind: MONTHLY, day: 1-31}, {kind: YEARLY, month, day}; optional dueWithinDays 0-365.",
+                    "{kind: MONTHLY, day: 1-31}, {kind: YEARLY, month, day}; optional dueWithinDays 0-365. " +
+                    "The deadline of a repeating task always comes from dueWithinDays (none without it), replacing any it had; " +
+                    "relevantFrom is the next occurrence.",
                 mapOf(
                     "kind" to string("Rule kind.", enum = RecurrenceKind.allowedValues),
                     "every" to integer("Interval for EVERY_N_DAYS / EVERY_N_MONTHS.", minimum = 1),
                     "day" to integer("Day of week (1 = Monday) or of month.", 1, 31),
                     "month" to integer("Month for YEARLY.", 1, 12),
-                    "dueWithinDays" to integer("Days after each occurrence it's due.", 0, 365),
+                    "dueWithinDays" to integer("Days after each occurrence it's due. Omit for no deadline.", 0, 365),
                 ),
                 required = listOf("kind"),
             ),

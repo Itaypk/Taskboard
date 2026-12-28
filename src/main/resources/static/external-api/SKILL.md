@@ -118,9 +118,14 @@ curl -sX POST "$BACKLOG_URL/api/external/v1/tasks" \
 
 `tags` are plain labels. An existing tag is matched case-insensitively; an unknown one is created.
 Optional fields: `description`, `url`, `estimatedMinutes`, `relevantFrom` (a date before which the
-task stays hidden from the todo list), `boardId`, `categoryId`, `hiddenFromAssistant`.
+task stays hidden from the todo list), `boardId`, `categoryId`, `hiddenFromAssistant`,
+`recurrence`.
 
 Dates are `YYYY-MM-DD`. `estimatedMinutes` is a whole number, at least 1.
+
+`recurrence` makes a task repeat, e.g. `{"kind":"WEEKLY","day":3,"dueWithinDays":2}` (1 = Monday). A
+repeating task can't take a `deadline`, now or later: each occurrence is due `dueWithinDays` days after
+it starts, and `relevantFrom` is the next occurrence.
 
 ### Updating
 

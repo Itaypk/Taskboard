@@ -4,8 +4,10 @@ import dev.itayp.tasker.model.BacklogTask
 import dev.itayp.tasker.model.BacklogTaskCategory
 import dev.itayp.tasker.model.BacklogTaskTag
 import dev.itayp.tasker.model.CategoryColor
+import dev.itayp.tasker.model.RecurrenceKind
 import dev.itayp.tasker.model.TagColor
 import dev.itayp.tasker.model.TaskPriority
+import dev.itayp.tasker.model.TaskRecurrence
 import dev.itayp.tasker.model.TaskStatus
 import dev.itayp.tasker.model.request.UpdateBacklogTaskRequest
 import dev.itayp.tasker.service.BacklogTaskService
@@ -154,6 +156,19 @@ class UpdateTaskToolTest {
 
         assertTrue(result.contains("\"error\""))
         verify(backlogTaskService, never()).findTask(any(), any())
+    }
+
+    @Test
+    fun `a deadline on a recurring task is an error, not a change that silently didn't happen`() {
+        whenever(backlogTaskService.findTask(userId, taskId))
+            .thenReturn(currentTask().copy(recurrence = TaskRecurrence(RecurrenceKind.WEEKLY, day = 3)))
+
+        context.begin(userId, ZoneOffset.UTC)
+        val result = tool.execute("""{"task_id":"$taskId","deadline":"2027-01-20"}""")
+        context.clear()
+
+        assertTrue(result.contains("\"error\"") && result.contains("recurring"))
+        verify(backlogTaskService, never()).updateTask(any(), any(), any(), any())
     }
 
     @Test
