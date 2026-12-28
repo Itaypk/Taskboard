@@ -34,10 +34,12 @@ import dev.itayp.tasker.planning.PlanningSessionRepository
 import dev.itayp.tasker.service.AccountImportService
 import dev.itayp.tasker.service.AccountService
 import dev.itayp.tasker.service.BacklogTaskService
+import dev.itayp.tasker.service.BoardAccessDeniedException
 import dev.itayp.tasker.service.BoardMembershipService
 import dev.itayp.tasker.service.DemoDataSeeder
 import dev.itayp.tasker.service.UserAuthService
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.resttestclient.TestRestTemplate
@@ -551,6 +553,29 @@ class PostgresIntegrationTest(
         listOf(home, work).forEach { boardId ->
             assertThat(counts[boardId] ?: 0).isEqualTo(backlogTaskService.getTasks(userId, boardId, TaskStatus.TODO).size)
         }
+    }
+
+    @Test
+    fun `the default board is the user's choice, then their oldest`() {
+        val userId = UUID.randomUUID()
+        userAuthService.ensureDevUser(userId, telegramId = System.nanoTime())
+        val first = boardMembershipService.resolveDefaultBoard(userId)
+        val second = boardService.createBoardForOwner(userId, "Second")
+        val third = boardService.createBoardForOwner(userId, "Third")
+
+        boardMembershipService.setDefaultBoard(userId, second)
+        boardMembershipService.setDefaultBoard(userId, third)
+
+        assertThat(boardMembershipService.resolveDefaultBoard(userId)).isEqualTo(third)
+        assertThat(boardMembershipService.listBoardIds(userId)).containsExactly(third, first, second)
+        assertThat(boardService.listBoardsForUser(userId).map { it.id to it.isDefault })
+            .containsExactly(third to true, first to false, second to false)
+
+        boardService.deleteBoard(userId, third)
+
+        assertThat(boardMembershipService.resolveDefaultBoard(userId)).isEqualTo(first)
+        assertThatThrownBy { boardMembershipService.setDefaultBoard(UUID.randomUUID(), first) }
+            .isInstanceOf(BoardAccessDeniedException::class.java)
     }
 
     @Test

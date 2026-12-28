@@ -81,6 +81,14 @@ Deliberately minimal — `OWNER` and `MEMBER`, no viewer/commenter tier:
   (`min(joined_at)`, tie-break by user id) first — the same rule applies when that owner's account
   is deleted instead of leaving explicitly.
 
+## Default board
+
+Tasks that don't name a board (Telegram, WhatsApp, email, the planner, the external API, MCP) land on
+the user's default board: the one they chose (`board_membership.is_default`, set through
+`PUT /api/v1/boards/{boardId}/default`), else their oldest membership. The flag is on the membership,
+so on a shared board each member has their own choice, and it goes away with the membership. Board
+lists put the default first (`BoardMembershipService.DEFAULT_FIRST`), as the external API documents.
+
 ## Invitations
 
 `BoardInvitationService` (mirrors the email magic-link design): an OWNER invites by email

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { useTranslation } from 'react-i18next';
 import {
     fetchMembers, fetchInvitations, inviteToBoard, revokeInvitation,
-    setMemberRole, removeMember, leaveBoard, updateBoard, deleteBoard,
+    setMemberRole, removeMember, leaveBoard, updateBoard, setDefaultBoard, deleteBoard,
     createCategory, updateCategory, deleteCategory, updateTag, deleteTag,
     type Board, type BoardMember, type PendingInvitation,
 } from '../api';
@@ -20,8 +20,8 @@ interface BoardSettingsModalProps {
     open: boolean;
     board: Board | null;
     currentUserId: string | null;
-    /** Whether the user has another board to fall back to; gates the delete action. */
-    canDelete: boolean;
+    /** Whether the user has another board; without one this board can't be deleted, and is the default anyway. */
+    hasOtherBoards: boolean;
     /** Whether the user has a durable login method; ineligible (unclaimed) users can't invite. */
     canInvite: boolean;
     /** Tab to show; reset on every open (there is no deep-linked route for board settings). */
@@ -32,9 +32,9 @@ interface BoardSettingsModalProps {
     /** Board tasks, used only to compute per-category usage counts for the Labels tab. */
     tasks: Task[];
     onClose: () => void;
-    /** Called after a change that affects the board list (membership count, name, mascot). */
+    /** Called after a change that affects the board list (membership count, default board). */
     onMembershipChanged: () => void;
-    /** Called with the updated board after name/mascot are saved. */
+    /** Called with the updated board after name/mascot are saved, or it became the default. */
     onBoardChanged: (board: Board) => void;
     /** Called with the final category list after categories were created/renamed/recolored/deleted. */
     onCategoriesChanged: (categories: Category[]) => void;
@@ -66,7 +66,7 @@ function formatDate(iso: string): string {
 }
 
 export function BoardSettingsModal({
-    open, board, currentUserId, canDelete, canInvite, initialTab, categories, tags, tasks,
+    open, board, currentUserId, hasOtherBoards, canInvite, initialTab, categories, tags, tasks,
     onClose, onMembershipChanged, onBoardChanged, onCategoriesChanged, onTagsChanged, onLeft, onDeleted, onSaveAccount,
 }: BoardSettingsModalProps) {
     const { t } = useTranslation();
@@ -255,6 +255,19 @@ export function BoardSettingsModal({
         }
     };
 
+    const makeDefault = async () => {
+        setBusy(true);
+        try {
+            await setDefaultBoard(board.id);
+            onBoardChanged({ ...board, isDefault: true });
+            onMembershipChanged();
+        } catch (e) {
+            console.error('Failed to set the default board', e); // surfaced via the global error toast
+        } finally {
+            setBusy(false);
+        }
+    };
+
     const revoke = async (id: string) => {
         setBusy(true);
         try {
@@ -308,6 +321,22 @@ export function BoardSettingsModal({
                         />
                     </div>
 
+                    {/* ── Default board: each member's own choice, so not limited to the owner ── */}
+                    {hasOtherBoards && (
+                        <div className="field">
+                            <span className="field__label">{t('boardSettingsModal.defaultBoard')}</span>
+                            {/* Announces the change, since the button that made it is gone afterwards. */}
+                            <p className={styles.fieldHint} role="status">
+                                {t(board.isDefault ? 'boardSettingsModal.isDefaultHint' : 'boardSettingsModal.makeDefaultHint')}
+                            </p>
+                            {!board.isDefault && (
+                                <button type="button" className={`btn btn--ghost btn--sm ${styles.makeDefaultBtn}`} disabled={busy} onClick={makeDefault}>
+                                    {t('boardSettingsModal.makeDefault')}
+                                </button>
+                            )}
+                        </div>
+                    )}
+
                     {/* ── Mascot ── */}
                     <div className="field">
                         <label className="field__label">{t('boardSettingsModal.mascot')}</label>
@@ -349,8 +378,8 @@ export function BoardSettingsModal({
                             <button
                                 type="button"
                                 className="btn btn--danger"
-                                disabled={busy || !canDelete}
-                                title={!canDelete ? t('boardSettingsModal.onlyBoardHint') : undefined}
+                                disabled={busy || !hasOtherBoards}
+                                title={!hasOtherBoards ? t('boardSettingsModal.onlyBoardHint') : undefined}
                                 onClick={() => setConfirm({ kind: 'delete' })}
                             >
                                 {t('boardSettingsModal.deleteBoard')}

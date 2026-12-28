@@ -37,5 +37,6 @@
     <include file="db/changelog/changesets/031-mcp-oauth.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/changesets/032-oauth-client-metadata-expiry.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/changesets/033-whats-new-seen.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/changesets/034-default-board.xml" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>

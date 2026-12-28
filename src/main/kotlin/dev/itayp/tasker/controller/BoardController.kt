@@ -7,6 +7,7 @@ import dev.itayp.tasker.model.response.BoardResponse
 import dev.itayp.tasker.model.response.toResponse
 import dev.itayp.tasker.security.TaskerPrincipal
 import dev.itayp.tasker.service.BacklogTaskService
+import dev.itayp.tasker.service.BoardMembershipService
 import dev.itayp.tasker.service.BoardService
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
@@ -26,6 +28,7 @@ import java.util.UUID
 @RequestMapping("/api/v1/boards")
 class BoardController(
     private val boardService: BoardService,
+    private val boardMembershipService: BoardMembershipService,
     private val backlogTaskService: BacklogTaskService,
 ) {
 
@@ -71,6 +74,16 @@ class BoardController(
         } catch (_: NoSuchElementException) {
             ResponseEntity.notFound().build()
         }
+    }
+
+    /** Makes the board the caller's default one, where tasks that don't name a board land. Any member may. */
+    @PutMapping("/{boardId}/default")
+    fun setDefaultBoard(
+        @AuthenticationPrincipal principal: TaskerPrincipal,
+        @PathVariable boardId: UUID,
+    ): ResponseEntity<Void> {
+        boardMembershipService.setDefaultBoard(principal.userId, boardId)
+        return ResponseEntity.noContent().build()
     }
 
     @DeleteMapping("/{boardId}")

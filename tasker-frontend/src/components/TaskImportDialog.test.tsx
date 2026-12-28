@@ -53,7 +53,7 @@ describe('TaskImportDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     fetchBoards.mockResolvedValue([
-      { id: 'board-1', name: 'Home', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'default' },
+      { id: 'board-1', name: 'Home', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'default', isDefault: false },
     ]);
   });
 

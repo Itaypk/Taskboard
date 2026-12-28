@@ -4,14 +4,17 @@ import dev.itayp.tasker.config.SecurityConfiguration
 import dev.itayp.tasker.model.BoardRole
 import dev.itayp.tasker.model.BoardSummary
 import dev.itayp.tasker.security.TaskerPrincipal
+import dev.itayp.tasker.service.BoardMembershipService
 import dev.itayp.tasker.service.BoardOwnerRequiredException
 import dev.itayp.tasker.service.BacklogTaskService
+import dev.itayp.tasker.service.BoardAccessDeniedException
 import dev.itayp.tasker.service.BoardService
 import dev.itayp.tasker.service.LastBoardException
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
@@ -28,6 +31,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delet
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.time.Instant
@@ -42,6 +46,9 @@ class BoardControllerTest(@Autowired val mockMvc: MockMvc) {
 
     @MockitoBean
     lateinit var backlogTaskService: BacklogTaskService
+
+    @MockitoBean
+    lateinit var boardMembershipService: BoardMembershipService
 
     private val userId = UUID.fromString("00000000-0000-0000-0000-000000000099")
     private val boardId = UUID.fromString("00000000-0000-0000-0000-000000000003")
@@ -161,6 +168,22 @@ class BoardControllerTest(@Autowired val mockMvc: MockMvc) {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"name":"Renamed"}""")
         )
+            .andExpect(status().isForbidden)
+    }
+
+    @Test
+    fun `PUT default makes the board the caller's default`() {
+        mockMvc.perform(put("/api/v1/boards/$boardId/default").with(authentication(auth)).with(csrf()))
+            .andExpect(status().isNoContent)
+
+        verify(boardMembershipService).setDefaultBoard(userId, boardId)
+    }
+
+    @Test
+    fun `PUT default on someone else's board returns 403`() {
+        doThrow(BoardAccessDeniedException(userId, boardId)).whenever(boardMembershipService).setDefaultBoard(userId, boardId)
+
+        mockMvc.perform(put("/api/v1/boards/$boardId/default").with(authentication(auth)).with(csrf()))
             .andExpect(status().isForbidden)
     }
 

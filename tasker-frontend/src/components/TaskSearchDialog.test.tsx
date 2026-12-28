@@ -12,7 +12,7 @@ vi.mock('../api', async () => {
 });
 
 const board = (id: string, name: string): Board => ({
-  id, name, role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple',
+  id, name, role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple', isDefault: false,
 });
 const hit = (id: string, boardId: string, over: Partial<Task>): TaskSearchHit => ({
   boardId,

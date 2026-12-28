@@ -4,6 +4,8 @@ import dev.itayp.tasker.service.BacklogTaskService
 import dev.itayp.tasker.planning.dto.AgreedTimeSlot
 import dev.itayp.tasker.planning.dto.AgreedPlanTask
 import dev.itayp.tasker.model.TaskStatus
+import dev.itayp.tasker.model.BoardRole
+import dev.itayp.tasker.model.BoardSummary
 import dev.itayp.tasker.model.CategoryColor
 import dev.itayp.tasker.model.BacklogTaskCategory
 import dev.itayp.tasker.model.BacklogTask
@@ -97,6 +99,22 @@ class WeeklyPlanningPromptAssemblerTest {
         assertTrue(prompt.contains("Newly added: Still on the board"))
         assertFalse(prompt.contains("Not relevant yet"))
         assertFalse(prompt.contains("Reopened then hidden"))
+    }
+
+    @Test
+    fun `no board is called the default when the default one is closed to AI`() {
+        val closedDefault = BoardSummary(UUID.randomUUID(), "Closed", BoardRole.OWNER, clock.instant(), isDefault = true)
+        val open = BoardSummary(UUID.randomUUID(), "Open", BoardRole.OWNER, clock.instant())
+        whenever(boardService.listBoardsForUser(userId)).thenReturn(listOf(closedDefault, open))
+        whenever(aiAccessService.aiAllowedBoardIds(userId)).thenReturn(setOf(open.id))
+        whenever(planningSessionService.diffSincePreviousSession(userId, weekStart)).thenReturn(summary(events = 0))
+
+        val prompt = assemble()
+
+        // create_task without a board_id would go to the closed board, so the model must see the id.
+        assertTrue(prompt.contains("Board \"Open\" (board_id: ${open.id})\n"))
+        assertFalse(prompt.contains("— default"))
+        assertFalse(prompt.contains("Closed"))
     }
 
     @Test

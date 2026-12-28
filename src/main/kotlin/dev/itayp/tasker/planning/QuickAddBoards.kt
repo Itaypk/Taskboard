@@ -15,7 +15,7 @@ import java.util.UUID
  * member opted out of AI is never shown to it, so it can't be named either.
  */
 class QuickAddBoards(
-    /** Every board the user belongs to, default (oldest membership) first. */
+    /** Every board the user belongs to, default first. */
     val all: List<BoardSummary>,
     /** The boards the model may see and route to. Empty when the user has a single board. */
     val routable: List<BoardSummary>,
