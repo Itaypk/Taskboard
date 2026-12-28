@@ -618,6 +618,27 @@ class ExternalTaskControllerTest(@Autowired val mockMvc: MockMvc) {
             .andExpect(jsonPath("$.detail").value(containsString("http://")))
     }
 
+    @Test
+    fun `PATCH rejects values that can't be stored as sent, naming the field`() {
+        whenever(backlogTaskService.findTask(userId, taskId)).thenReturn(aTask())
+
+        mapOf(
+            """{"estimatedMinutes":-5}""" to "'estimatedMinutes' must be at least 1",
+            """{"estimatedMinutes":0}""" to "'estimatedMinutes' must be at least 1",
+            """{"estimatedMinutes":1.5}""" to "'estimatedMinutes' must be a whole number",
+            """{"recurrence":{"kind":"WEEKLY","day":1.5}}""" to "'day' must be a whole number",
+            """{"deadline":"2027-02-30"}""" to "'deadline' is not a real date",
+            """{"relevantFrom":"2027-13-01"}""" to "'relevantFrom' is not a real date",
+            """{"title":"  "}""" to "'title' must not be blank",
+        ).forEach { (body, detail) ->
+            mockMvc.perform(
+                patch("$basePath/$taskId").with(authentication(auth)).contentType(MediaType.APPLICATION_JSON).content(body)
+            )
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.detail").value(containsString(detail)))
+        }
+    }
+
     // --- Create ---
 
     @Test

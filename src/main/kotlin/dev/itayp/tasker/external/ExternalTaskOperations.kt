@@ -20,6 +20,7 @@ import dev.itayp.tasker.service.TaskEditConflictException
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
+import java.time.LocalDate
 import java.util.UUID
 
 /**
@@ -174,6 +175,7 @@ class ExternalTaskOperations(
                 badRequest("Unknown priority '$it'. Allowed: ${TaskPriority.allowedValues.joinToString()}.")
             }
         }
+        validateEstimate(request.estimatedMinutes)
         validateDate(request.deadline, "deadline")
         validateDate(request.relevantFrom, "relevantFrom")
         validateRecurrence(request.recurrence)
@@ -225,6 +227,8 @@ class ExternalTaskOperations(
             throw StaleTaskVersionException(id, current.version)
         }
 
+        if (request.title != null && request.title.isBlank()) badRequest("'title' must not be blank.")
+
         val clear = request.clear.orEmpty().map { it.trim() }.toSet()
         val unknownClear = clear - ExternalUpdateTaskRequest.CLEARABLE_FIELDS
         if (unknownClear.isNotEmpty()) {
@@ -244,6 +248,7 @@ class ExternalTaskOperations(
                 "Unknown status '$it'. Allowed: ${TaskStatus.entries.joinToString { s -> s.name.lowercase() }}.",
             )
         } ?: current.status
+        validateEstimate(request.estimatedMinutes)
         validateDate(request.deadline, "deadline")
         validateDate(request.relevantFrom, "relevantFrom")
         validateRecurrence(request.recurrence)
@@ -374,7 +379,15 @@ class ExternalTaskOperations(
         TaskStatus.entries.find { it.name.equals(raw, ignoreCase = true) }
 
     private fun validateDate(raw: String?, field: String) {
-        if (!raw.isNullOrBlank() && !DATE_PATTERN.matches(raw)) badRequest("'$field' must be YYYY-MM-DD.")
+        if (raw.isNullOrBlank()) return
+        if (!DATE_PATTERN.matches(raw)) badRequest("'$field' must be YYYY-MM-DD.")
+        if (runCatching { LocalDate.parse(raw) }.isFailure) badRequest("'$field' is not a real date: $raw.")
+    }
+
+    private fun validateEstimate(minutes: Int?) {
+        if (minutes != null && minutes < 1) {
+            badRequest("'estimatedMinutes' must be at least 1. For no estimate, leave it out when creating, or clear it when updating.")
+        }
     }
 
     /**

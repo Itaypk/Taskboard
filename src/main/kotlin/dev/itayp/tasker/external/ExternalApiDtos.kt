@@ -5,9 +5,11 @@ import dev.itayp.tasker.model.BacklogTaskCategory
 import dev.itayp.tasker.model.BacklogTaskTag
 import dev.itayp.tasker.model.BoardSummary
 import dev.itayp.tasker.model.request.RecurrenceInput
+import dev.itayp.tasker.model.request.WholeNumberDeserializer
 import dev.itayp.tasker.model.response.RecurrenceResponse
 import dev.itayp.tasker.model.response.toResponse
 import jakarta.validation.constraints.Size
+import tools.jackson.databind.annotation.JsonDeserialize
 import java.util.UUID
 
 /**
@@ -45,8 +47,17 @@ data class ExternalTaskResponse(
     val version: Long,
 )
 
+/** A tag on a task. Without its board, which is the task's. */
 data class ExternalTagResponse(
     val id: String,
+    val label: String,
+    val colorId: String,
+)
+
+/** A tag in a listing that can span boards. Tags belong to a board, so two boards may each have one with the same label. */
+data class ExternalBoardTagResponse(
+    val id: String,
+    val boardId: String,
     val label: String,
     val colorId: String,
 )
@@ -112,7 +123,7 @@ data class ExternalCreateTaskRequest(
     @field:Size(max = 2000) val url: String? = null,
     val priority: String? = null,
     val deadline: String? = null,
-    val estimatedMinutes: Int? = null,
+    @param:JsonDeserialize(using = WholeNumberDeserializer::class) val estimatedMinutes: Int? = null,
     val tags: List<String>? = null,
     val relevantFrom: String? = null,
     val hiddenFromAssistant: Boolean? = null,
@@ -134,7 +145,7 @@ data class ExternalUpdateTaskRequest(
     @field:Size(max = 2000) val url: String? = null,
     val priority: String? = null,
     val deadline: String? = null,
-    val estimatedMinutes: Int? = null,
+    @param:JsonDeserialize(using = WholeNumberDeserializer::class) val estimatedMinutes: Int? = null,
     val status: String? = null,
     val categoryId: String? = null,
     val tags: List<String>? = null,
@@ -179,6 +190,13 @@ fun BacklogTask.toExternalResponse(boardName: String) = ExternalTaskResponse(
 
 fun BacklogTaskTag.toExternalResponse() = ExternalTagResponse(
     id = id.toString(),
+    label = label,
+    colorId = colorId.name.lowercase(),
+)
+
+fun BacklogTaskTag.toExternalBoardTagResponse() = ExternalBoardTagResponse(
+    id = id.toString(),
+    boardId = boardId.toString(),
     label = label,
     colorId = colorId.name.lowercase(),
 )

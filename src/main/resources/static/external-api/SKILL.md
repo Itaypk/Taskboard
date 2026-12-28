@@ -120,7 +120,7 @@ curl -sX POST "$BACKLOG_URL/api/external/v1/tasks" \
 Optional fields: `description`, `url`, `estimatedMinutes`, `relevantFrom` (a date before which the
 task stays hidden from the todo list), `boardId`, `categoryId`, `hiddenFromAssistant`.
 
-Dates are `YYYY-MM-DD`.
+Dates are `YYYY-MM-DD`. `estimatedMinutes` is a whole number, at least 1.
 
 ### Updating
 

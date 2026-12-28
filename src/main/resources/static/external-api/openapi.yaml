@@ -98,7 +98,7 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/Tag" }
+                items: { $ref: "#/components/schemas/BoardTag" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
   /api/external/v1/tasks:
@@ -445,6 +445,16 @@ components:
         label: { type: string }
         colorId: { type: string }
 
+    BoardTag:
+      type: object
+      description: A tag with its board. Two boards may each have a tag with the same label.
+      required: [id, boardId, label, colorId]
+      properties:
+        id: { type: string, format: uuid }
+        boardId: { type: string, format: uuid }
+        label: { type: string }
+        colorId: { type: string }
+
     Tag:
       type: object
       required: [id, label, colorId]
@@ -514,7 +524,7 @@ components:
         url: { type: string, maxLength: 2000 }
         priority: { type: string, enum: [low, medium, high] }
         deadline: { type: string, description: "YYYY-MM-DD" }
-        estimatedMinutes: { type: integer }
+        estimatedMinutes: { type: integer, minimum: 1 }
         tags:
           type: array
           items: { type: string }
@@ -535,7 +545,7 @@ components:
         url: { type: string, maxLength: 2000 }
         priority: { type: string, enum: [low, medium, high] }
         deadline: { type: string, description: "YYYY-MM-DD" }
-        estimatedMinutes: { type: integer }
+        estimatedMinutes: { type: integer, minimum: 1 }
         status:
           type: string
           enum: [todo, done, archived]

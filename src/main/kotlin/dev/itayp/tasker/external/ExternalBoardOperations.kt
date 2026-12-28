@@ -65,10 +65,10 @@ class ExternalBoardOperations(
             .map { it.toExternalResponse() }
 
     /** Tags, across every board unless [board] narrows it. Each carries its `boardId`. */
-    fun listTags(userId: UUID, board: String?, readable: ReadableBoards): List<ExternalTagResponse> =
+    fun listTags(userId: UUID, board: String?, readable: ReadableBoards): List<ExternalBoardTagResponse> =
         resolveBoardIds(userId, board, readable)
             .flatMap { tagService.getTags(userId, it) }
-            .map { it.toExternalResponse() }
+            .map { it.toExternalBoardTagResponse() }
 
     /** A board the user isn't on is the usual uniform 403, whatever [readable] says. */
     private fun resolveBoardIds(userId: UUID, board: String?, readable: ReadableBoards): List<UUID> {

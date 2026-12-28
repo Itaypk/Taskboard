@@ -6,6 +6,7 @@ import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
+import tools.jackson.databind.annotation.JsonDeserialize
 
 data class TagInput(
     @field:Size(max = 64) val id: String? = null,
@@ -20,10 +21,10 @@ data class TagInput(
  */
 data class RecurrenceInput(
     @field:NotBlank @field:Size(max = 16) val kind: String,
-    val every: Int? = null,
-    val day: Int? = null,
-    val month: Int? = null,
-    val dueWithinDays: Int? = null,
+    @param:JsonDeserialize(using = WholeNumberDeserializer::class) val every: Int? = null,
+    @param:JsonDeserialize(using = WholeNumberDeserializer::class) val day: Int? = null,
+    @param:JsonDeserialize(using = WholeNumberDeserializer::class) val month: Int? = null,
+    @param:JsonDeserialize(using = WholeNumberDeserializer::class) val dueWithinDays: Int? = null,
 )
 
 fun TaskRecurrence.toInput() = RecurrenceInput(kind.name, every, day, month, dueWithinDays)

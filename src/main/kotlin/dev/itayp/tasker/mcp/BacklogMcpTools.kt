@@ -52,7 +52,8 @@ class BacklogMcpTools(
 
         read(
             "list_tags", "List tags",
-            "Tags, across every board unless 'board' narrows it. Each carries its boardId.",
+            "Tags, across every board unless 'board' narrows it. Each carries its boardId: tags belong to one board, so " +
+                "the same label can appear once per board.",
             obj(mapOf("board" to string("Board id to narrow to."))),
         ) { caller, args -> mapOf("tags" to boards.listTags(caller.userId, args.string("board"), caller.readable)) },
 
@@ -278,7 +279,7 @@ class BacklogMcpTools(
             "url" to string("A link, http:// or https://.", maxLength = 2000),
             "priority" to string("Priority.", enum = PRIORITIES),
             "deadline" to string("Due date, YYYY-MM-DD."),
-            "estimatedMinutes" to integer("Estimated effort in minutes."),
+            "estimatedMinutes" to integer("Estimated effort in whole minutes.", minimum = 1),
             "categoryId" to string("Category id on the task's board."),
             "tags" to array("Tag labels. Existing tags match case-insensitively; new ones are created.", string("A tag label.")),
             "relevantFrom" to string("Hide the task from the todo list until this date, YYYY-MM-DD."),
