@@ -12,8 +12,8 @@ import javax.crypto.spec.SecretKeySpec
  * secret that never sits in the database makes a dump on its own useless.
  *
  * The derived key is `HMAC(KEK, keyLabel)`, so each subclass's [keyLabel] gives it a key distinct
- * from every other use of the KEK. Input is lowercased first. If the KEK is ever rotated, the
- * stored HMACs must be recomputed from the encrypted originals.
+ * from every other use of the KEK. Input is lowercased first. A new KEK changes every HMAC, so
+ * store the original encrypted next to it and add the table to [KekRotator], which recomputes them.
  */
 abstract class KekDerivedHasher(properties: DataEncryptionProperties, private val keyLabel: String) {
 

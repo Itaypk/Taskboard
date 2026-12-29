@@ -1,6 +1,7 @@
 package dev.itayp.tasker.crypto
 
 import dev.itayp.nescioquid.crypto.EnvelopeCipher
+import org.springframework.context.annotation.DependsOn
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
@@ -17,6 +18,7 @@ import java.util.UUID
  * cannot be decrypted in another user's context.
  */
 @Service
+@DependsOn(KekRotator.BEAN_NAME)
 class UserCryptoService(
     userDataKeyRepository: UserDataKeyRepository,
     properties: DataEncryptionProperties,
@@ -50,8 +52,8 @@ class UserCryptoService(
 
     fun decryptSystem(ciphertext: ByteArray?): String? = cipher.decryptSystem(ciphertext)
 
-    private companion object {
+    internal companion object {
         // Fixed AAD for KEK-level (non-user) envelopes; distinct from any 16-byte user-id AAD.
-        private val SYSTEM_AAD = "tasker-system".toByteArray(Charsets.UTF_8)
+        val SYSTEM_AAD = "tasker-system".toByteArray(Charsets.UTF_8)
     }
 }
