@@ -120,6 +120,10 @@ allOpen {
 tasks.withType<Test> {
     useJUnitPlatform()
 
+    // Spring caches every distinct test context until the JVM exits, and together they outgrow
+    // Gradle's default of 512 MB.
+    maxHeapSize = "1g"
+
     // Speed up Spring context startup in tests; safe because tests only exercise the slice they need.
     systemProperty("spring.main.lazy-initialization", "true")
 
