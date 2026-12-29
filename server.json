@@ -3,12 +3,29 @@
   "name": "fyi.backlog/backlog",
   "title": "Backlog.fyi",
   "description": "A personal task manager and AI weekly planner: search, add and update tasks, and plan the week.",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "websiteUrl": "https://backlog.fyi",
   "repository": {
     "url": "https://github.com/Itaypk/Taskboard",
     "source": "github"
   },
+  "icons": [
+    {
+      "src": "https://backlog.fyi/favicon-48x48.png",
+      "mimeType": "image/png",
+      "sizes": ["48x48"]
+    },
+    {
+      "src": "https://backlog.fyi/icon-192x192.png",
+      "mimeType": "image/png",
+      "sizes": ["192x192"]
+    },
+    {
+      "src": "https://backlog.fyi/icon-512x512.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
   "remotes": [
     {
       "type": "streamable-http",

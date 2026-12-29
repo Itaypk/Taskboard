@@ -50,12 +50,28 @@ class McpServerConfiguration(
             fix it; correct and retry rather than guessing. Errors naming a scope mean the user needs a new token.
         """.trimIndent().replace("\n", " ")
 
+    private val icons: List<McpIcon> get() = McpIcon.all(appProperties.baseUrl)
+
     private val serverVersion: String get() = McpVersion.forBuild(appVersion.commit)
+
+    private fun modernServerInfo(): Modern.Implementation =
+        Modern.Implementation.builder(SERVER_NAME, serverVersion)
+            .title(appProperties.name)
+            .websiteUrl(appProperties.baseUrl)
+            .icons(icons.map { Modern.Icon.builder(it.src).mimeType(it.mimeType).sizes(it.sizes).build() })
+            .build()
+
+    private fun legacyServerInfo(): Legacy.Implementation =
+        Legacy.Implementation.builder(SERVER_NAME, serverVersion)
+            .title(appProperties.name)
+            .websiteUrl(appProperties.baseUrl)
+            .icons(icons.map { Legacy.Icon.builder(it.src).mimeType(it.mimeType).sizes(it.sizes).build() })
+            .build()
 
     @Bean
     fun modernMcpServer(): ModernServer =
         ModernServer.builder()
-            .serverInfo(Modern.Implementation(SERVER_NAME, appProperties.name, serverVersion, null, null, appProperties.baseUrl))
+            .serverInfo(modernServerInfo())
             .instructions(instructions)
             .feature(ToolsFeature.ofSync(ModernToolRepository()))
             // Sealed request state carries multi-round-trip input, which no tool here asks for. A
@@ -80,7 +96,7 @@ class McpServerConfiguration(
     @Bean(destroyMethod = "closeGracefully")
     fun legacyMcpServer(legacyMcpTransport: HttpServletStatelessServerTransport): McpStatelessSyncServer =
         LegacyServer.sync(legacyMcpTransport)
-            .serverInfo(SERVER_NAME, serverVersion)
+            .serverInfo(legacyServerInfo())
             .instructions(instructions)
             .capabilities(Legacy.ServerCapabilities.builder().tools(false).build())
             .tools(executor.allTools.map(::legacySpecification))

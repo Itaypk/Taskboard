@@ -212,7 +212,7 @@ classes, so rules and error wording stay shared.
   `service-desc`, and `/llms.txt` names both. Settings shows copy-paste client configs (Claude Code,
   and the `mcpServers` JSON most other clients read) next to a freshly minted token. The extension
   also asks for `Cache-Control: public, max-age=3600` on the card; like all caching here that is
-  Nginx's to set (itayp-dev).
+  Nginx's to set (itayp-dev). The card and `serverInfo` carry the web app's icons (`McpIcon`).
 - **Registry.** `server.json` at the repository root is the official MCP Registry entry,
   `fyi.backlog/backlog`, proven by a DNS TXT record on `backlog.fyi` (the apex, not a selector).
   `DiscoveryIntegrationTest` keeps it equal to the hosted instance's card, so bump `version` in
@@ -246,7 +246,7 @@ classes, so rules and error wording stay shared.
     values, a result field removed, or a tool whose effect changes (e.g. starts sending
     invitations);
   - **minor**: a new tool, a new optional argument or accepted value, a new result field;
-  - **patch**: descriptions, titles, hints and error wording.
+  - **patch**: descriptions, titles, icons, hints and error wording.
 
   Nothing enforces the bump: a PR that changes `BacklogMcpTools` says which of these it is. A
   version not yet deployed and published absorbs further changes without another bump.
