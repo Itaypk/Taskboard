@@ -54,6 +54,7 @@ class McpServerCardController(
             "version" to McpVersion.CONTRACT,
             "websiteUrl" to base,
             "repository" to mapOf("url" to "https://github.com/Itaypk/Taskboard", "source" to "github"),
+            "icons" to McpIcon.all(base),
             "remotes" to listOf(
                 mapOf(
                     "type" to "streamable-http",

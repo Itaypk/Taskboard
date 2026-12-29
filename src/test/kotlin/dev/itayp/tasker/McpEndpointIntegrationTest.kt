@@ -155,6 +155,14 @@ class McpEndpointIntegrationTest(
         assertThat(result["capabilities"].has("tools")).isTrue()
         assertThat(result["instructions"].asString()).contains("get_profile")
         assertThat(result["serverInfo"]["version"].asString()).startsWith("${McpVersion.CONTRACT}+")
+        assertThat(result["serverInfo"]["icons"][0]["src"].asString()).isEqualTo("https://backlog.fyi/favicon-48x48.png")
+    }
+
+    @Test
+    fun `a modern client discovers the server's name and icons`() {
+        val result = result(modern(mintToken(ApiTokenScope.READ), "server/discover", emptyMap()))
+
+        assertThat(result.toString()).contains("https://backlog.fyi/icon-512x512.png")
     }
 
     @Test

@@ -15,6 +15,7 @@ import tools.jackson.databind.json.JsonMapper
 import java.io.File
 import java.time.Duration
 import java.time.Instant
+import javax.imageio.ImageIO
 
 /**
  * The discovery surface for the external API: `/llms.txt`, `/.well-known/api-catalog`, the
@@ -90,6 +91,20 @@ class DiscoveryIntegrationTest(
             assertThat(card[field].asString()).`as`(field).isEqualTo(registry[field].asString())
         }
         assertThat(card["remotes"][0]["url"]).isEqualTo(registry["remotes"][0]["url"])
+        assertThat(card["icons"]).isNotEmpty().isEqualTo(registry["icons"])
+    }
+
+    @Test
+    fun `the MCP server card's icons exist at the size it says`() {
+        val card = mapper.readTree(rest.getForEntity("/mcp/server-card", String::class.java).body)
+
+        for (icon in card["icons"]) {
+            val path = icon["src"].asString().removePrefix("https://backlog.fyi")
+            val response = rest.getForEntity(path, ByteArray::class.java)
+            assertThat(response.headers.contentType.toString()).`as`(path).isEqualTo(icon["mimeType"].asString())
+            val image = ImageIO.read(response.body!!.inputStream())
+            assertThat("${image.width}x${image.height}").`as`(path).isEqualTo(icon["sizes"][0].asString())
+        }
     }
 
     @Test
