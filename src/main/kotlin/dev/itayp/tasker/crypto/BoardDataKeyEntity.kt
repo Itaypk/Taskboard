@@ -22,6 +22,7 @@ class BoardDataKeyEntity {
     @Column(name = "wrapped_dek", nullable = false)
     var wrappedDek: ByteArray? = null
 
+    /** Always 1 and never read: [KekRotator] finds the KEK a key is under by trying to open it. */
     @Column(name = "kek_version", nullable = false)
     var kekVersion: Short = 1
 

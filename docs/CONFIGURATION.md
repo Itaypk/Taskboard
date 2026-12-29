@@ -201,6 +201,27 @@ directory), which also holds the generated `kek` and `users` files described bel
   generated on first start (`StandaloneEnvironmentPostProcessor`); with no `TASKER_LOCAL_USERS` /
   `TASKER_LOCAL_USERS_FILE` it likewise creates `<TASKER_DATA_DIR>/users` with an `admin` user and
   logs its password once.
+- `TASKER_DATA_KEK_PREVIOUS` — the key being replaced; set it only while rotating (below).
+
+On startup the app checks that the key opens the stored data and refuses to start if it doesn't.
+
+### Rotating the key
+
+1. Back up the database, and keep the old key for as long as you keep any backup made under it.
+2. Generate a new key (`openssl rand -base64 32`), set `TASKER_DATA_KEK` to it and
+   `TASKER_DATA_KEK_PREVIOUS` to the old one, and restart. Run only one instance of the app.
+   Under `standalone` without `TASKER_DATA_KEK`, replace the contents of the `kek` file instead.
+3. When the log says `KEK rotation: re-wrapped … data keys`, remove `TASKER_DATA_KEK_PREVIOUS` and
+   restart.
+
+It happens in one transaction (`KekRotator`): if it fails, nothing has changed, and the old key still
+works on its own. Users notice nothing, except that a messaging-app link code issued in the last 15
+minutes has to be requested again. To restore a backup made before the rotation, set
+`TASKER_DATA_KEK_PREVIOUS` to the old key again for the first start.
+
+This replaces the key that wraps the per-user and per-board data keys, not the data keys themselves.
+It is enough when only `TASKER_DATA_KEK` leaked. Someone who also has a copy of the database from
+before the rotation can still read that copy, and could read later copies too.
 
 ## Metrics (`PrometheusAuthProperties`)
 
@@ -323,8 +344,8 @@ Keep `/internal/` unreachable through the reverse proxy. Per-user volume is capp
 `tasker.rate-limit.inbound-mail` (30 emails an hour).
 
 The token in each address is hashed with a key derived from `TASKER_DATA_KEK` (it is too short for
-a plain hash), so rotating the KEK means recomputing `inbound_mail_address.token_hmac` from the
-encrypted tokens.
+a plain hash), so `KekRotator` recomputes `inbound_mail_address.token_hmac` from the
+encrypted tokens when the KEK is rotated; the addresses stay the same.
 
 ## Calendar subscription feed (`CalendarFeedController`, `GET /calendar/<token>.ics`)
 

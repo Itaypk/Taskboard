@@ -168,6 +168,8 @@ tasker:
     # checked-in key so the app boots without configuration. Prod MUST set
     # TASKER_DATA_KEK — never reuse the dev key for any data that matters.
     kek: ${TASKER_DATA_KEK:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=}
+    # Only while changing the KEK: the key being replaced (KekRotator, docs/CONFIGURATION.md).
+    previous-kek: ${TASKER_DATA_KEK_PREVIOUS:}
   mcp:
     oauth:
       # OAuth for MCP clients (#379, docs/MCP-OAUTH.md): off until tried with real clients (phase 7).

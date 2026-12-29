@@ -1,6 +1,7 @@
 package dev.itayp.tasker.crypto
 
 import dev.itayp.nescioquid.crypto.EnvelopeCipher
+import org.springframework.context.annotation.DependsOn
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
@@ -18,6 +19,7 @@ import java.util.UUID
  * [UserCryptoService]; only genuinely shared, board-owned content lives here.
  */
 @Service
+@DependsOn(KekRotator.BEAN_NAME)
 class BoardCryptoService(
     boardDataKeyRepository: BoardDataKeyRepository,
     properties: DataEncryptionProperties,

@@ -177,7 +177,8 @@ Two things to keep, stored apart from each other:
    ```
 
    Restore into an empty database with `pg_restore`.
-2. **`TASKER_DATA_KEK`**, once. It never changes, but without it the dumps are useless.
+2. **`TASKER_DATA_KEK`**, once, and again if you ever
+   [rotate it](CONFIGURATION.md#rotating-the-key). Without it the dumps are useless.
 
 ### Upgrading
 
@@ -225,7 +226,8 @@ A public instance must use its own name, logo and icons rather than Backlog.fyi'
 ## Troubleshooting
 
 - **The app restarts in a loop.** `docker compose logs app` shows why; startup fails on purpose
-  when `TASKER_APP_BASE_URL` or `TASKER_DATA_KEK` is missing or invalid, or when
+  when `TASKER_APP_BASE_URL` or `TASKER_DATA_KEK` is missing or invalid, when `TASKER_DATA_KEK`
+  isn't the key the database was encrypted with, or when
   `TASKER_LOCAL_USERS_FILE` points at a file that doesn't exist.
 - **Sign-in seems to work but you land back on the login page.** The session cookie only travels
   over HTTPS. Use the HTTPS URL through the proxy, not `http://<host>:8080`.
