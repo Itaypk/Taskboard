@@ -15,6 +15,7 @@ import pineappleSmUrl from '../assets/pineapple-sm.webp';
 import styles from './LoginPage.module.css';
 import { Arrow } from '../components/Arrow';
 import { GoogleIcon, MailIcon, TelegramIcon } from './loginIcons';
+import { ModalBackdrop } from '../components/ModalBackdrop';
 
 // This mascot's own rendered width at each `.pineapple-pet` breakpoint (index.css) — see the
 // `sizes` doc on mascots.ts's Mascot interface for why this must be pineapple's own aspect ratio,
@@ -404,11 +405,10 @@ function LoginModal({
     };
 
     return (
-        <div className={styles.overlay} onClick={onClose}>
+        <ModalBackdrop className={styles.overlay} onDismiss={onClose}>
             <div
                 ref={dialogRef}
                 className={styles.modal}
-                onClick={(e) => e.stopPropagation()}
                 onKeyDown={trapTab}
                 role="dialog"
                 aria-modal="true"
@@ -432,7 +432,7 @@ function LoginModal({
 
                 {error && <p className={styles.error} role="alert">{error}</p>}
             </div>
-        </div>
+        </ModalBackdrop>
     );
 }
 

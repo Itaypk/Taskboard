@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Toggle } from './Toggle';
+import { ModalBackdrop } from './ModalBackdrop';
 
 interface DuplicateBoardDialogProps {
   open: boolean;
@@ -54,10 +55,7 @@ export function DuplicateBoardDialog({ open, sourceBoardName, onConfirm, onClose
   };
 
   return (
-    <div
-      className={`modal-overlay${open ? ' modal-overlay--open' : ''}`}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
+    <ModalBackdrop className={`modal-overlay${open ? ' modal-overlay--open' : ''}`} onDismiss={onClose}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="duplicate-board-title" style={{ width: 380 }}>
         <div className="modal__header">
           <span className="modal__title" id="duplicate-board-title">{t('duplicateBoardDialog.title')}</span>
@@ -88,6 +86,6 @@ export function DuplicateBoardDialog({ open, sourceBoardName, onConfirm, onClose
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

@@ -3,6 +3,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { formatDate } from '../i18n/format';
 import styles from './ScheduleTaskModal.module.css';
 import { Arrow } from './Arrow';
+import { ModalBackdrop } from './ModalBackdrop';
 
 interface ScheduleTaskModalProps {
   open: boolean;
@@ -120,10 +121,7 @@ export function ScheduleTaskModal({
   };
 
   return (
-    <div
-      className={`modal-overlay${open ? ' modal-overlay--open' : ''}`}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
+    <ModalBackdrop className={`modal-overlay${open ? ' modal-overlay--open' : ''}`} onDismiss={onClose}>
       <div
         className="modal"
         role="dialog"
@@ -205,6 +203,6 @@ export function ScheduleTaskModal({
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

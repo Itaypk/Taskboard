@@ -14,6 +14,7 @@ import { TagEditor } from './TagEditor';
 import { Tabs } from './Tabs';
 import type { Category, Tag, Task } from '../types';
 import type { BoardSettingsTab } from '../taskLink';
+import { ModalBackdrop } from './ModalBackdrop';
 import styles from './BoardSettingsModal.module.css';
 
 interface BoardSettingsModalProps {
@@ -294,7 +295,7 @@ export function BoardSettingsModal({
     const onlyMember = members.length <= 1;
 
     return (
-        <div className="modal-overlay modal-overlay--top modal-overlay--open" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+        <ModalBackdrop className="modal-overlay modal-overlay--top modal-overlay--open" onDismiss={onClose}>
             <div className="modal" role="dialog" aria-modal="true" aria-labelledby="board-settings-title">
                 <div className="modal__header">
                     <span className="modal__title" id="board-settings-title">{t('boardSettingsModal.title')}</span>
@@ -522,6 +523,6 @@ export function BoardSettingsModal({
                 onConfirm={runConfirm}
                 onClose={() => setConfirm(null)}
             />
-        </div>
+        </ModalBackdrop>
     );
 }

@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import { GOOGLE_LINK_URL, TELEGRAM_LINK_URL } from '../auth/authApi';
 import { GoogleIcon, MailIcon, TelegramIcon } from '../auth/loginIcons';
 import { usePublicConfig } from '../publicConfig';
+import { ModalBackdrop } from './ModalBackdrop';
 import styles from './SaveAccountModal.module.css';
 
 interface SaveAccountModalProps {
@@ -94,10 +95,7 @@ export function SaveAccountModal({ open, onClose }: SaveAccountModalProps) {
   const hasMethod = config.login.telegram || config.login.google || config.login.email;
 
   return (
-    <div
-      className={`modal-overlay${open ? ' modal-overlay--open' : ''}`}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
+    <ModalBackdrop className={`modal-overlay${open ? ' modal-overlay--open' : ''}`} onDismiss={onClose}>
       <div className={`modal ${styles.modal}`} role="dialog" aria-modal="true" aria-label={t('saveAccountModal.title')}>
         <div className="modal__header">
           <span className="modal__title">{claimed ? t('saveAccountModal.savedTitle') : t('saveAccountModal.title')}</span>
@@ -170,6 +168,6 @@ export function SaveAccountModal({ open, onClose }: SaveAccountModalProps) {
           </div>
         )}
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

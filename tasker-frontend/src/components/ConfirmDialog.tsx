@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ModalBackdrop } from './ModalBackdrop';
 import styles from './ConfirmDialog.module.css';
 
 interface ConfirmDialogProps {
@@ -30,10 +31,7 @@ export function ConfirmDialog({
   }, [open, onClose]);
 
   return (
-    <div
-      className={`modal-overlay${open ? ' modal-overlay--open' : ''}`}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
+    <ModalBackdrop className={`modal-overlay${open ? ' modal-overlay--open' : ''}`} onDismiss={onClose}>
       <div
         className={`modal ${styles.dialog}`}
         role="alertdialog"
@@ -63,6 +61,6 @@ export function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

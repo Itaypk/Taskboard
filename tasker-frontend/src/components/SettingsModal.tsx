@@ -24,6 +24,7 @@ import { AiSection } from './settings/AiSection';
 import { DataSection } from './settings/DataSection';
 import { SectionIcon } from './settings/SectionIcon';
 import { sectionSummary } from './settings/sectionSummary';
+import { ModalBackdrop } from './ModalBackdrop';
 
 interface SettingsModalProps {
   settings: UserSettings;
@@ -68,12 +69,9 @@ export function SettingsModal(props: SettingsModalProps) {
   }
 
   return (
-    <div
-      className={`modal-overlay modal-overlay--top${open ? ' modal-overlay--open' : ''}`}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
+    <ModalBackdrop className={`modal-overlay modal-overlay--top${open ? ' modal-overlay--open' : ''}`} onDismiss={onClose}>
       {opening > 0 && <SettingsDialog key={opening} {...props} />}
-    </div>
+    </ModalBackdrop>
   );
 }
 

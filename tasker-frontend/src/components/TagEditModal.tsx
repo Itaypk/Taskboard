@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TagColorId } from '../types';
 import { TAG_PALETTE } from '../types';
+import { ModalBackdrop } from './ModalBackdrop';
 
 interface TagEditModalProps {
   open: boolean;
@@ -44,7 +45,7 @@ export function TagEditModal({ open, initialLabel, initialColorId, persists, onS
   const canSave = trimmed.length > 0 && trimmed.length <= 64;
 
   return (
-    <div className="modal-overlay modal-overlay--open" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <ModalBackdrop className="modal-overlay modal-overlay--open" onDismiss={onClose}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={t('tagEditModal.title')} style={{ width: 340 }}>
         <div className="modal__header">
           <span className="modal__title">{t('tagEditModal.title')}</span>
@@ -94,6 +95,6 @@ export function TagEditModal({ open, initialLabel, initialColorId, persists, onS
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

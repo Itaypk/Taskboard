@@ -4,6 +4,7 @@ import styles from './ImportResultDialog.module.css';
 import { useBranding } from '../publicConfig';
 import type { ImportErrorCategory, ImportResult, TaskImportErrorCategory } from './importResult';
 import { TASK_IMPORT_MAX_TASKS } from '../api';
+import { ModalBackdrop } from './ModalBackdrop';
 
 interface ImportResultDialogProps {
   result: ImportResult | null;
@@ -105,10 +106,7 @@ export function ImportResultDialog({ result, onClose }: ImportResultDialogProps)
     : success ? t('importResultDialog.reload') : t('importResultDialog.close');
 
   return (
-    <div
-      className="modal-overlay modal-overlay--open"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
+    <ModalBackdrop className="modal-overlay modal-overlay--open" onDismiss={onClose}>
       <div
         className={`modal ${styles.dialog}`}
         role="alertdialog"
@@ -176,6 +174,6 @@ export function ImportResultDialog({ result, onClose }: ImportResultDialogProps)
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }
