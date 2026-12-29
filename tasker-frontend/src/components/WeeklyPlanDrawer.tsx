@@ -27,6 +27,7 @@ import i18n from '../i18n';
 import styles from './WeeklyPlanDrawer.module.css';
 import { Arrow } from './Arrow';
 import { usePublicConfig } from '../publicConfig';
+import { ModalBackdrop } from './ModalBackdrop';
 
 interface WeeklyPlanDrawerProps {
   open: boolean;
@@ -505,10 +506,7 @@ function OverridePlanDialog({ open, offset, onRevise, onPlanFresh, onClose }: {
   const { t } = useTranslation();
   const whichWeek = offset === 'CURRENT' ? t('weeklyPlanDrawer.thisWeekWord') : t('weeklyPlanDrawer.nextWeekWord');
   return (
-    <div
-      className={`modal-overlay${open ? ' modal-overlay--open' : ''}`}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
+    <ModalBackdrop className={`modal-overlay${open ? ' modal-overlay--open' : ''}`} onDismiss={onClose}>
       <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="override-title" style={{ width: 400 }}>
         <div className="modal__header">
           <span className="modal__title" id="override-title">{t('weeklyPlanDrawer.override.title', { week: whichWeek })}</span>
@@ -524,7 +522,7 @@ function OverridePlanDialog({ open, offset, onRevise, onPlanFresh, onClose }: {
           <button type="button" className="btn btn--primary" onClick={onRevise}>{t('weeklyPlanDrawer.override.revise')}</button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }
 

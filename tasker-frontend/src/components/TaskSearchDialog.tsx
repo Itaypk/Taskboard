@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchRecentlyDone, searchTasks, type Board, type TaskSearchHit } from '../api';
 import { notePreview } from '../utils';
+import { ModalBackdrop } from './ModalBackdrop';
 import styles from './TaskSearchDialog.module.css';
 
 /** One letter matches nearly everything, so the search waits for a second. */
@@ -116,10 +117,7 @@ export function TaskSearchDialog({ boards, onOpenTask, onClose }: TaskSearchDial
           : found?.truncated ? t('taskSearch.truncated', { shown: hits.length }) : null;
 
   return (
-    <div
-      className={`modal-overlay modal-overlay--top modal-overlay--open ${styles.overlay}`}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
+    <ModalBackdrop className={`modal-overlay modal-overlay--top modal-overlay--open ${styles.overlay}`} onDismiss={onClose}>
       <div className={`modal ${styles.dialog}`} role="dialog" aria-modal="true" aria-label={t('taskSearch.title')}>
         <div className={styles.header}>
           <input
@@ -179,6 +177,6 @@ export function TaskSearchDialog({ boards, onOpenTask, onClose }: TaskSearchDial
           <p className={styles.message} role="status">{message}</p>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

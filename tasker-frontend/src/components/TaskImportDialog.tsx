@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { fetchBoards, importTasks, type Board, type TaskImportFormat, type TaskImportReport } from '../api';
 import { categorizeTaskImportError, type TaskImportErrorCategory } from './importResult';
 import { Toggle } from './Toggle';
+import { ModalBackdrop } from './ModalBackdrop';
 import styles from './TaskImportDialog.module.css';
 
 /** Matches `BoardService.MAX_BOARD_NAME_LENGTH`. */
@@ -119,10 +120,7 @@ export function TaskImportDialog({ file, format, onImported, onFailed, onClose }
   };
 
   return (
-    <div
-      className="modal-overlay modal-overlay--open"
-      onClick={e => { if (e.target === e.currentTarget && !importing) onClose(); }}
-    >
+    <ModalBackdrop className="modal-overlay modal-overlay--open" onDismiss={() => { if (!importing) onClose(); }}>
       <div className={`modal ${styles.dialog}`} role="dialog" aria-modal="true" aria-labelledby="task-import-title">
         <div className="modal__header">
           <span className="modal__title" id="task-import-title">{t('taskImportDialog.title')}</span>
@@ -217,7 +215,7 @@ export function TaskImportDialog({ file, format, onImported, onFailed, onClose }
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }
 

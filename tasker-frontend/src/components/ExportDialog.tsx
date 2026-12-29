@@ -5,6 +5,7 @@ import {
   type Board, type TaskExportFormat, type TaskExportSummary, type TaskExportWarning,
 } from '../api';
 import { useBranding } from '../publicConfig';
+import { ModalBackdrop } from './ModalBackdrop';
 import styles from './ExportDialog.module.css';
 
 /** Per format: the app's name, and its own help page on importing the file (linked, not described). */
@@ -90,10 +91,7 @@ export function ExportDialog({ initialChoice, boardId: initialBoardId, onClose }
   );
 
   return (
-    <div
-      className="modal-overlay modal-overlay--open"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
+    <ModalBackdrop className="modal-overlay modal-overlay--open" onDismiss={onClose}>
       <div className={`modal ${styles.dialog}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <div className="modal__header">
           <span className="modal__title" id={titleId}>{t('exportDialog.title')}</span>
@@ -113,7 +111,7 @@ export function ExportDialog({ initialChoice, boardId: initialBoardId, onClose }
           />
         )}
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }
 

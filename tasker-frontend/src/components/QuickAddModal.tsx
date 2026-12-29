@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QuickAddCapture } from './QuickAddCapture';
+import { ModalBackdrop } from './ModalBackdrop';
 
 interface QuickAddModalProps {
   open: boolean;
@@ -26,10 +27,7 @@ export function QuickAddModal({ open, boardId, onClose, onBoardChanged }: QuickA
   }, [open, onClose]);
 
   return (
-    <div
-      className={`modal-overlay${open ? ' modal-overlay--open' : ''}`}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
+    <ModalBackdrop className={`modal-overlay${open ? ' modal-overlay--open' : ''}`} onDismiss={onClose}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={t('quickAddModal.title')}>
         <div className="modal__header">
           <span className="modal__title">{t('quickAddModal.title')}</span>
@@ -48,6 +46,6 @@ export function QuickAddModal({ open, boardId, onClose, onBoardChanged }: QuickA
           )}
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

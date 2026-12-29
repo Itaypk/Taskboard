@@ -5,6 +5,7 @@ import styles from './StatsModal.module.css';
 import { fetchStats } from '../api';
 import { formatDate } from '../i18n/format';
 import type { Stats } from '../types';
+import { ModalBackdrop } from './ModalBackdrop';
 
 interface StatsModalProps {
   open: boolean;
@@ -64,10 +65,7 @@ export function StatsModal({ open, onClose }: StatsModalProps) {
   }, [open]);
 
   return (
-    <div
-      className={`modal-overlay${open ? ' modal-overlay--open' : ''}`}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
+    <ModalBackdrop className={`modal-overlay${open ? ' modal-overlay--open' : ''}`} onDismiss={onClose}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={t('statsModal.title')}>
         <div className="modal__header">
           <span className="modal__title">{t('statsModal.title')}</span>
@@ -126,6 +124,6 @@ export function StatsModal({ open, onClose }: StatsModalProps) {
             ))}
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

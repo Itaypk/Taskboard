@@ -3,6 +3,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import type { Board } from '../api';
 import { fetchCategories } from '../api';
 import type { Category } from '../types';
+import { ModalBackdrop } from './ModalBackdrop';
 import styles from './MoveTaskModal.module.css';
 
 interface MoveTaskModalProps {
@@ -70,10 +71,7 @@ export function MoveTaskModal({
   const canMove = !!selectedBoardId && !!selectedCategoryId && !loadingCategories;
 
   return (
-    <div
-      className={`modal-overlay${open ? ' modal-overlay--open' : ''}`}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
+    <ModalBackdrop className={`modal-overlay${open ? ' modal-overlay--open' : ''}`} onDismiss={onClose}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={t('moveTaskModal.title')} style={{ width: 420 }}>
         <div className="modal__header">
           <span className="modal__title">{t('moveTaskModal.title')}</span>
@@ -138,6 +136,6 @@ export function MoveTaskModal({
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

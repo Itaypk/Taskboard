@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ModalBackdrop } from './ModalBackdrop';
 
 interface BoardNameDialogProps {
   open: boolean;
@@ -47,10 +48,7 @@ export function BoardNameDialog({ open, title, confirmLabel, initialValue = '', 
   };
 
   return (
-    <div
-      className={`modal-overlay${open ? ' modal-overlay--open' : ''}`}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
+    <ModalBackdrop className={`modal-overlay${open ? ' modal-overlay--open' : ''}`} onDismiss={onClose}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="board-name-title" style={{ width: 380 }}>
         <div className="modal__header">
           <span className="modal__title" id="board-name-title">{title}</span>
@@ -74,6 +72,6 @@ export function BoardNameDialog({ open, title, confirmLabel, initialValue = '', 
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

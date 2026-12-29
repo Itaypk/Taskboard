@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sendFeedback, ApiError } from '../api';
+import { ModalBackdrop } from './ModalBackdrop';
 import styles from './FeedbackModal.module.css';
 
 interface FeedbackModalProps {
@@ -60,10 +61,7 @@ export function FeedbackModal({ open, onClose }: FeedbackModalProps) {
   };
 
   return (
-    <div
-      className={`modal-overlay${open ? ' modal-overlay--open' : ''}`}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
+    <ModalBackdrop className={`modal-overlay${open ? ' modal-overlay--open' : ''}`} onDismiss={onClose}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={t('feedbackModal.title')}>
         <div className="modal__header">
           <span className="modal__title">{t('feedbackModal.title')}</span>
@@ -120,6 +118,6 @@ export function FeedbackModal({ open, onClose }: FeedbackModalProps) {
           )}
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }
