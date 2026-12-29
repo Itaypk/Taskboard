@@ -10,6 +10,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
@@ -25,8 +26,11 @@ import java.util.UUID
 /**
  * Rotates to a new KEK against real Postgres. Each test runs in a transaction that is rolled back,
  * because the other integration tests share the database and expect the original KEK.
+ *
+ * The annotations match `PostgresIntegrationTest`'s so the two share one cached Spring context.
  */
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureTestRestTemplate
 @ActiveProfiles("prod")
 @ContextConfiguration(initializers = [AbstractIntegrationTest.Initializer::class])
 @Transactional
