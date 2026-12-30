@@ -65,16 +65,27 @@ class McpToolExecutor(
         }
     }
 
+    /**
+     * The fix differs by credential: an API token can't be widened, so the user makes a new one; a
+     * connected app's access level was picked at consent, so the user connects it again.
+     */
+    private fun scopeRefusal(caller: McpCaller, tool: McpTool): String =
+        if (caller.connectedApp) {
+            "This connection's access level does not allow ${tool.name}. It needs: ${tool.scope.label}. " +
+                "Ask the user to disconnect this app under Settings → Connections → Connected apps, then connect it again, " +
+                "choosing an access level that includes ${tool.scope.label}."
+        } else {
+            "This token's scope does not allow ${tool.name}. It needs a token with scope: ${tool.scope.label}. " +
+                "Ask the user to create one in Settings → Connections."
+        }
+
     fun call(caller: McpCaller?, toolName: String, arguments: Map<String, Any?>?): McpToolOutcome {
         val tool = byName[toolName] ?: return error("Unknown tool '$toolName'.")
         // The filter chain only lets an authenticated token through, so this is a wiring fault.
         if (caller == null) return error("Not authenticated.")
         if (!caller.mayUse(tool)) {
             record(tool, caller, DENIED)
-            return error(
-                "This token's scope does not allow $toolName. It needs a token with scope: ${tool.scope.label}. " +
-                    "Ask the user to create one in Settings → Connections.",
-            )
+            return error(scopeRefusal(caller, tool))
         }
 
         if (!aiAccessService.isAiEnabledForUser(caller.userId)) {

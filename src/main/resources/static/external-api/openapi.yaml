@@ -494,6 +494,13 @@ components:
         recurrence:
           description: The repeat rule, or null for a one-time task.
           oneOf: [{ $ref: "#/components/schemas/Recurrence" }, { type: "null" }]
+        lastCompletedOn:
+          type: [string, "null"]
+          description: "YYYY-MM-DD. When a repeating task's last occurrence was completed."
+        recurrenceSourceId:
+          type: [string, "null"]
+          format: uuid
+          description: Set on the saved record of one completed occurrence, pointing at its repeating task.
         version:
           type: integer
           description: Increases on every change to the task. Send it as `If-Match` on `PATCH` to refuse a stale write.
@@ -631,6 +638,11 @@ components:
         hiddenTasksOmitted:
           type: integer
           description: Planned tasks left out because the user hid them from the assistant. A submit keeps them.
+        restrictedTasksOmitted:
+          type: integer
+          description: |
+            Planned tasks left out because a member of their board turned AI access off; their time
+            is taken too. A submit keeps them. Absent when no board is restricted for this caller.
 
     PlanTask:
       type: object

@@ -10,6 +10,7 @@ import dev.itayp.tasker.service.BacklogTaskService
 import dev.itayp.tasker.service.BoardService
 import dev.itayp.tasker.service.UserAuthService
 import io.micrometer.core.instrument.MeterRegistry
+import io.modelcontextprotocol.json.schema.jackson3.DefaultJsonSchemaValidator
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -28,6 +29,8 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.sql.Timestamp
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 /**
@@ -210,6 +213,67 @@ class McpEndpointIntegrationTest(
                 assertThat(tool["annotations"][hint].isBoolean).describedAs("${tool["name"]} $hint").isTrue()
             }
         }
+    }
+
+    /**
+     * Every tool's result matches its declared output schema, checked strictly: an object with
+     * properties may hold no others, so a field the DTOs gain and the OpenAPI contract lacks fails
+     * here. (The SDK checks results against the schema too, leniently, and turns a mismatch into a
+     * tool error, so drift would otherwise surface as failed calls.)
+     */
+    @Test
+    fun `every tool's result matches its output schema`() {
+        val token = mintToken(ApiTokenScope.PLAN)
+        val schemas = tools(result(legacy(token, "tools/list", emptyMap())))
+            .associate { it["name"].asString() to strict(jsonMapper.convertValue(it["outputSchema"], Map::class.java)) }
+        val validator = DefaultJsonSchemaValidator(jsonMapper)
+        fun call(name: String, vararg arguments: Pair<String, Any?>): JsonNode {
+            val outcome = result(legacy(token, "tools/call", mapOf("name" to name, "arguments" to mapOf(*arguments))))
+            assertThat(outcome["isError"]?.asBoolean() ?: false).describedAs("$name: $outcome").isFalse()
+            val structured = jsonMapper.convertValue(outcome["structuredContent"], Map::class.java)
+            @Suppress("UNCHECKED_CAST")
+            val check = validator.validate(schemas.getValue(name) as Map<String, Any>, structured)
+            assertThat(check.valid()).describedAs("$name: ${check.errorMessage()}").isTrue()
+            return outcome["structuredContent"]
+        }
+
+        call("get_profile")
+        call("list_boards")
+        call("list_categories")
+        call("list_tags")
+        val task = call(
+            "create_task",
+            "title" to "Schema check",
+            "tags" to listOf("schema"),
+            "priority" to "high",
+            "recurrence" to mapOf("kind" to "WEEKLY", "day" to 1, "dueWithinDays" to 2),
+        )
+        val id = task["id"].asString()
+        call("get_task", "taskId" to id)
+        call("search_tasks", "q" to "Schema check")
+        call("update_task", "taskId" to id, "description" to "Now with a description", "clear" to listOf("recurrence"))
+
+        val week = call("get_week_plan", "week" to "next")
+        val start = LocalDate.parse(week["weekStart"].asString()).atTime(9, 0).atZone(ZoneId.of(week["timeZone"].asString()))
+        call(
+            "submit_week_plan",
+            "week" to "next",
+            "tasks" to listOf(mapOf("taskId" to id, "slots" to listOf(mapOf("start" to start.toOffsetDateTime().toString(), "end" to start.plusHours(1).toOffsetDateTime().toString())))),
+            "note" to "Checking schemas.",
+        )
+        call("get_week_plan", "week" to "next")
+        call("submit_week_plan", "week" to "next", "tasks" to emptyList<Any>())
+
+        call("complete_task", "taskId" to id)
+        call("archive_task", "taskId" to id)
+    }
+
+    /** [schema] with `additionalProperties: false` on every object that lists its properties. */
+    private fun strict(schema: Any?): Any? = when (schema) {
+        is Map<*, *> -> schema.entries.associate { (key, value) -> key to strict(value) }
+            .let { if ("properties" in it && "additionalProperties" !in it) it + ("additionalProperties" to false) else it }
+        is List<*> -> schema.map(::strict)
+        else -> schema
     }
 
     @Test

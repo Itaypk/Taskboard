@@ -47,7 +47,9 @@ rule doesn't hide them).
   `ExternalApiProblem`); the controller only adds HTTP. Errors are RFC 7807 with a `detail` written
   for a model to read (name the allowed values), so an agent can self-correct.
 - **The MCP server (`/mcp`, `dev.itayp.tasker.mcp`) is another shell over the same operations.** A
-  new external endpoint gets a tool in `BacklogMcpTools` too, with a `title` and all three hints. Tool
+  new external endpoint gets a tool in `BacklogMcpTools` too, with a `title`, all three hints and an
+  output schema from the OpenAPI components (`McpOutputSchemas`), so a new result field goes in
+  `openapi.yaml` too (the SDK refuses results that don't match). Tool
   scopes are checked in `McpToolExecutor` (one URL, so the chain can't). Two SDK servers serve the
   two protocol generations; see "MCP server" in `docs/EXTERNAL-API.md`.
 - **The AI access setting applies to `/mcp`, not to the REST API.** `McpToolExecutor` refuses every
