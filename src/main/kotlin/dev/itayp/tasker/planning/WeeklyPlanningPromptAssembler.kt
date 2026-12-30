@@ -11,6 +11,7 @@ import dev.itayp.tasker.model.BoardSummary
 import dev.itayp.tasker.model.TaskStatus
 import dev.itayp.tasker.notification.NotificationChannelSummary
 import dev.itayp.tasker.planning.dto.AgreedPlanTask
+import dev.itayp.tasker.planning.dto.AgreedTimeSlot
 import dev.itayp.tasker.service.BacklogTaskCategoryService
 import dev.itayp.tasker.service.BacklogTaskService
 import dev.itayp.tasker.service.BacklogTaskTagService
@@ -117,11 +118,15 @@ class WeeklyPlanningPromptAssembler(
      * Builds the system prompt for a revise session. Unlike [assembleSystemPrompt], this drops
      * the capacity hint and the urgent/stale candidate lists — the conversation is about
      * editing an existing plan, not proposing one from scratch.
+     *
+     * [withheldSlots] are the times of planned tasks the model may not see (AI is off on their board).
+     * It gets the times alone, so it doesn't schedule over them.
      */
     fun assembleRevisionSystemPrompt(
         userId: UUID,
         session: PlanningSession,
         currentPlanTasks: List<AgreedPlanTask>,
+        withheldSlots: List<AgreedTimeSlot>,
         formatter: MessageFormatter,
     ): String {
         val settings = userSettingsService.getOrCreate(userId)
@@ -152,6 +157,7 @@ class WeeklyPlanningPromptAssembler(
                 ?: "No personal context shared yet."),
             "plan_notes" to renderNotes(session, zone),
             "current_plan" to renderCurrentPlan(currentPlanTasks),
+            "withheld_slots" to renderWithheldSlots(withheldSlots),
             "categories" to renderCategoriesForBoards(userId, boards),
             "tags" to renderTagsForBoards(userId, boards),
             "plan_finalized_at" to plannedAt.toString(),
@@ -192,6 +198,13 @@ class WeeklyPlanningPromptAssembler(
                 }
             }
         })
+    }
+
+    private fun renderWithheldSlots(slots: List<AgreedTimeSlot>): String {
+        if (slots.isEmpty()) return ""
+        return "\nAlso scheduled, on boards you can't see. These stay as they are: work around the times, never " +
+            "list them in `submit_plan`, and tell the user they can only be changed on the board if asked:\n" +
+            slots.joinToString("\n") { "- ${it.startIso} → ${it.endIso}" } + "\n"
     }
 
     /**

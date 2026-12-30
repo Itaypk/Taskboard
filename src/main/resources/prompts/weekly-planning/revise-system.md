@@ -133,7 +133,7 @@ Notes on this week (read-only — kept as they are):
 
 Tasks currently scheduled:
 {{current_plan}}
-
+{{withheld_slots}}
 ## Categories (for `create_task`)
 
 {{categories}}

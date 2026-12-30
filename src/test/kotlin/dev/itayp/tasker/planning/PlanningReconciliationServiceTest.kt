@@ -64,6 +64,20 @@ class PlanningReconciliationServiceTest {
     }
 
     @Test
+    fun `a task on a board closed to AI is left out of the sweep`() {
+        val open = UUID.randomUUID()
+        val closed = UUID.randomUUID()
+        stubPreviousSession()
+        whenever(plannedTaskService.findForSession(userId, prevSessionId)).thenReturn(
+            listOf(plannedTask(open, "Open", pastSlot()), plannedTask(closed, "Private", pastSlot())),
+        )
+        whenever(backlogTaskService.findIdsClosedToAi(userId, listOf(open, closed))).thenReturn(setOf(closed))
+        whenever(backlogTaskService.findTask(userId, open)).thenReturn(task(open, "Open", TaskStatus.TODO))
+
+        assertEquals(listOf(open), service.findUnfinishedTasks(userId, weekStart).map { it.taskId })
+    }
+
+    @Test
     fun `a task already marked done is excluded`() {
         val taskId = UUID.randomUUID()
         stubPreviousSession()

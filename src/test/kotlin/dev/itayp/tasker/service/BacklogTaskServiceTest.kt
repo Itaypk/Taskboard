@@ -176,6 +176,19 @@ class BacklogTaskServiceTest {
     }
 
     @Test
+    fun `findIdsClosedToAi returns only the tasks on boards AI may not read`() {
+        val closedBoardId = UUID.fromString("00000000-0000-0000-0000-0000000000b2")
+        val open = UUID.randomUUID()
+        val closed = UUID.randomUUID()
+        whenever(boardMembershipService.listBoardIds(userId)).thenReturn(listOf(boardId, closedBoardId))
+        whenever(aiAccessService.aiAllowedBoardIds(userId)).thenReturn(setOf(boardId))
+        whenever(backlogTaskRepository.findAllByBoardIdInAndIdIn(listOf(closedBoardId), listOf(open, closed)))
+            .thenReturn(listOf(taskEntity(categoryEntity(), id = closed)))
+
+        assertEquals(setOf(closed), service.findIdsClosedToAi(userId, listOf(open, closed)))
+    }
+
+    @Test
     fun `findTask resolves a task on any of the user's boards`() {
         val taskId = UUID.randomUUID()
         whenever(boardMembershipService.listBoardIds(userId)).thenReturn(listOf(boardId))

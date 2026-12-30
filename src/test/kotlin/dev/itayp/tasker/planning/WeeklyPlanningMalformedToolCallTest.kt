@@ -86,7 +86,7 @@ class WeeklyPlanningMalformedToolCallTest {
             ),
         )
         whenever(plannedTaskService.findForSession(userId, sessionId)).thenReturn(emptyList())
-        whenever(promptAssembler.assembleRevisionSystemPrompt(any(), any(), any(), any())).thenReturn("system")
+        whenever(promptAssembler.assembleRevisionSystemPrompt(any(), any(), any(), any(), any())).thenReturn("system")
         whenever(promptAssembler.renderReviseKickoff()).thenReturn("kickoff")
         whenever(aiConversationManager.startConversation(any(), any())).thenReturn(conversationId)
         // Revise is the shortest entry point into processOutcome (see WeeklyPlanningEmptyTurnTest).

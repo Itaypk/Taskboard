@@ -74,7 +74,7 @@ class WeeklyPlanningRevisionSeedTest {
             ),
         )
         whenever(plannedTaskService.findForSession(userId, sessionId)).thenReturn(emptyList())
-        whenever(promptAssembler.assembleRevisionSystemPrompt(any(), any(), any(), any())).thenReturn("system")
+        whenever(promptAssembler.assembleRevisionSystemPrompt(any(), any(), any(), any(), any())).thenReturn("system")
         whenever(promptAssembler.renderReviseKickoff()).thenReturn("I'd like to revise my current plan.")
         whenever(aiConversationManager.startConversation(any(), any())).thenReturn(conversationId)
         // Blank text: nothing is rendered, so the test sees only the kickoff we care about.

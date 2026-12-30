@@ -163,8 +163,12 @@ class WeeklyPlanningOrchestrator(
         check(session.status == PlanningSessionStatus.COMPLETED) {
             "Cannot revise session $sessionId in status ${session.status}"
         }
-        val currentTasks = plannedTaskService.findForSession(userId, sessionId)
-        val systemPrompt = promptAssembler.assembleRevisionSystemPrompt(userId, session, currentTasks, channel.formatter)
+        val planned = plannedTaskService.findForSession(userId, sessionId)
+        val closedToAi = backlogTaskService.findIdsClosedToAi(userId, planned.map { it.taskId })
+        val (withheld, currentTasks) = planned.partition { it.taskId in closedToAi }
+        val systemPrompt = promptAssembler.assembleRevisionSystemPrompt(
+            userId, session, currentTasks, withheld.flatMap { it.slots }, channel.formatter,
+        )
         log.trace("Weekly planning REVISE system prompt for session {}:\n{}", sessionId, systemPrompt)
 
         val conversationId = aiConversationManager.startConversation(
@@ -182,6 +186,7 @@ class WeeklyPlanningOrchestrator(
             userId = userId,
             conversationId = conversationId,
             capacityHint = null,
+            withheldTaskIds = closedToAi,
         )
 
         val kickoff = buildString {
@@ -872,12 +877,26 @@ class WeeklyPlanningOrchestrator(
             "Finalizing submission for session {} (revising={}, tasks={})",
             sessionId, revising, plan.tasks.size,
         )
+        val finalPlan = if (revising) withWithheldTasks(sessionId, current, plan) else plan
         if (revising) {
-            planFinalizationService.revisePlan(current.userId, sessionId, plan)
+            planFinalizationService.revisePlan(current.userId, sessionId, finalPlan)
         } else {
-            planFinalizationService.complete(current.userId, sessionId, plan)
+            planFinalizationService.complete(current.userId, sessionId, finalPlan)
         }
-        state[sessionId] = current.copy(phase = Phase.DONE, agreedPlan = plan)
+        state[sessionId] = current.copy(phase = Phase.DONE, agreedPlan = finalPlan)
+    }
+
+    /**
+     * A revision replaces the whole plan, so tasks the model wasn't shown go back in as they are now.
+     * Without them, their invitations would be cancelled.
+     */
+    private fun withWithheldTasks(sessionId: UUID, current: OrchestratorState, plan: AgreedPlan): AgreedPlan {
+        if (current.withheldTaskIds.isEmpty()) return plan
+        val listed = plan.tasks.map { it.taskId }.toSet()
+        val kept = plannedTaskService.findForSession(current.userId, sessionId)
+            .filter { it.taskId in current.withheldTaskIds && it.taskId !in listed }
+        log.debug("Session {}: keeping {} planned task(s) the assistant wasn't shown", sessionId, kept.size)
+        return plan.copy(tasks = plan.tasks + kept)
     }
 
     private fun resolveZone(userId: UUID): java.time.ZoneId =
@@ -923,6 +942,8 @@ class WeeklyPlanningOrchestrator(
         val pendingReconcile: List<ReconcileItem> = emptyList(),
         /** Tasks the user chose to carry over during reconciliation, fed to the assistant's context. */
         val carriedOver: List<UnfinishedPlannedTask> = emptyList(),
+        /** Tasks in the plan being revised that the model wasn't shown, because AI may not read their board. */
+        val withheldTaskIds: Set<UUID> = emptySet(),
         /** The context-block addition the assistant proposed at finalize, awaiting the user's accept/reject. */
         val pendingContextProposal: String? = null,
     )
