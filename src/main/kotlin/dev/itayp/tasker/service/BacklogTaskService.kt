@@ -175,6 +175,18 @@ class BacklogTaskService(
         return backlogTaskRepository.findAllByBoardIdInAndIdIn(boardIds, ids).map { it.toDomain(boardCrypto) }
     }
 
+    /**
+     * Which of [ids] are tasks on a board that AI may not read ([AiAccessService.aiAllowedBoardIds]).
+     * For AI inputs built from a stored plan, whose tasks don't come through [getAssistantVisibleTasks].
+     */
+    @Transactional(readOnly = true)
+    fun findIdsClosedToAi(userId: UUID, ids: Collection<UUID>): Set<UUID> {
+        if (ids.isEmpty()) return emptySet()
+        val closedBoardIds = boardMembershipService.listBoardIds(userId) - aiAccessService.aiAllowedBoardIds(userId)
+        if (closedBoardIds.isEmpty()) return emptySet()
+        return backlogTaskRepository.findAllByBoardIdInAndIdIn(closedBoardIds, ids).mapNotNullTo(mutableSetOf()) { it.id }
+    }
+
     @Transactional(readOnly = true)
     fun getTaskById(userId: UUID, boardId: UUID, id: UUID): BacklogTask? {
         boardMembershipService.requireMember(userId, boardId)

@@ -244,11 +244,17 @@ class WeeklyPlanningPromptAssemblerTest {
         )
         whenever(planningSessionService.diffSincePreviousSession(any(), any())).thenReturn(summary(events = 0))
 
-        val prompt = assembler.assembleRevisionSystemPrompt(userId, session, emptyList(), HtmlMessageFormatter)
+        val prompt = assembler.assembleRevisionSystemPrompt(
+            userId, session, emptyList(),
+            listOf(AgreedTimeSlot("2026-04-28T10:00:00Z", "2026-04-28T11:00:00Z", label = "Secret label")),
+            HtmlMessageFormatter,
+        )
 
         assertTrue(prompt.contains("Week note: Heavy week.\nRevision notes:\n- 2026-04-29: Moved the light to Tuesday."))
         assertTrue(prompt.contains("submit_plan(tasks, message, revision_note?, context_suggestion?)"))
         assertFalse(prompt.contains("summary`"))
+        assertTrue(prompt.contains("- 2026-04-28T10:00:00Z → 2026-04-28T11:00:00Z\n\n## Categories"))
+        assertFalse(prompt.contains("Secret label"))
     }
 
     private fun previousPlan(weekNote: String?, revisionNotes: List<RevisionNote>) = PlanningSession(

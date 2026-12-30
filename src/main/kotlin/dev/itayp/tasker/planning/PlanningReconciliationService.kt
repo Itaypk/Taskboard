@@ -21,6 +21,8 @@ import java.util.UUID
  *  - its latest scheduled slot has already ended (so the window to do it has passed); and
  *  - the live backlog task is still `TODO` (not marked done, not archived).
  *
+ * Tasks on a board that AI may not read are left out: carrying one over would put its title in the prompt.
+ *
  * Slot end times are absolute instants (ISO offset date-times), so the "already passed" check is
  * timezone-independent — no user zone needed here.
  */
@@ -39,8 +41,9 @@ class PlanningReconciliationService(
         val planned = plannedTaskService.findForSession(userId, previous.id)
         if (planned.isEmpty()) return emptyList()
 
+        val closedToAi = backlogTaskService.findIdsClosedToAi(userId, planned.map { it.taskId })
         val now = clock.instant()
-        val unfinished = planned.mapNotNull { task ->
+        val unfinished = planned.filter { it.taskId !in closedToAi }.mapNotNull { task ->
             // No slot, or none we can parse → we can't say its time has "passed"; skip it.
             val latestEnd = task.slots.mapNotNull { parseInstant(it.endIso) }.maxOrNull()
                 ?: return@mapNotNull null

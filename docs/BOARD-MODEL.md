@@ -93,7 +93,7 @@ lists put the default first (`BoardMembershipService.DEFAULT_FIRST`), as the ext
 
 `BoardInvitationService` (mirrors the email magic-link design): an OWNER invites by email
 (`POST /api/v1/boards/{boardId}/invitations`), which requires the inviter to have a real auth
-identity (demo users cannot invite) and enforces a member cap of **10** (members + pending
+identity (demo users cannot invite) and enforces a member cap of **25** (members + pending
 invites) per board. The invite is a **capability token** — single-use, 7-day TTL, `email_hash`
 only (no plaintext stored) — sent via the auth email sender. Deliberately, the *acceptor* doesn't
 have to be signed in with the invited address: whoever presents the token may accept with

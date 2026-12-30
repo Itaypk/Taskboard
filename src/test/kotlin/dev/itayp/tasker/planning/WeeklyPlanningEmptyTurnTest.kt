@@ -82,7 +82,7 @@ class WeeklyPlanningEmptyTurnTest {
             ),
         )
         whenever(plannedTaskService.findForSession(userId, sessionId)).thenReturn(emptyList())
-        whenever(promptAssembler.assembleRevisionSystemPrompt(any(), any(), any(), any())).thenReturn("system")
+        whenever(promptAssembler.assembleRevisionSystemPrompt(any(), any(), any(), any(), any())).thenReturn("system")
         whenever(promptAssembler.renderReviseKickoff()).thenReturn("kickoff")
         whenever(aiConversationManager.startConversation(any(), any())).thenReturn(conversationId)
         // Every entry point funnels through the same processOutcome; revise is the shortest one

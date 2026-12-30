@@ -258,7 +258,7 @@ class BoardInvitationService(
         private val RATE_WINDOW: Duration = Duration.ofDays(1)
         private const val BOARD_RATE_LIMIT = 10L
         private const val INVITER_RATE_LIMIT = 10L
-        const val MEMBER_CAP = 10
+        const val MEMBER_CAP = 25
     }
 }
 
