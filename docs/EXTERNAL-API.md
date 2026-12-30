@@ -262,4 +262,4 @@ classes, so rules and error wording stay shared.
   `McpOAuthIntegrationTest` walks the whole flow from the `401`, following only the metadata.
   With the switch on, the Server Card marks the `Authorization` header optional; `server.json` and
   `/llms.txt` describe the hosted instance and change only when it turns the switch on.
-- Not built yet: output schemas.
+- Not built yet: output schemas (#497).
