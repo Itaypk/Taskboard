@@ -1,6 +1,7 @@
 package dev.itayp.tasker.mcp
 
 import dev.itayp.tasker.ai.access.AiAccessService
+import dev.itayp.tasker.security.ApiTokenAuthenticationFilter
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import jakarta.validation.Validation
 import org.assertj.core.api.Assertions.assertThat
@@ -16,7 +17,7 @@ class McpToolExecutorMetricsTest {
     private val registry = SimpleMeterRegistry()
 
     private fun tool(name: String, scope: McpToolScope) = McpTool(
-        name, name, "", emptyMap(), scope,
+        name, name, "", emptyMap(), emptyMap(), scope,
         readOnly = scope == McpToolScope.READ, destructive = false, idempotent = true, openWorld = false,
     ) { _, _ -> mapOf("ok" to true) }
 
@@ -58,5 +59,16 @@ class McpToolExecutorMetricsTest {
 
         assertThat(count("list_boards", "ok", "claude")).isEqualTo(1.0)
         assertThat(count("list_boards", "ok", "cursor")).isEqualTo(0.0)
+    }
+
+    @Test
+    fun `a scope refusal tells an API token to make a new token, and a connected app to reconnect`() {
+        val token = McpCaller(UUID.randomUUID(), setOf(McpToolScope.READ.authority), client = "claude")
+        val app = token.copy(authorities = token.authorities + ApiTokenAuthenticationFilter.CONNECTED_APP)
+
+        assertThat(executor.call(token, "create_task", emptyMap()).text).contains("create one in Settings → Connections")
+        assertThat(executor.call(app, "create_task", emptyMap()).text)
+            .contains("Connected apps", "connect it again")
+            .doesNotContain("create one")
     }
 }

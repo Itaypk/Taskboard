@@ -17,6 +17,9 @@ data class McpCaller(
     val readable: ReadableBoards = ReadableBoards.NONE,
 ) {
     fun mayUse(tool: McpTool): Boolean = tool.scope.authority in authorities
+
+    /** Signed in through OAuth (a connected app) rather than with an API token. */
+    val connectedApp: Boolean get() = ApiTokenAuthenticationFilter.CONNECTED_APP in authorities
 }
 
 /** The token scope a tool needs, each including the one before, as on the REST API. */
@@ -41,6 +44,8 @@ data class McpTool(
     val title: String,
     val description: String,
     val inputSchema: Map<String, Any>,
+    /** What a successful call's `structuredContent` looks like ([McpOutputSchemas]). */
+    val outputSchema: Map<String, Any>,
     val scope: McpToolScope,
     val readOnly: Boolean,
     val destructive: Boolean,

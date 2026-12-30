@@ -47,12 +47,13 @@ class ApiTokenAuthenticationFilter(
         var authenticated = false
         val raw = bearerToken(request)
         if (raw != null) {
-            val resolved = apiTokenService.resolve(raw)?.let { it.userId to it.scope }
-                ?: oauthTokens?.takeIf { isMcp(request) }?.resolve(raw)?.let { it.userId to it.scope }
+            val resolved = apiTokenService.resolve(raw)?.let { Triple(it.userId, it.scope, false) }
+                ?: oauthTokens?.takeIf { isMcp(request) }?.resolve(raw)?.let { Triple(it.userId, it.scope, true) }
             if (resolved != null) {
-                val (userId, scope) = resolved
+                val (userId, scope, connectedApp) = resolved
                 val authorities = buildList {
                     add(SimpleGrantedAuthority("ROLE_USER"))
+                    if (connectedApp) add(SimpleGrantedAuthority(CONNECTED_APP))
                     add(SimpleGrantedAuthority(EXTERNAL_READ))
                     if (scope == ApiTokenScope.WRITE || scope == ApiTokenScope.PLAN) {
                         add(SimpleGrantedAuthority(EXTERNAL_WRITE))
@@ -95,5 +96,11 @@ class ApiTokenAuthenticationFilter(
         const val EXTERNAL_READ = "EXTERNAL_READ"
         const val EXTERNAL_WRITE = "EXTERNAL_WRITE"
         const val EXTERNAL_PLAN = "EXTERNAL_PLAN"
+
+        /**
+         * Marks an OAuth access token (a connected app) rather than an API token. Grants nothing;
+         * it tells the MCP server which fix to suggest when a tool needs a wider scope.
+         */
+        const val CONNECTED_APP = "MCP_CONNECTED_APP"
     }
 }

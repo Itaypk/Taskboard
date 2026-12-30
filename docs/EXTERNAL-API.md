@@ -262,4 +262,8 @@ classes, so rules and error wording stay shared.
   `McpOAuthIntegrationTest` walks the whole flow from the `401`, following only the metadata.
   With the switch on, the Server Card marks the `Authorization` header optional; `server.json` and
   `/llms.txt` describe the hosted instance and change only when it turns the switch on.
-- Not built yet: output schemas.
+- **Output schemas.** Every tool declares an `outputSchema`, taken from the OpenAPI contract's
+  components (`McpOutputSchemas`), since the tools return the REST API's own DTOs. So a new result
+  field goes into `openapi.yaml`, or `McpEndpointIntegrationTest` fails: it checks each tool's
+  result against its schema with `additionalProperties: false` added everywhere. That matters
+  beyond docs: the SDK validates results against the schema and turns a mismatch into a tool error.

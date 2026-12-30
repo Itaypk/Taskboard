@@ -34,6 +34,7 @@ class BacklogMcpTools(
                 "the token's scope (read, write or plan). Call it first: resolve relative dates " +
                 "(\"tomorrow\", \"next Friday\") in this time zone, not your own.",
             obj(emptyMap()),
+            McpOutputSchemas.component("Me"),
         ) { caller, _ -> boards.me(caller.userId, caller.authorities) },
 
         read(
@@ -42,12 +43,14 @@ class BacklogMcpTools(
                 "Only needed when the user names a specific board. Boards where a member turned AI access " +
                 "off are left out.",
             obj(emptyMap()),
+            McpOutputSchemas.listOf("boards", "Board", "The user's boards, the default first."),
         ) { caller, _ -> mapOf("boards" to boards.listBoards(caller.userId, caller.readable)) },
 
         read(
             "list_categories", "List categories",
             "Task categories (a board's columns), across every board unless 'board' narrows it. Each carries its boardId.",
             obj(mapOf("board" to string("Board id to narrow to."))),
+            McpOutputSchemas.listOf("categories", "Category", "Categories, each with its board."),
         ) { caller, args -> mapOf("categories" to boards.listCategories(caller.userId, args.string("board"), caller.readable)) },
 
         read(
@@ -55,6 +58,7 @@ class BacklogMcpTools(
             "Tags, across every board unless 'board' narrows it. Each carries its boardId: tags belong to one board, so " +
                 "the same label can appear once per board.",
             obj(mapOf("board" to string("Board id to narrow to."))),
+            McpOutputSchemas.listOf("tags", "BoardTag", "Tags, each with its board."),
         ) { caller, args -> mapOf("tags" to boards.listTags(caller.userId, args.string("board"), caller.readable)) },
 
         read(
@@ -78,6 +82,7 @@ class BacklogMcpTools(
                     "offset" to integer("Tasks to skip.", minimum = 0),
                 ),
             ),
+            McpOutputSchemas.component("TaskList"),
         ) { caller, args ->
             tasks.listTasks(
                 caller.userId,
@@ -106,6 +111,7 @@ class BacklogMcpTools(
                 ),
                 required = listOf("taskId"),
             ),
+            McpOutputSchemas.component("Task"),
         ) { caller, args ->
             tasks.getTask(caller.userId, args.uuid("taskId"), args.boolean("includeHidden") ?: false, caller.readable)
         },
@@ -123,6 +129,7 @@ class BacklogMcpTools(
                 ),
                 required = listOf("title"),
             ),
+            outputSchema = McpOutputSchemas.component("Task"),
             scope = McpToolScope.WRITE, readOnly = false, destructive = false, idempotent = false, openWorld = false,
         ) { caller, args -> tasks.createTask(caller.userId, args.bind(ExternalCreateTaskRequest::class.java), caller.readable) },
 
@@ -146,6 +153,7 @@ class BacklogMcpTools(
                 ),
                 required = listOf("taskId"),
             ),
+            outputSchema = McpOutputSchemas.component("Task"),
             scope = McpToolScope.WRITE, readOnly = false, destructive = true, idempotent = false, openWorld = false,
         ) { caller, args ->
             tasks.updateTask(
@@ -163,6 +171,7 @@ class BacklogMcpTools(
                 "schedules its next occurrence). Idempotent. Check with the user before completing " +
                 "several tasks at once.",
             inputSchema = obj(mapOf("taskId" to string("The task's id.")), required = listOf("taskId")),
+            outputSchema = McpOutputSchemas.component("Task"),
             scope = McpToolScope.WRITE, readOnly = false, destructive = true, idempotent = true, openWorld = false,
         ) { caller, args -> tasks.completeTask(caller.userId, args.uuid("taskId"), caller.readable) },
 
@@ -172,6 +181,7 @@ class BacklogMcpTools(
                 "wants a task gone for good, they do that in the app. Check with the user before " +
                 "archiving several tasks at once.",
             inputSchema = obj(mapOf("taskId" to string("The task's id.")), required = listOf("taskId")),
+            outputSchema = McpOutputSchemas.component("Task"),
             scope = McpToolScope.WRITE, readOnly = false, destructive = true, idempotent = true, openWorld = false,
         ) { caller, args -> tasks.archiveTask(caller.userId, args.uuid("taskId"), caller.readable) },
 
@@ -189,6 +199,7 @@ class BacklogMcpTools(
                 ),
                 required = listOf("week"),
             ),
+            outputSchema = McpOutputSchemas.component("WeekPlan"),
             scope = McpToolScope.READ, readOnly = true, destructive = false, idempotent = true, openWorld = false,
         ) { caller, args ->
             plans.getWeek(caller.userId, args.requiredString("week"), args.boolean("includeHidden") ?: false, caller.readable)
@@ -237,6 +248,7 @@ class BacklogMcpTools(
                 ),
                 required = listOf("week", "tasks"),
             ),
+            outputSchema = McpOutputSchemas.component("WeekPlan"),
             scope = McpToolScope.PLAN, readOnly = false, destructive = true, idempotent = true, openWorld = true,
         ) { caller, args ->
             plans.submitPlan(
@@ -253,6 +265,7 @@ class BacklogMcpTools(
             description = "Cancel a one-off event before it starts; the user's calendar gets a cancellation. " +
                 "Cancelling an already-cancelled event succeeds.",
             inputSchema = obj(mapOf("eventId" to string("The event's id, from get_week_plan.")), required = listOf("eventId")),
+            outputSchema = obj(mapOf("cancelled" to string("The cancelled event's id.")), required = listOf("cancelled")),
             scope = McpToolScope.PLAN, readOnly = false, destructive = true, idempotent = true, openWorld = true,
         ) { caller, args ->
             val eventId = args.uuid("eventId")
@@ -266,8 +279,9 @@ class BacklogMcpTools(
         title: String,
         description: String,
         inputSchema: Map<String, Any>,
+        outputSchema: Map<String, Any>,
         handler: (McpCaller, McpArguments) -> Any,
-    ) = McpTool(name, title, description, inputSchema, McpToolScope.READ, readOnly = true, destructive = false, idempotent = true, openWorld = false, handler)
+    ) = McpTool(name, title, description, inputSchema, outputSchema, McpToolScope.READ, readOnly = true, destructive = false, idempotent = true, openWorld = false, handler)
 
     private companion object {
         val PRIORITIES = listOf("low", "medium", "high")
