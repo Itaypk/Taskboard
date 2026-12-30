@@ -20,6 +20,8 @@ on:
       - "tasker-frontend/**"
       - "Dockerfile"
       - ".dockerignore"
+      # DiscoveryIntegrationTest checks it, and merging a change publishes it (publish-mcp.yml).
+      - "server.json"
       - ".github/workflows/gradle.yml"
   push:
     branches: [ "main" ]
@@ -59,6 +61,7 @@ jobs:
               - 'gradlew.bat'
               - 'Dockerfile'
               - '.dockerignore'
+              - 'server.json'
               - '.github/workflows/gradle.yml'
             frontend:
               - 'tasker-frontend/**'
