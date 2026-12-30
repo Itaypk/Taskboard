@@ -30,7 +30,7 @@ function renderDrawer(task: Task, onSave = vi.fn(), overrides: Partial<Component
       defaultCategoryId="c1"
       members={[]}
       currentUserId="u1"
-      aiEnabled={false}
+      assistantsCanRead={false}
       onClose={vi.fn()}
       onSave={onSave}
       onDelete={vi.fn()}
@@ -199,14 +199,14 @@ describe('TaskDrawer quick add', () => {
     const props = { categories: [{ id: 'c1', label: 'Home', swatchId: 'mint' as const }] };
     const { rerender } = render(
       <TaskDrawer task={null} isNew open={false} {...props} availableTags={[]} defaultCategoryId="c1" members={[]}
-        currentUserId="u1" aiEnabled={false} onClose={vi.fn()} onSave={vi.fn()} onDelete={vi.fn()} onMarkDone={vi.fn()}
+        currentUserId="u1" assistantsCanRead={false} onClose={vi.fn()} onSave={vi.fn()} onDelete={vi.fn()} onMarkDone={vi.fn()}
         onMarkTodo={vi.fn()} onSetAssignee={vi.fn()} />,
     );
     expect(document.activeElement).not.toBe(screen.getByPlaceholderText(i18n.t('taskDrawer.titlePlaceholder')));
 
     rerender(
       <TaskDrawer task={null} isNew open {...props} availableTags={[]} defaultCategoryId="c1" members={[]}
-        currentUserId="u1" aiEnabled={false} onClose={vi.fn()} onSave={vi.fn()} onDelete={vi.fn()} onMarkDone={vi.fn()}
+        currentUserId="u1" assistantsCanRead={false} onClose={vi.fn()} onSave={vi.fn()} onDelete={vi.fn()} onMarkDone={vi.fn()}
         onMarkTodo={vi.fn()} onSetAssignee={vi.fn()} />,
     );
     expect(document.activeElement).toBe(screen.getByLabelText(i18n.t('taskDrawer.titleLabel')));

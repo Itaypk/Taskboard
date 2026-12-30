@@ -172,8 +172,10 @@ export interface UserSettings {
   planningCron?: string | null;
   weekStartDay?: string | null;
   autoArchiveDays?: number | null;
-  /** Hard binary AI opt-out. When false, all AI-driven features are hidden / disabled. */
+  /** Opt-out of the app's own AI. When false, all AI-driven features are hidden / disabled. */
   aiEnabled: boolean;
+  /** Opt-out of assistants the user connects over MCP; independent of the app's own AI. */
+  externalAiEnabled: boolean;
   /** Opt-out for AI-generated reminder copy. Only meaningful (and only shown) when aiEnabled. */
   aiEnhancedReminders: boolean;
   /** At the start of planning, offer help with a task that keeps getting stuck (#232). On by default. */

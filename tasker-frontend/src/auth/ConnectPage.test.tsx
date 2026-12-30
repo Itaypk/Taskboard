@@ -119,7 +119,7 @@ describe('ConnectPage', () => {
         fetchOAuthConsent.mockResolvedValue({ ...details, aiEnabled: false });
         at('?client_id=cid&state=st');
 
-        expect(await screen.findByText(/AI access is turned off/)).toBeInTheDocument();
+        expect(await screen.findByText(/Connected assistants are turned off/)).toBeInTheDocument();
         expect(screen.getByRole('link', { name: /Open AI settings/ })).toHaveAttribute('href', '/settings/ai');
         expect(screen.getByRole('button', { name: "Don't allow" })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();

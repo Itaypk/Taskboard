@@ -337,6 +337,23 @@ class AccountImportServiceTest {
         assertEquals("IL,DE,FR", saved.holidayRegions)
     }
 
+    @Test
+    fun `an export from before the AI setting was split turns connected assistants off with it`() {
+        stubFreshAccount()
+        whenever(userSettingsRepository.findById(userId)).thenReturn(Optional.empty())
+        whenever(userRepository.findById(userId)).thenReturn(Optional.of(UserEntity().apply { id = userId }))
+        val settings = SettingsExport(
+            displayName = null, contextBlock = null, timeZone = "Asia/Jerusalem", preferredLanguage = "en-US",
+            gender = null, agentDescription = null, planningCron = null, weekStartDay = null, autoArchiveDays = null,
+            aiEnabled = false,
+        )
+
+        service.import(userId, exportPayload(settings = settings))
+
+        val saved = argumentCaptor<UserSettingsEntity>().also { verify(userSettingsRepository).save(it.capture()) }.firstValue
+        assertEquals(false, saved.externalAiEnabled)
+    }
+
     private fun stubFreshAccount() {
         whenever(accountService.isEmptyForImport(userId)).thenReturn(true)
         whenever(boardMembershipService.resolveDefaultBoard(userId)).thenReturn(boardId)

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        ai_enabled used to govern both the app's own AI and the assistants a user connects over MCP.
+        It now covers the app's own AI only, and external_ai_enabled covers connected assistants.
+        Existing users keep what they had: whoever turned AI off has both off.
+    -->
+    <changeSet id="035-1-external-ai-access" author="tasker">
+        <addColumn tableName="user_settings">
+            <column name="external_ai_enabled" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <update tableName="user_settings">
+            <column name="external_ai_enabled" valueBoolean="false"/>
+            <where>ai_enabled = false</where>
+        </update>
+    </changeSet>
+</databaseChangeLog>

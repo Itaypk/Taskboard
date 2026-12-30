@@ -523,7 +523,7 @@ class McpOAuthIntegrationTest : McpOAuthFlowSupport() {
 
     @Test
     fun `an account with AI access off can't connect, and the consent page learns why`() {
-        jdbc.update("UPDATE user_settings SET ai_enabled = false WHERE user_id = ?", DEV_USER_ID)
+        jdbc.update("UPDATE user_settings SET external_ai_enabled = false WHERE user_id = ?", DEV_USER_ID)
         try {
             val authorization = authorize()
             val state = URLEncoder.encode(consentState(authorization), Charsets.UTF_8)
@@ -533,7 +533,7 @@ class McpOAuthIntegrationTest : McpOAuthFlowSupport() {
             val location = consent(authorization, listOf("read")).headers().firstValue("location").orElseThrow()
             assertThat(queryParam(location, "error")).isEqualTo("access_denied")
         } finally {
-            jdbc.update("UPDATE user_settings SET ai_enabled = true WHERE user_id = ?", DEV_USER_ID)
+            jdbc.update("UPDATE user_settings SET external_ai_enabled = true WHERE user_id = ?", DEV_USER_ID)
         }
     }
 

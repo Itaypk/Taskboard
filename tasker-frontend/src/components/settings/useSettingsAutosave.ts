@@ -18,6 +18,7 @@ export function settingsPayload(s: UserSettings) {
     weekStartDay: s.weekStartDay ?? null,
     autoArchiveDays: s.autoArchiveDays ?? null,
     aiEnabled: s.aiEnabled,
+    externalAiEnabled: s.externalAiEnabled,
     aiEnhancedReminders: s.aiEnhancedReminders,
     taskHelperEnabled: s.taskHelperEnabled,
     dailyDigestEnabled: s.dailyDigestEnabled,

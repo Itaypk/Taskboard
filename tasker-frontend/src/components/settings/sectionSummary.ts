@@ -13,6 +13,8 @@ export interface SummaryContext {
   providers: string[] | null;
   calendarDelivery: UserSettings['calendarDelivery'];
   inboundMail: boolean;
+  /** The instance has AI of its own; without it only connected assistants count. */
+  instanceAi: boolean;
   /** What the instance can send; a reminder or digest it can't deliver reads as off. */
   instance: { telegramBot: boolean; email: boolean };
 }
@@ -55,7 +57,10 @@ export function sectionSummary(section: SettingsSection, form: UserSettings, ctx
     case 'calendar':
       return t(`calendarDelivery.outgoing.options.${ctx.calendarDelivery}`);
     case 'ai':
-      return t(form.aiEnabled ? 'settingsModal.summary.aiOn' : 'settingsModal.summary.aiOff');
+      if (ctx.instanceAi && form.aiEnabled !== form.externalAiEnabled) {
+        return t(form.aiEnabled ? 'settingsModal.summary.aiBuiltInOnly' : 'settingsModal.summary.aiExternalOnly');
+      }
+      return t(form.externalAiEnabled ? 'settingsModal.summary.aiOn' : 'settingsModal.summary.aiOff');
     case 'connections':
       return t(ctx.inboundMail ? 'settingsModal.summary.connections' : 'settingsModal.summary.connectionsApiOnly');
     case 'data':

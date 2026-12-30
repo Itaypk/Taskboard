@@ -191,7 +191,7 @@ function SettingsDialog({ settings, open, section, onNavigate, onClose, onSave, 
           <>
             {inboundMailEnabled && <InboundMailAddress />}
             <MessagingApps />
-            {!form.aiEnabled && (
+            {!form.externalAiEnabled && (
               <p className="settings-hint">
                 {t('connectedApps.aiOff')}{' '}
                 <button type="button" className="link-btn" onClick={() => onNavigate('ai')}>{t('settingsModal.planning.aiOffLink')}</button>
@@ -232,7 +232,7 @@ function SettingsDialog({ settings, open, section, onNavigate, onClose, onSave, 
                 <span className={styles.listSummary}>
                   {sectionSummary(s, form, {
                     t, language: i18n.language, options, providers, calendarDelivery, inboundMail: inboundMailEnabled,
-                    instance: instanceDelivery,
+                    instanceAi, instance: instanceDelivery,
                   })}
                 </span>
               </span>

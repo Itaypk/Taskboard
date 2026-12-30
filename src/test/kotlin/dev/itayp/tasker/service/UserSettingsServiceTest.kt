@@ -330,4 +330,14 @@ class UserSettingsServiceTest {
 
         assertTrue(result.aiEnabled)
     }
+
+    @Test
+    fun `update sets connected assistants apart from the tier, and leaves them alone when not sent`() {
+        val entity = UserSettingsEntity().apply { userId = this@UserSettingsServiceTest.userId; aiTier = "none"; externalAiEnabled = false }
+        whenever(settingsRepository.findById(userId)).thenReturn(Optional.of(entity))
+        whenever(settingsRepository.save(any<UserSettingsEntity>())).thenAnswer { it.arguments[0] }
+
+        assertFalse(service.update(userId, baseRequest()).externalAiEnabled)
+        assertTrue(service.update(userId, baseRequest().copy(externalAiEnabled = true)).externalAiEnabled)
+    }
 }

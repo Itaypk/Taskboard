@@ -18,6 +18,8 @@ data class UpdateUserSettingsRequest(
     @field:Size(max = 16) val weekStartDay: String? = null,
     @field:Min(1) val autoArchiveDays: Int? = null,
     val aiEnabled: Boolean = true,
+    /** Null leaves it as it is: a tab opened before this field existed must not turn it back on. */
+    val externalAiEnabled: Boolean? = null,
     val aiEnhancedReminders: Boolean = true,
     val taskHelperEnabled: Boolean = true,
     val dailyDigestEnabled: Boolean = true,

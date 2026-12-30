@@ -308,6 +308,7 @@ class AccountService(
                     weekStartDay = it.weekStartDay,
                     autoArchiveDays = it.autoArchiveDays,
                     aiEnabled = it.aiEnabled,
+                    externalAiEnabled = it.externalAiEnabled,
                     aiEnhancedReminders = it.aiEnhancedReminders,
                     taskHelperEnabled = it.taskHelperEnabled,
                     aiTier = it.aiTier,

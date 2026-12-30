@@ -27,8 +27,8 @@ class McpToolExecutorMetricsTest {
         Validation.buildDefaultValidatorFactory().validator,
         registry,
         mock<AiAccessService> {
-            on { isAiEnabledForUser(any()) } doReturn true
-            on { aiAllowedBoardIds(any()) } doReturn emptySet()
+            on { isExternalAiEnabledForUser(any()) } doReturn true
+            on { externalAiAllowedBoardIds(any()) } doReturn emptySet()
         },
     ).also { it.bindMetrics() }
 

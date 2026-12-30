@@ -100,6 +100,7 @@ class UserSettingsService(
         // A user can always opt out (false), but can only opt back in once their tier grants
         // access — otherwise a plain settings save would silently self-grant AI past the cap.
         entity.aiEnabled = request.aiEnabled && AiTier.fromName(entity.aiTier).grantsAccess
+        request.externalAiEnabled?.let { entity.externalAiEnabled = it }
         entity.aiEnhancedReminders = request.aiEnhancedReminders
         entity.taskHelperEnabled = request.taskHelperEnabled
         entity.dailyDigestEnabled = request.dailyDigestEnabled
@@ -306,6 +307,7 @@ class UserSettingsService(
             weekStartDay = entity.weekStartDay,
             autoArchiveDays = entity.autoArchiveDays,
             aiEnabled = entity.aiEnabled,
+            externalAiEnabled = entity.externalAiEnabled,
             aiEnhancedReminders = entity.aiEnhancedReminders,
             taskHelperEnabled = entity.taskHelperEnabled,
             aiTier = entity.aiTier,

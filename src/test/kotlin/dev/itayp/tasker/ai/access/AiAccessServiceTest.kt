@@ -169,4 +169,17 @@ class AiAccessServiceTest {
 
         assertFalse(noAi.isAiAvailableForUser(userId))
     }
+
+    @Test
+    fun `the built-in AI and connected assistants are allowed per board independently`() {
+        whenever(boardMembershipRepository.findAllByUserId(userId)).thenReturn(listOf(membership(userId, boardId)))
+        whenever(boardMembershipRepository.findAllByBoardId(boardId))
+            .thenReturn(listOf(membership(userId, boardId), membership(coMemberId, boardId)))
+        whenever(userSettingsRepository.findAllById(listOf(userId, coMemberId))).thenReturn(
+            listOf(settings(userId), settings(coMemberId, enabled = false).apply { externalAiEnabled = true }),
+        )
+
+        assertEquals(emptySet(), service.aiAllowedBoardIds(userId))
+        assertEquals(setOf(boardId), service.externalAiAllowedBoardIds(userId))
+    }
 }

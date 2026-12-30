@@ -2,6 +2,7 @@ package dev.itayp.tasker.ai.access
 
 import dev.itayp.tasker.ai.AiProperties
 import dev.itayp.tasker.ai.usage.AiUsageEventRepository
+import dev.itayp.tasker.jpa.UserSettingsEntity
 import dev.itayp.tasker.repository.BoardMembershipRepository
 import dev.itayp.tasker.repository.UserSettingsRepository
 import org.springframework.http.HttpStatus
@@ -12,8 +13,10 @@ import java.time.Duration
 import java.util.UUID
 
 /**
- * Central authority for "is this user/board allowed to use AI right now?". Two independent
- * gates flow through here:
+ * Central authority for "is this user/board allowed to use AI right now?". Everything here is
+ * about the app's own AI unless its name says external: assistants a user connects over MCP have
+ * their own opt-out (`external_ai_enabled`), since trusting one says nothing about the other.
+ * Two independent gates flow through here:
  *   - the per-user opt-out (`ai_enabled`) — a hard binary toggle the user controls in settings;
  *   - the per-tier rolling-window token budget (`ai_tier`) — currently STANDARD for everyone,
  *     enforced by the [dev.itayp.nescioquid.openrouter.AiCallGate].
@@ -43,6 +46,10 @@ class AiAccessService(
     fun isAiEnabledForUser(userId: UUID): Boolean =
         userSettingsRepository.findById(userId).map { it.aiEnabled }.orElse(true)
 
+    /** Whether assistants [userId] connected may use the account. The tier plays no part: they bring their own model. */
+    fun isExternalAiEnabledForUser(userId: UUID): Boolean =
+        userSettingsRepository.findById(userId).map { it.externalAiEnabled }.orElse(true)
+
     fun tierFor(userId: UUID): AiTier =
         AiTier.fromName(userSettingsRepository.findById(userId).map { it.aiTier }.orElse(null))
 
@@ -50,24 +57,28 @@ class AiAccessService(
      * True iff every member of [boardId] has AI enabled. For solo boards this collapses to the
      * single member's toggle.
      */
-    fun isAiEnabledForBoard(boardId: UUID): Boolean {
+    fun isAiEnabledForBoard(boardId: UUID): Boolean = everyMember(boardId) { it.aiEnabled }
+
+    private fun everyMember(boardId: UUID, allows: (UserSettingsEntity) -> Boolean): Boolean {
         val memberIds = boardMembershipRepository.findAllByBoardId(boardId)
             .mapNotNull { it.userId }
         if (memberIds.isEmpty()) return true
-        return userSettingsRepository.findAllById(memberIds).all { it.aiEnabled }
+        return userSettingsRepository.findAllById(memberIds).all(allows)
     }
 
     /**
      * Subset of [userId]'s boards whose every member has AI enabled. Drives the "only suggest
      * tasks from non-restricted boards" rule in the planner and the LLM's `create_task` choices.
      */
-    fun aiAllowedBoardIds(userId: UUID): Set<UUID> {
-        val memberBoards = boardMembershipRepository.findAllByUserId(userId)
+    fun aiAllowedBoardIds(userId: UUID): Set<UUID> = boardsWhereEveryMember(userId) { it.aiEnabled }
+
+    /** The same for connected assistants: the boards whose every member allows them. */
+    fun externalAiAllowedBoardIds(userId: UUID): Set<UUID> = boardsWhereEveryMember(userId) { it.externalAiEnabled }
+
+    private fun boardsWhereEveryMember(userId: UUID, allows: (UserSettingsEntity) -> Boolean): Set<UUID> =
+        boardMembershipRepository.findAllByUserId(userId)
             .mapNotNull { it.boardId }
-            .toSet()
-        if (memberBoards.isEmpty()) return emptySet()
-        return memberBoards.filterTo(mutableSetOf()) { isAiEnabledForBoard(it) }
-    }
+            .filterTo(mutableSetOf()) { everyMember(it, allows) }
 
     /**
      * Composite "can this user use AI right now?" — true iff the instance has an AI provider, the
