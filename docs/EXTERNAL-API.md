@@ -216,14 +216,23 @@ classes, so rules and error wording stay shared.
 - **Registry.** `server.json` at the repository root is the official MCP Registry entry,
   `fyi.backlog/backlog`, proven by a DNS TXT record on `backlog.fyi` (the apex, not a selector).
   `DiscoveryIntegrationTest` keeps it equal to the hosted instance's card, so bump `version` in
-  both (`McpVersion.CONTRACT`) per "Versioning" below. Publishing is manual:
+  both (`McpVersion.CONTRACT`) per "Versioning" below. Merging a change to `server.json` into `main`
+  publishes it (`.github/workflows/publish-mcp.yml`). That is before the change is deployed, so
+  deploy soon after. The run fails if the version is already published. The workflow reads the key,
+  as hex, from the `MCP_PRIVATE_KEY` repository secret, and can be run by hand to retry.
+
+  Setting up the key, and publishing by hand if the workflow can't:
 
   ```bash
   # Once: make the key, and print the value of the TXT record to add on backlog.fyi.
   openssl genpkey -algorithm Ed25519 -out key.pem
   echo "v=MCPv1; k=ed25519; p=$(openssl pkey -in key.pem -pubout -outform DER | tail -c 32 | base64)"
 
-  # Each time, from the repository root (where server.json is):
+  # Once: store the private key, as hex, for the workflow.
+  <print key.pem> | openssl pkey -noout -text | grep -A3 'priv:' | tail -n +2 | tr -d ' :\n' \
+    | gh secret set MCP_PRIVATE_KEY
+
+  # By hand, from the repository root (where server.json is):
   mcp-publisher login dns --domain backlog.fyi \
     --private-key "$(<print key.pem> | openssl pkey -noout -text | grep -A3 'priv:' | tail -n +2 | tr -d ' :\n')"
   mcp-publisher publish
@@ -248,8 +257,9 @@ classes, so rules and error wording stay shared.
   - **minor**: a new tool, a new optional argument or accepted value, a new result field;
   - **patch**: descriptions, titles, icons, hints and error wording.
 
-  Nothing enforces the bump: a PR that changes `BacklogMcpTools` says which of these it is. A
-  version not yet deployed and published absorbs further changes without another bump.
+  Nothing enforces the bump: a PR that changes `BacklogMcpTools` says which of these it is. Merging
+  a `server.json` change publishes that version, so the next contract change needs another bump even
+  if nothing was deployed in between.
 - **Signing in instead of a token** (#379, `docs/MCP-OAUTH.md`, behind `tasker.mcp.oauth.enabled`).
   Backlog is then also an OAuth authorization server for `/mcp`. A client that supports MCP
   authorization needs only the MCP URL: the `401` names the protected resource metadata

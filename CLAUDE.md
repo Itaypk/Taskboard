@@ -28,6 +28,7 @@ A few things to consider while working on the project:
 - `Dockerfile` + `deploy/` — the self-hosting setup: a runtime image that wraps the CI-built JAR (no build steps inside), and a Compose file (app + Postgres + optional Caddy), `Caddyfile`, `.env.example`. Guide: `docs/SELF-HOSTING.md`. The `deploy/Caddyfile` is a reference for self-hosters, **not** a mirror of the hosted instance's Nginx config.
 - `tools/` — ad-hoc asset-prep scripts (background removal, bottom-gap leveling, WebP conversion). See `tools/README.md` for the "add a new board mascot" workflow.
 - `.github/workflows/gradle.yml` — PR verification (on PRs to `main`) and release (on push to `main`, via the `release` job): a `frontend` job (`npm ci` + `lint` + `test` + `build` in `tasker-frontend/`), the backend `build` job (`./gradlew build` — compiles, runs backend tests, bundles the frontend), and a `dependency-submission` job for Dependabot. Keep both the frontend job and the backend job green — neither subsumes the other (Gradle's `buildFrontend` task runs `npm run build` as a side effect, but never `lint` or `test`).
+- `.github/workflows/publish-mcp.yml` — publishes `server.json` to the MCP Registry when a push to `main` changes it (`docs/EXTERNAL-API.md`, "Registry").
 
 ## Internals reference: read before touching the area
 
