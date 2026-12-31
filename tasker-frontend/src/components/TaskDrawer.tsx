@@ -32,8 +32,8 @@ interface TaskDrawerProps {
   /** Board members for the assignee picker; only non-empty on shared (>1 member) boards. */
   members: BoardMember[];
   currentUserId: string | null;
-  /** Whether the user has the AI assistant enabled; the "hide from assistant" control is pointless (and hidden) when off. */
-  aiEnabled: boolean;
+  /** Whether any assistant, built-in or connected, may read tasks; the "hide from assistant" control is pointless (and hidden) when none can. */
+  assistantsCanRead: boolean;
   onClose: () => void;
   /** Resolves with the saved task (when the caller has it); rejects to keep the drawer open. */
   onSave: (task: Omit<Task, 'sortKey'>) => void | Promise<Task | void>;
@@ -157,7 +157,7 @@ function makeEmpty(defaultCategoryId: string | null): FormState {
 }
 
 export function TaskDrawer({
-  task, isNew, open, categories, availableTags, defaultCategoryId, members, currentUserId, aiEnabled,
+  task, isNew, open, categories, availableTags, defaultCategoryId, members, currentUserId, assistantsCanRead,
   onClose, onSave, onDelete, onMarkDone, onMarkTodo, onSetAssignee, onUpdateTag, onFollowLink,
 }: TaskDrawerProps) {
   const { t } = useTranslation();
@@ -379,7 +379,7 @@ export function TaskDrawer({
   const moreSummary: { key: string; label: string; set: boolean }[] = [
     { key: 'repeat', label: t('recurrence.repeats'), set: form.recurrence != null },
     ...(form.recurrence ? [] : [{ key: 'from', label: t('taskDrawer.availableFrom'), set: !!form.relevantFrom }]),
-    ...(aiEnabled ? [{ key: 'hidden', label: t('taskDrawer.hideFromAssistant'), set: !!form.hiddenFromAssistant }] : []),
+    ...(assistantsCanRead ? [{ key: 'hidden', label: t('taskDrawer.hideFromAssistant'), set: !!form.hiddenFromAssistant }] : []),
   ];
 
   return (
@@ -828,7 +828,7 @@ export function TaskDrawer({
               />
             </div>
           )}
-          {aiEnabled && (
+          {assistantsCanRead && (
             <div className="field">
               <label className="field__label">
                 {t('taskDrawer.visibility')}

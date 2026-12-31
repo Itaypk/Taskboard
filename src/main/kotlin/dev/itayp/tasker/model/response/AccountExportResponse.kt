@@ -87,6 +87,8 @@ data class SettingsExport(
     val weekStartDay: String?,
     val autoArchiveDays: Int?,
     val aiEnabled: Boolean = true,
+    /** Null in exports from before the split, when [aiEnabled] covered connected assistants too. */
+    val externalAiEnabled: Boolean? = null,
     val aiEnhancedReminders: Boolean = true,
     /** Defaulted so exports from before the stuck-task helper (#232) still import. */
     val taskHelperEnabled: Boolean = true,

@@ -39,6 +39,9 @@ included. Telegram and WhatsApp are optional, and mostly useful for capturing ta
 The AI assistant functionality can be entirely disabled through the settings menu (Settings → AI assistant).
 You can still use the application as your todo list, without the weekly planning and quick-add features.
 
+Assistants you connect yourself, such as Claude or ChatGPT, have their own switch in the same place, so you can
+use one without the other.
+
 ## Does it connect to my calendar?
 
 Yes, both ways (Settings → Calendar).

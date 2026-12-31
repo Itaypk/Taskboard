@@ -239,7 +239,7 @@ and the errors that can't go back to the app:
   - the host the access goes to, plus the metadata document's if it's a different one, or "an app on
     this device" (see "Client registration");
   - the widest requested scope;
-  - whether the account is claimed, and whether its AI access is on.
+  - whether the account is claimed, and whether connected assistants are on.
 
   The `state` finds an authorization only for the user who started it; anything else is a 404.
 - **Errors with no one to tell.** An error the library won't send to the redirect URI (an unknown
@@ -251,7 +251,7 @@ and the errors that can't go back to the app:
   cleanup deleted, which it has to drop and register again (MCP Inspector keeps it in browser storage).
 - **What the page offers.** It shows a scope picker up to the requested level, Allow and Don't
   allow. An unclaimed account is asked to save itself first and offered only Don't allow (decision
-  4). So is an account with AI access turned off, with a link to that setting: no tool would run for
+  4). So is an account with connected assistants turned off, with a link to that setting: no tool would run for
   it (`docs/EXTERNAL-API.md`, "AI access"). `ConnectableAccountsOnly` is the server's backstop for
   both: it turns such a consent into `access_denied`.
 - **The answer is a `fetch`, not a form post.** The hosted CSP has `form-action 'self'`, which
@@ -288,7 +288,7 @@ or API, can list or end connections.
   user who did it. It locks the grant's row, as saving tokens does, and a save for a grant that is
   gone is refused (`invalid_grant`), so a refresh or code exchange under way at that moment can't
   bring the connection back.
-- Turning AI access off doesn't end connections; they stop working until it's on again.
+- Turning connected assistants off doesn't end connections; they stop working until it's on again.
 - Account deletion already clears grants and tokens (phase 1).
 
 ## Phases and estimate

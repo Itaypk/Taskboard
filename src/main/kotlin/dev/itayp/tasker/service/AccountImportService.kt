@@ -130,6 +130,7 @@ class AccountImportService(
             // registration-time cap grant / a manual admin grant left it at) — so aiEnabled is
             // re-clamped against it too, the same guard UserSettingsService.update() applies.
             settings.aiEnabled = s.aiEnabled && AiTier.fromName(settings.aiTier).grantsAccess
+            settings.externalAiEnabled = s.externalAiEnabled ?: s.aiEnabled
             settings.aiEnhancedReminders = s.aiEnhancedReminders
             settings.taskHelperEnabled = s.taskHelperEnabled
             settings.dailyDigestEnabled = s.dailyDigestEnabled

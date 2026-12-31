@@ -336,7 +336,7 @@ export interface OAuthConsentDetails {
     localApp: boolean;
     requestedScope: OAuthScope;
     claimed: boolean;
-    /** The account's AI access setting; an app can't connect while it's off. */
+    /** The account's setting for connected assistants; an app can't connect while it's off. */
     aiEnabled: boolean;
 }
 
@@ -537,7 +537,7 @@ export const deleteTag = (boardId: string, id: string): Promise<void> =>
 
 // --- User Settings ---
 
-type UserSettingsPayload = Pick<UserSettings, 'displayName' | 'contextBlock' | 'timeZone' | 'preferredLanguage' | 'appReminders' | 'gender' | 'agentDescription' | 'planningCron' | 'weekStartDay' | 'autoArchiveDays' | 'aiEnabled' | 'aiEnhancedReminders' | 'taskHelperEnabled' | 'dailyDigestEnabled' | 'dailyDigestDueTasks' | 'dailyDigestCron' | 'dailyDigestChannel' | 'dailyDigestBoardChanges' | 'dailyDigestBoardEdits'>;
+type UserSettingsPayload = Pick<UserSettings, 'displayName' | 'contextBlock' | 'timeZone' | 'preferredLanguage' | 'appReminders' | 'gender' | 'agentDescription' | 'planningCron' | 'weekStartDay' | 'autoArchiveDays' | 'aiEnabled' | 'externalAiEnabled' | 'aiEnhancedReminders' | 'taskHelperEnabled' | 'dailyDigestEnabled' | 'dailyDigestDueTasks' | 'dailyDigestCron' | 'dailyDigestChannel' | 'dailyDigestBoardChanges' | 'dailyDigestBoardEdits'>;
 
 export const fetchUserSettings = (): Promise<UserSettingsPayload & Pick<UserSettings, 'whatsNewUnseen'>> =>
     apiRequest('/settings');

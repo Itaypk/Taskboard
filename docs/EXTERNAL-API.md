@@ -184,8 +184,8 @@ classes, so rules and error wording stay shared.
   `McpEndpointServlet` routes on the `Mcp-Method` header, which only 2026-07-28 clients send.
 - **Identity travels in the transport context.** `McpCallerExtractor` captures the caller on the
   request thread; handlers never read `SecurityContextHolder`.
-- **AI access** governs assistants connected here as it does the built-in one
-  (`user_settings.ai_enabled`, `AiAccessService`). While the user has it off, every tool answers
+- **AI access** has its own setting for assistants connected here
+  (`user_settings.external_ai_enabled`, `AiAccessService`), separate from the built-in AI's. While the user has it off, every tool answers
   that it's off. A board where *another* member has it off is left out of every read
   (`ReadableBoards`, set per call by `McpToolExecutor`): it isn't listed, its tasks can't be read,
   changed or named in a plan, and its planned tasks are only counted (`plan.restrictedTasksOmitted`)

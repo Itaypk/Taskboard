@@ -383,7 +383,7 @@ class McpEndpointIntegrationTest(
         result(legacy(token, "tools/call", mapOf("name" to tool, "arguments" to mapOf(*arguments))))
 
     private fun setAiAccess(userId: UUID, enabled: Boolean) {
-        jdbcTemplate.update("UPDATE user_settings SET ai_enabled = ? WHERE user_id = ?", enabled, userId)
+        jdbcTemplate.update("UPDATE user_settings SET external_ai_enabled = ? WHERE user_id = ?", enabled, userId)
     }
 
     @Test
@@ -400,12 +400,22 @@ class McpEndpointIntegrationTest(
             )
             assertThat(outcomes).allSatisfy {
                 assertThat(it["isError"].asBoolean()).isTrue()
-                assertThat(it["content"][0]["text"].asString()).contains("turned off AI access")
+                assertThat(it["content"][0]["text"].asString()).contains("turned off connected assistants")
             }
         } finally {
             setAiAccess(DEV_USER_ID, true)
         }
         assertThat(call(token, "search_tasks", "q" to "Not created")["structuredContent"]["count"].asInt()).isZero()
+    }
+
+    @Test
+    fun `the built-in AI's setting doesn't stop connected assistants`() {
+        jdbcTemplate.update("UPDATE user_settings SET ai_enabled = false WHERE user_id = ?", DEV_USER_ID)
+        try {
+            assertThat(call(mintToken(ApiTokenScope.READ), "list_boards")["structuredContent"]["boards"]).isNotEmpty()
+        } finally {
+            jdbcTemplate.update("UPDATE user_settings SET ai_enabled = true WHERE user_id = ?", DEV_USER_ID)
+        }
     }
 
     @Test

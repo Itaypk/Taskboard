@@ -81,8 +81,8 @@ class McpSignInEntryPoint(private val authorizationEndpoint: String) : Authentic
 /**
  * Grants nothing to an account that can't connect an app, turning its consent into `access_denied`:
  * one that isn't claimed (decision 4: a demo account is reclaimed after a while, and its connection
- * would then stop working without explanation), or one with AI access turned off, where no tool
- * would run (`McpToolExecutor`). The consent page explains both; this is the server's side of it.
+ * would then stop working without explanation), or one with connected assistants turned off, where
+ * no tool would run (`McpToolExecutor`). The consent page explains both; this is the server's side of it.
  */
 class ConnectableAccountsOnly(
     private val users: UserRepository,
@@ -92,6 +92,6 @@ class ConnectableAccountsOnly(
     override fun accept(context: OAuth2AuthorizationConsentAuthenticationContext) {
         val userId = runCatching { UUID.fromString(context.authorization.principalName) }.getOrNull()
         val claimed = userId?.let { users.findById(it).orElse(null)?.claimed } == true
-        if (!claimed || !aiAccess.isAiEnabledForUser(userId)) context.authorizationConsent.authorities { it.clear() }
+        if (!claimed || !aiAccess.isExternalAiEnabledForUser(userId)) context.authorizationConsent.authorities { it.clear() }
     }
 }

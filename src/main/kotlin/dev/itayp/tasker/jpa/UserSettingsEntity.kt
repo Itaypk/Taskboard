@@ -75,6 +75,10 @@ class UserSettingsEntity {
     @Column(name = "ai_enabled", nullable = false)
     var aiEnabled: Boolean = false
 
+    /** Assistants the user connects over MCP. Not tied to the tier: they bring their own model. */
+    @Column(name = "external_ai_enabled", nullable = false)
+    var externalAiEnabled: Boolean = true
+
     @Column(name = "ai_enhanced_reminders", nullable = false)
     var aiEnhancedReminders: Boolean = true
 

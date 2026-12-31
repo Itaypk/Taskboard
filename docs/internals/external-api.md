@@ -52,7 +52,7 @@ rule doesn't hide them).
   `openapi.yaml` too (the SDK refuses results that don't match). Tool
   scopes are checked in `McpToolExecutor` (one URL, so the chain can't). Two SDK servers serve the
   two protocol generations; see "MCP server" in `docs/EXTERNAL-API.md`.
-- **The AI access setting applies to `/mcp`, not to the REST API.** `McpToolExecutor` refuses every
+- **The connected-assistants setting applies to `/mcp`, not to the REST API.** `McpToolExecutor` refuses every
   tool while the user has it off, and passes the boards a model may read as `ReadableBoards`, which
   every `External*Operations` method that touches board content takes explicitly. A new one must too.
 - **OAuth access tokens (`blo_`) authenticate `/mcp` only** (#379, while `tasker.mcp.oauth.enabled`):

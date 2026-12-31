@@ -29,8 +29,8 @@ data class McpToolOutcome(val structured: Any?, val text: String, val isError: B
  * detail the REST API sends. A tool error, unlike a JSON-RPC error, reaches the model, so it can
  * correct itself.
  *
- * The user's AI access setting governs assistants here as it does the built-in one: with it off no
- * tool runs, and a board where another member turned it off is never shown ([ReadableBoards]). The
+ * The user's setting for connected assistants governs this, not the one for the app's own AI: with it
+ * off no tool runs, and a board where another member turned it off is never shown ([ReadableBoards]). The
  * AI tier doesn't apply, since the assistant brings its own model.
  *
  * Counts each call as `tasker.mcp.calls{tool, outcome, client}`: whether assistants use this at all,
@@ -88,17 +88,17 @@ class McpToolExecutor(
             return error(scopeRefusal(caller, tool))
         }
 
-        if (!aiAccessService.isAiEnabledForUser(caller.userId)) {
+        if (!aiAccessService.isExternalAiEnabledForUser(caller.userId)) {
             record(tool, caller, "ai_off")
             return error(
-                "The user has turned off AI access for their account, so assistants can't use it. " +
+                "The user has turned off connected assistants for their account, so you can't use it. " +
                     "They can turn it on in Settings → AI assistant; nothing works until then.",
             )
         }
 
         MDC.put(MdcUserInterceptor.USER_KEY, caller.userId.toString())
         try {
-            val readable = ReadableBoards.only(aiAccessService.aiAllowedBoardIds(caller.userId))
+            val readable = ReadableBoards.only(aiAccessService.externalAiAllowedBoardIds(caller.userId))
             val result = tool.handler(caller.copy(readable = readable), McpArguments(arguments.orEmpty(), jsonMapper, validator))
             record(tool, caller, "ok")
             // Through our own mapper, so structured content reads exactly like the REST API's JSON.

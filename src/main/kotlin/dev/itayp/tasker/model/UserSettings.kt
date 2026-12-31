@@ -21,7 +21,10 @@ data class UserSettings(
     val planningCron: String?,
     val weekStartDay: String?,
     val autoArchiveDays: Int?,
+    /** The app's own AI. */
     val aiEnabled: Boolean = false,
+    /** Assistants the user connects over MCP. */
+    val externalAiEnabled: Boolean = true,
     val aiEnhancedReminders: Boolean = true,
     /** The stuck-task helper at the start of planning (#232). */
     val taskHelperEnabled: Boolean = true,

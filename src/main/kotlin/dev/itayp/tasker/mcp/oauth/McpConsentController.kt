@@ -43,7 +43,7 @@ class McpConsentController(
         val localApp: Boolean,
         val requestedScope: String,
         val claimed: Boolean,
-        /** The account's AI access setting; with it off the app couldn't do anything, so it can't connect. */
+        /** The account's setting for connected assistants; with it off the app couldn't do anything, so it can't connect. */
         val aiEnabled: Boolean,
     )
 
@@ -66,7 +66,7 @@ class McpConsentController(
                 localApp = display.localApp,
                 requestedScope = NestedScopeRequestConverter.widest(request.scopes) ?: NestedScopeRequestConverter.LEVELS.first(),
                 claimed = users.findById(principal.userId).orElse(null)?.claimed == true,
-                aiEnabled = aiAccess.isAiEnabledForUser(principal.userId),
+                aiEnabled = aiAccess.isExternalAiEnabledForUser(principal.userId),
             ),
         )
     }
