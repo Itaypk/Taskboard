@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Board } from '../api';
 import styles from './BrandBoard.module.css';
-import { useBranding } from '../publicConfig';
+import { useBranding, usePublicConfig } from '../publicConfig';
+import { boardAiAccess } from '../boardAi';
 import { isSearchHotkey } from '../searchHotkey';
 
 interface BrandBoardProps {
@@ -59,6 +60,16 @@ function boardInitials(name: string | undefined): string {
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 
+/** On a shared board that AI may read. */
+function AiIcon() {
+  return (
+    <svg className={styles.aiIcon} width="13" height="13" viewBox="0 0 13 13" fill="currentColor" aria-hidden>
+      <path d="M5.2 1.6c.5 2.7 1.4 3.6 4.1 4.1-2.7.5-3.6 1.4-4.1 4.1-.5-2.7-1.4-3.6-4.1-4.1 2.7-.5 3.6-1.4 4.1-4.1Z" />
+      <path d="M10.2 7.8c.25 1.3.7 1.75 2 2-1.3.25-1.75.7-2 2-.25-1.3-.7-1.75-2-2 1.3-.25 1.75-.7 2-2Z" />
+    </svg>
+  );
+}
+
 function ChevronIcon() {
   return (
     <svg className={styles.chev} width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -104,6 +115,7 @@ export function BrandBoard({
 }: BrandBoardProps) {
   const { t } = useTranslation();
   const branding = useBranding();
+  const { ai: instanceAi } = usePublicConfig();
   const tapeName = brandName ?? branding.name;
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -126,11 +138,15 @@ export function BrandBoard({
   const activeBoard = boards.find(b => b.id === activeBoardId);
   const membersLabel = (board: Board) =>
     isShared(board) ? t('brandBoard.members', { count: board.memberCount }) : t('brandBoard.private');
+  const aiOn = (board: Board) => boardAiAccess(board, instanceAi) !== 'none';
+  // Shared boards only: on a private one, the user's own settings already say it.
+  const aiLabel = (board: Board) => isShared(board) ? [t(aiOn(board) ? 'brandBoard.aiOn' : 'brandBoard.aiOff')] : [];
   // Spells out what the icon, the bare number and being listed first stand for.
   const describe = (board: Board) => [
     board.name,
     ...(board.isDefault && boards.length > 1 ? [t('brandBoard.defaultBoard')] : []),
     membersLabel(board),
+    ...aiLabel(board),
     ...(board.openTaskCount != null ? [t('brandBoard.openTasks', { count: board.openTaskCount })] : []),
   ].join(', ');
   const toggle = () => {
@@ -151,11 +167,12 @@ export function BrandBoard({
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label={activeBoard ? t('brandBoard.currentBoard', { name: activeBoard.name }) : t('brandBoard.switchBoard')}
-          title={activeBoard ? `${activeBoard.name}, ${membersLabel(activeBoard)}` : t('brandBoard.switchBoard')}
+          title={activeBoard ? [activeBoard.name, membersLabel(activeBoard), ...aiLabel(activeBoard)].join(', ') : t('brandBoard.switchBoard')}
         >
           {activeBoard && isShared(activeBoard) && <SharingIcon shared />}
           <span className={styles.labelName}>{activeBoard?.name ?? t('brandBoard.boardFallback')}</span>
           <span className={styles.labelInitials} aria-hidden>{boardInitials(activeBoard?.name)}</span>
+          {activeBoard && isShared(activeBoard) && aiOn(activeBoard) && <AiIcon />}
           <ChevronIcon />
         </button>
 
@@ -194,7 +211,12 @@ export function BrandBoard({
             ))}
             <li className={styles.divider} role="separator" />
             <li role="none">
-              <button type="button" role="menuitem" className={styles.item} onClick={() => run(onOpenSettings)}>{t('brandBoard.boardSettings')}</button>
+              <button type="button" role="menuitem" className={styles.item} onClick={() => run(onOpenSettings)}>
+                {t('brandBoard.boardSettings')}
+                {activeBoard && isShared(activeBoard) && (
+                  <span className={styles.aiState}>{aiOn(activeBoard) && <AiIcon />}{aiLabel(activeBoard)}</span>
+                )}
+              </button>
             </li>
             <li role="none">
               <button type="button" role="menuitem" className={styles.item} onClick={() => run(onDuplicate)}>{t('brandBoard.duplicateBoard')}</button>

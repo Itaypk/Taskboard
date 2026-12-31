@@ -401,7 +401,13 @@
     "ready": {
       "tag": "Board invitation",
       "title": "Join “{{boardName}}”",
-      "body": "<strong>{{inviterName}}</strong> invited you to this board. Everyone on a board can see and edit all of its tasks, and your name becomes visible to its members. You’re signed in as <strong>{{signedInAs}}</strong>."
+      "body": "<strong>{{inviterName}}</strong> invited you to this board. Everyone on a board can see and edit all of its tasks, and your name becomes visible to its members. You’re signed in as <strong>{{signedInAs}}</strong>.",
+      "ai": {
+        "both": "AI is on for this board: the built-in AI, and assistants that members connect (like Claude or ChatGPT), can read its tasks. Only the board's owners can change that.",
+        "builtIn": "The built-in AI is on for this board and can read its tasks. Assistants that members connect can't. Only the board's owners can change that.",
+        "assistants": "Assistants that members connect (like Claude or ChatGPT) can read this board's tasks. Only the board's owners can change that.",
+        "none": "AI is off for this board. Only the board's owners can change that."
+      }
     },
     "joining": "Joining…",
     "joinBoard": "Join board",
@@ -737,7 +743,9 @@
     "boardSettings": "Board settings…",
     "duplicateBoard": "Duplicate board…",
     "newBoard": "+ New board",
-    "exportBoard": "Export board…"
+    "exportBoard": "Export board…",
+    "aiOn": "AI on",
+    "aiOff": "AI off"
   },
   "categoryEditor": {
     "changeColor": "Change color for {{label}}",
@@ -880,11 +888,11 @@
     },
     "assistant": {
       "aiAccess": "Built-in AI",
-      "aiAccessHelp": "Turns off every AI-driven feature for your account: weekly planning, quick-capture suggestions, and the Telegram /plan and /add commands. On a board you share, these features stop working for everyone while yours is off.",
-      "aiAccessToggle": "Allow the built-in AI features to read my data",
+      "aiAccessHelp": "Turns off every AI-driven feature for your account: weekly planning, quick-capture suggestions, and the Telegram /plan and /add commands. It covers your own use only. On a shared board, the board's owners decide whether AI can read it for other members.",
+      "aiAccessToggle": "Allow built-in AI features for my account",
       "externalAi": "Connected assistants (MCP)",
-      "externalAiHelp": "Covers assistants you connect yourself, like Claude or ChatGPT. While this is off, none of them can use your account, and on a board you share, other members' connected assistants can't see the board. API tokens used by your own scripts keep working.",
-      "externalAiToggle": "Allow connected assistants to read my data",
+      "externalAiHelp": "Covers assistants you connect yourself, like Claude or ChatGPT. While this is off, none of them can use your account. On a shared board, the board's owners decide whether other members' assistants can read it. API tokens used by your own scripts keep working.",
+      "externalAiToggle": "Allow connected assistants to use my account",
       "aiPlan": "AI plan",
       "aiPlanHelp": "Your token budget for AI-driven features over a rolling 30-day window.",
       "weeklyPlanning": "Weekly planning session",
@@ -902,7 +910,9 @@
       "personalContext": "Personal context",
       "personalContextHelp": "Facts the AI planner will use when scheduling your week — preferences, recurring commitments, energy patterns.",
       "personalContextPlaceholder": "e.g. I prefer deep work in the morning…",
-      "weeklyPlanningNoBot": "Scheduled planning sessions start on Telegram, which this instance isn’t set up for. You can still start one yourself from the board."
+      "weeklyPlanningNoBot": "Scheduled planning sessions start on Telegram, which this instance isn’t set up for. You can still start one yourself from the board.",
+      "ownedBoards": "This covers only your own use. Members can still use it on boards you own: {{boards}}.",
+      "ownedBoardsTurnOff": "Turn it off there too"
     },
     "sections": {
       "general": "General",
@@ -1100,7 +1110,12 @@
     "createBoard": "Create",
     "nudgeText": "Add an email or Telegram to keep your tasks safe.",
     "nudgeCta": "Save my account",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "aiNotice": {
+      "text": "An owner turned AI on for this board. It can now read the board's tasks, including yours.",
+      "details": "See what can read it",
+      "dismiss": "Got it"
+    }
   },
   "boardSettingsModal": {
     "title": "Board settings",
@@ -1158,6 +1173,16 @@
       "deleteTitle": "Delete this board?",
       "deleteMessage": "Delete “{{board}}” and all of its tasks, categories, and tags? This cannot be undone.",
       "defaultLabel": "Confirm"
+    },
+    "ai": {
+      "title": "AI access",
+      "ownerHint": "You decide this for everyone on the board. Members can still turn AI off for their own use, and they get a notice when you turn it on.",
+      "memberHint": "The board's owners decide this for everyone. To turn AI off for your own use, open Settings → AI assistant.",
+      "builtIn": "Built-in AI can read this board",
+      "builtInHelp": "Weekly planning, quick add and AI-written reminders can use this board's tasks, for each member who has the built-in AI on.",
+      "assistants": "Connected assistants (MCP) can read this board",
+      "assistantsHelp": "Assistants that members connect themselves, like Claude or ChatGPT, can work with this board's tasks. API tokens used by members' own scripts aren't covered.",
+      "inviteNote": "AI can read this board: anyone you add can use it here, and it will read the tasks they write. You can change that under General."
     }
   },
   "weeklyPlanDrawer": {
@@ -1194,7 +1219,7 @@
       "planFromScratch": "Plan from scratch",
       "revise": "Revise"
     },
-    "aiDisabledHint": "AI planning isn't available for your account right now. Check Settings → Assistant for details, or ask a co-member who opted out to switch it back on for a board you share.",
+    "aiDisabledHint": "AI planning isn't available for your account right now. Check that the built-in AI is on under Settings → AI assistant, and in the settings of at least one of your boards.",
     "aiNotConfiguredHint": "AI planning isn't set up on this server, so new plans can't be started. An existing plan stays viewable, and tasks can still be added to it from a task's right-click menu.",
     "sessionInProgress": "A planning session is in progress.",
     "continuePlanning": "Continue planning",

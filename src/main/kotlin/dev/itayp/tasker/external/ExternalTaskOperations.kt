@@ -38,7 +38,7 @@ import java.util.UUID
  * - [updateTask] can be made conditional on the version the caller read
  *
  * `readable` is which boards the surface may show its caller (an AI assistant isn't shown one where a
- * member turned AI access off). It has no default, so each surface has to decide. Tasks elsewhere
+ * owner turned connected assistants off). It has no default, so each surface has to decide. Tasks elsewhere
  * can't be read, changed or echoed back; adding a new one there is fine, since that shows nothing.
  */
 @Component

@@ -73,8 +73,8 @@ class SlotReminderDispatcher(
                 ?.let { return skip(notification, "snooze outdated: $it", ctx.channel) }
         }
 
-        // AI copy only when the user is opted in AND the task's board permits AI (a shared-board
-        // co-member opt-out vetoes it). Any failure falls through to the static template below.
+        // AI copy only when the user is opted in AND the task's board permits AI (its owners'
+        // switch). Any failure falls through to the static template below.
         val aiText = if (ctx.aiEnhanced && aiAccessService.isAiEnabledForBoard(task.boardId)) {
             reminderMessageAgent.generate(event.userId, task.title, task.description, event.slotStartIso, ctx.locale, ctx.zone)
         } else {

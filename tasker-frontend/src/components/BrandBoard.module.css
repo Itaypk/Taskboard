@@ -81,6 +81,18 @@
   .label { width: auto; min-width: 54px; padding-inline: 12px; }
   .labelName { display: none; }
   .labelInitials { display: inline; }
+  /* On the tag's corner, where it takes no width: in the row it would push the action buttons down. */
+  .label { position: relative; }
+  .label > .aiIcon {
+    position: absolute;
+    top: -7px;
+    inset-inline-end: -6px;
+    box-sizing: content-box;
+    padding: 2px;
+    background: var(--paper-surface);
+    border: 1px solid var(--paper-border);
+    border-radius: 50%;
+  }
 }
 
 /* ── Dropdown (unchanged from the original BoardSwitcher) ───────── */
@@ -102,6 +114,21 @@
   max-height: 60vh;
   overflow-y: auto;
   z-index: 9999;
+}
+
+/* The AI marker on a shared board, in the tag and in the menu. */
+.aiIcon {
+  flex: none;
+  color: var(--ink-soft);
+}
+
+.aiState {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--ink-soft);
 }
 
 .divider {

@@ -11,6 +11,10 @@ import { MASCOTS } from '../mascots';
 import { ConfirmDialog } from './ConfirmDialog';
 import { CategoryEditor } from './CategoryEditor';
 import { TagEditor } from './TagEditor';
+import { HelpTip } from './HelpTip';
+import { Toggle } from './Toggle';
+import { usePublicConfig } from '../publicConfig';
+import { boardAiAccess } from '../boardAi';
 import { Tabs } from './Tabs';
 import type { Category, Tag, Task } from '../types';
 import type { BoardSettingsTab } from '../taskLink';
@@ -71,6 +75,7 @@ export function BoardSettingsModal({
     onClose, onMembershipChanged, onBoardChanged, onCategoriesChanged, onTagsChanged, onLeft, onDeleted, onSaveAccount,
 }: BoardSettingsModalProps) {
     const { t } = useTranslation();
+    const { ai: instanceAi } = usePublicConfig();
     const boardTabs = BOARD_TAB_IDS.map(id => ({ id, label: t(BOARD_TAB_LABEL_KEYS[id]) }));
     const [activeTab, setActiveTab] = useState<BoardSettingsTab>(initialTab ?? 'general');
     const [members, setMembers] = useState<BoardMember[]>([]);
@@ -83,6 +88,8 @@ export function BoardSettingsModal({
     // Editable board fields, seeded from the board on the open-edge or when a different board is shown.
     const [name, setName] = useState('');
     const [mascot, setMascot] = useState('');
+    const [aiEnabled, setAiEnabled] = useState(true);
+    const [externalAiEnabled, setExternalAiEnabled] = useState(true);
     const [seededId, setSeededId] = useState<string | null>(null);
     const [savingBoard, setSavingBoard] = useState(false);
 
@@ -96,6 +103,8 @@ export function BoardSettingsModal({
         setSeededId(board.id);
         setName(board.name);
         setMascot(board.mascot);
+        setAiEnabled(board.aiEnabled);
+        setExternalAiEnabled(board.externalAiEnabled);
         setActiveTab(initialTab ?? 'general');
         setCategoryDraft(categories);
         setTagDraft(tags);
@@ -176,7 +185,14 @@ export function BoardSettingsModal({
     if (!open || !board) return null;
 
     const trimmedName = name.trim();
-    const boardFieldsDirty = isOwner && (trimmedName !== board.name || mascot !== board.mascot);
+    // Only what changed is sent, so saving a new name can't undo another owner's AI change.
+    const boardChanges = {
+        ...(trimmedName !== board.name && { name: trimmedName }),
+        ...(mascot !== board.mascot && { mascot }),
+        ...(aiEnabled !== board.aiEnabled && { aiEnabled }),
+        ...(externalAiEnabled !== board.externalAiEnabled && { externalAiEnabled }),
+    };
+    const boardFieldsDirty = isOwner && Object.keys(boardChanges).length > 0;
     const dirty = boardFieldsDirty || labelsDirty;
     const canSave = dirty && trimmedName.length > 0 && trimmedName.length <= 60 && !savingBoard;
 
@@ -185,7 +201,7 @@ export function BoardSettingsModal({
         setSavingBoard(true);
         try {
             const [updated] = await Promise.all([
-                boardFieldsDirty ? updateBoard(board.id, { name: trimmedName, mascot }) : Promise.resolve(null),
+                boardFieldsDirty ? updateBoard(board.id, boardChanges) : Promise.resolve(null),
                 ...categoryDeletes.map(c => deleteCategory(board.id, c.id)),
                 ...categoryUpdates.map(c => updateCategory(board.id, c.id, { label: c.label, swatchId: c.swatchId })),
                 ...tagDeletes.map(t => deleteTag(board.id, t.id)),
@@ -282,9 +298,13 @@ export function BoardSettingsModal({
         }
     };
 
+    const inviteMessage = boardAiAccess(board, instanceAi) === 'none'
+        ? t('boardSettingsModal.consent')
+        : `${t('boardSettingsModal.ai.inviteNote')} ${t('boardSettingsModal.consent')}`;
+
     const confirmCopy = (): { title: string; message: string; label: string; danger: boolean } => {
         switch (confirm?.kind) {
-            case 'invite': return { title: t('boardSettingsModal.confirm.inviteTitle'), message: t('boardSettingsModal.consent'), label: t('boardSettingsModal.confirm.inviteLabel'), danger: false };
+            case 'invite': return { title: t('boardSettingsModal.confirm.inviteTitle'), message: inviteMessage, label: t('boardSettingsModal.confirm.inviteLabel'), danger: false };
             case 'remove': return { title: t('boardSettingsModal.confirm.removeTitle'), message: t('boardSettingsModal.confirm.removeMessage', { name: confirm.name, board: board.name }), label: t('boardSettingsModal.remove'), danger: true };
             case 'leave': return { title: t('boardSettingsModal.confirm.leaveTitle'), message: t('boardSettingsModal.confirm.leaveMessage', { board: board.name }), label: t('boardSettingsModal.leaveBoard'), danger: true };
             case 'delete': return { title: t('boardSettingsModal.confirm.deleteTitle'), message: t('boardSettingsModal.confirm.deleteMessage', { board: board.name }), label: t('boardSettingsModal.deleteBoard'), danger: true };
@@ -337,6 +357,32 @@ export function BoardSettingsModal({
                             )}
                         </div>
                     )}
+
+                    {/* ── AI access: the owners decide for everyone; members see it ── */}
+                    <div className="field">
+                        <span className="field__label">{t('boardSettingsModal.ai.title')}</span>
+                        <p className={styles.fieldHint}>{t(isOwner ? 'boardSettingsModal.ai.ownerHint' : 'boardSettingsModal.ai.memberHint')}</p>
+                        {instanceAi && (
+                            <div className={styles.toggleRow}>
+                                <Toggle
+                                    checked={aiEnabled}
+                                    onChange={setAiEnabled}
+                                    label={t('boardSettingsModal.ai.builtIn')}
+                                    disabled={!isOwner || savingBoard}
+                                />
+                                <HelpTip side="start" text={t('boardSettingsModal.ai.builtInHelp')} />
+                            </div>
+                        )}
+                        <div className={styles.toggleRow}>
+                            <Toggle
+                                checked={externalAiEnabled}
+                                onChange={setExternalAiEnabled}
+                                label={t('boardSettingsModal.ai.assistants')}
+                                disabled={!isOwner || savingBoard}
+                            />
+                            <HelpTip side="start" text={t('boardSettingsModal.ai.assistantsHelp')} />
+                        </div>
+                    </div>
 
                     {/* ── Mascot ── */}
                     <div className="field">

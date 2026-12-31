@@ -548,7 +548,7 @@ function OverviewActions({ entry, viewedPlan, weekRel, loading, busy, onStart, c
 
   const aiOff = !entry.aiAvailable;
   // Disable starting / resuming / revising when AI is unavailable to the caller — either they
-  // opted out themselves or every board they belong to has a co-member who opted out. The plan
+  // turned it off themselves or it's off for every board they belong to. The plan
   // itself stays readable; only the AI-driven actions are gated.
   const aiHint = aiOff ? (
     <p className={styles.actionsNote}>

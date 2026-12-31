@@ -4,7 +4,7 @@ import styles from './SettingsModal.module.css';
 import type { UserSettings, SettingsOptions } from '../types';
 import { useAuth } from '../auth/AuthContext';
 import { fetchIdentities } from '../auth/authApi';
-import { fetchSettingsOptions } from '../api';
+import { fetchSettingsOptions, type Board } from '../api';
 import { ApiTokens } from './ApiTokens';
 import { ConnectedApps } from './ConnectedApps';
 import { InboundMailAddress } from './InboundMailAddress';
@@ -37,6 +37,9 @@ interface SettingsModalProps {
   /** Hears every saved change, so the rest of the app stays in step without a refetch. */
   onSave: (patch: Partial<UserSettings>) => void;
   onAccountDeleted: () => void;
+  /** The user's boards: turning AI off offers to do the same on the shared ones they own. */
+  boards: Board[];
+  onBoardChanged: (board: Board) => void;
 }
 
 /** Matches the stylesheet's phone breakpoint: below it, the list and a section take turns. */
@@ -75,7 +78,7 @@ export function SettingsModal(props: SettingsModalProps) {
   );
 }
 
-function SettingsDialog({ settings, open, section, onNavigate, onClose, onSave, onAccountDeleted }: SettingsModalProps) {
+function SettingsDialog({ settings, open, section, onNavigate, onClose, onSave, onAccountDeleted, boards, onBoardChanged }: SettingsModalProps) {
   const { t, i18n } = useTranslation();
   const { inboundMail: inboundMailEnabled, ai: instanceAi, calendarSources: calendarSourcesEnabled, holidayCalendars: holidayCalendarsEnabled, delivery: instanceDelivery, connectedApps: connectedAppsEnabled } = usePublicConfig();
   const { state: authState } = useAuth();
@@ -185,7 +188,7 @@ function SettingsDialog({ settings, open, section, onNavigate, onClose, onSave, 
           </>
         );
       case 'ai':
-        return <AiSection autosave={autosave} instanceAi={instanceAi} />;
+        return <AiSection autosave={autosave} instanceAi={instanceAi} boards={boards} onBoardChanged={onBoardChanged} />;
       case 'connections':
         return (
           <>

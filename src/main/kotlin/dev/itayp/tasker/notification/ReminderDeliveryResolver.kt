@@ -28,8 +28,8 @@ class ReminderDeliveryResolver(
         val zone: ZoneId,
         /**
          * The user-level gate for AI-generated reminder copy: AI is on AND they haven't opted out of
-         * enhanced reminders. The dispatcher still applies the per-board AI veto (a shared-board
-         * co-member opt-out) before actually calling the model.
+         * enhanced reminders. The dispatcher still checks the board's own AI
+         * switch before actually calling the model.
          */
         val aiEnhanced: Boolean,
     )

@@ -9,6 +9,12 @@
   align-self: flex-start;
 }
 
+.toggleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .muted {
   color: var(--ink-soft);
   font-size: 14px;

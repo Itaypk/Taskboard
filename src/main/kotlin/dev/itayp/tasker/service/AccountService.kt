@@ -238,6 +238,8 @@ class AccountService(
             BoardExport(
                 name = board.name,
                 role = board.role.name,
+                aiEnabled = board.aiEnabled,
+                externalAiEnabled = board.externalAiEnabled,
                 categories = categories.map {
                     CategoryExport(
                         label = it.label ?: "",

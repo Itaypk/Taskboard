@@ -61,7 +61,7 @@ class WeeklyPlanningPromptAssembler(
 
         val today = LocalDate.ofInstant(clock.instant(), zone)
         val selection = plannerTaskSelector.select(userId, today, weekStart, zone)
-        // Drop boards a co-member has opted out of: the LLM mustn't see their categories/tags or
+        // Drop boards whose owners turned AI off: the LLM mustn't see their categories/tags or
         // be allowed to target them via create_task. PlannerTaskSelector applies the same filter.
         val allowedBoardIds = aiAccessService.aiAllowedBoardIds(userId)
         val boards = boardService.listBoardsForUser(userId).filter { it.id in allowedBoardIds }
@@ -144,7 +144,7 @@ class WeeklyPlanningPromptAssembler(
 
         val plannedAt = session.endedAt ?: session.startedAt
         val daysSinceCompleted = Duration.between(plannedAt, clock.instant()).toDays()
-        // Drop boards a co-member has opted out of: the LLM mustn't see their categories/tags or
+        // Drop boards whose owners turned AI off: the LLM mustn't see their categories/tags or
         // be allowed to target them via create_task. PlannerTaskSelector applies the same filter.
         val allowedBoardIds = aiAccessService.aiAllowedBoardIds(userId)
         val boards = boardService.listBoardsForUser(userId).filter { it.id in allowedBoardIds }
@@ -210,7 +210,7 @@ class WeeklyPlanningPromptAssembler(
     /**
      * Last week's plan, from the data rather than model-written prose: each task with whether it got
      * done and when it was scheduled, then the notes written about that week. Tasks since deleted, or
-     * on a board a co-member opted out of AI for, are left out (the diff already reports deletions).
+     * on a board with AI turned off, are left out (the diff already reports deletions).
      */
     private fun renderPreviousPlan(userId: UUID, previous: PlanningSession?, allowedBoardIds: Set<UUID>, zone: ZoneId): String {
         if (previous == null) return "No previous plan on record."

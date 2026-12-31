@@ -40,8 +40,8 @@ class BacklogMcpTools(
         read(
             "list_boards", "List boards",
             "The user's boards. The first is the default that create_task uses when no board is named. " +
-                "Only needed when the user names a specific board. Boards where a member turned AI access " +
-                "off are left out.",
+                "Only needed when the user names a specific board. Boards whose owner turned connected " +
+                "assistants off are left out.",
             obj(emptyMap()),
             McpOutputSchemas.listOf("boards", "Board", "The user's boards, the default first."),
         ) { caller, _ -> mapOf("boards" to boards.listBoards(caller.userId, caller.readable)) },
@@ -190,7 +190,7 @@ class BacklogMcpTools(
             description = "A week's plan (null if the week was never planned), its one-off events, the week's " +
                 "bounds, the user's time zone, and calendarDelivery (email: invitations, feed: " +
                 "calendar subscription, none: the plan stays in the app). restrictedTasksOmitted counts planned " +
-                "tasks you aren't shown because a member of their board turned AI access off: their time " +
+                "tasks you aren't shown because their board's owner turned connected assistants off: their time " +
                 "is taken too, so say so when you plan around the week.",
             inputSchema = obj(
                 mapOf(
@@ -213,7 +213,7 @@ class BacklogMcpTools(
                 "the plan and its invitation is cancelled, so to change one slot, send everything " +
                 "back with that slot changed. Slots are ISO-8601 date-times with an offset, in the " +
                 "user's time zone, inside the week. Tasks you aren't shown (hidden from assistants, " +
-                "or on a board with AI access off) stay as they are. Only the current week or a later one.",
+                "or on a board with connected assistants off) stay as they are. Only the current week or a later one.",
             inputSchema = obj(
                 mapOf(
                     "week" to string("'current', 'next', or the week's first day as YYYY-MM-DD."),

@@ -1,16 +1,22 @@
 package dev.itayp.tasker.model.request
 
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 
 data class CreateBoardRequest(
     @field:NotBlank @field:Size(max = 60) val name: String,
 )
 
+/** Null leaves a field as it is. */
 data class UpdateBoardRequest(
-    @field:NotBlank @field:Size(max = 60) val name: String,
-    /** Optional mascot id; null leaves the mascot unchanged. Unknown values fall back to the default. */
+    @field:Pattern(regexp = "(?s).*\\S.*") @field:Size(max = 60) val name: String? = null,
+    /** Mascot id. Unknown values fall back to the default. */
     val mascot: String? = null,
+    /** Whether the app's own AI may read the board. */
+    val aiEnabled: Boolean? = null,
+    /** Whether assistants that members connect over MCP may read it. */
+    val externalAiEnabled: Boolean? = null,
 )
 
 data class DuplicateBoardRequest(

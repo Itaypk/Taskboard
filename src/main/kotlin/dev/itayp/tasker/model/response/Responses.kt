@@ -84,6 +84,9 @@ data class BoardResponse(
     val memberCount: Int,
     val mascot: String,
     val isDefault: Boolean,
+    val aiEnabled: Boolean,
+    val externalAiEnabled: Boolean,
+    val aiNotice: Boolean,
     /** What the To Do view would show; null where the endpoint doesn't count (only the board list does). */
     val openTaskCount: Int? = null,
 )
@@ -96,6 +99,9 @@ fun BoardSummary.toResponse(openTaskCount: Int? = null) = BoardResponse(
     memberCount = memberCount,
     mascot = mascot,
     isDefault = isDefault,
+    aiEnabled = aiEnabled,
+    externalAiEnabled = externalAiEnabled,
+    aiNotice = aiNotice,
     openTaskCount = openTaskCount,
 )
 
@@ -130,12 +136,16 @@ data class InvitationPreviewResponse(
     val boardName: String,
     val inviterName: String,
     val expiresAt: String,
+    val aiEnabled: Boolean,
+    val externalAiEnabled: Boolean,
 )
 
 fun dev.itayp.tasker.model.InvitationPreview.toResponse() = InvitationPreviewResponse(
     boardName = boardName,
     inviterName = inviterName,
     expiresAt = expiresAt.toString(),
+    aiEnabled = aiEnabled,
+    externalAiEnabled = externalAiEnabled,
 )
 
 data class AcceptInvitationResponse(

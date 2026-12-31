@@ -134,7 +134,7 @@ class DirectPlanService(
                 ?: return unprocessable("No task ${task.taskId} on any board you are a member of.")
             if (backlogTask.boardId !in readable) {
                 return unprocessable(
-                    "Task ${task.taskId} is on a board where a member has turned off AI access, so assistants can't plan it. " +
+                    "Task ${task.taskId} is on a board whose owner has turned off connected assistants, so assistants can't plan it. " +
                         "Leave it out; if it's already in the plan, it stays as it is.",
                 )
             }

@@ -1,3 +1,11 @@
+## December 31, 2026
+
+### Choose which AI you use
+The built-in AI and the assistants you connect yourself, like Claude or ChatGPT, now have separate switches. Turn either one off under [Settings → AI assistant](/settings/ai).
+
+### Decide what AI can read on each board
+A board's owners now choose whether the built-in AI and connected assistants can read it, for everyone on it. Open "Board settings" in the board menu to see or change it. Your own AI settings now cover only your own use, and a shared board that a member's settings kept AI off starts with it off.
+
 ## December 28, 2026
 
 {{#CLAUDE_DIRECTORY}}

@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../data';
+import type { Board } from '../api';
 import type { UserSettings } from '../types';
 
-const { updateUserSettings, fetchSettingsOptions, fetchIdentities, applyLocale } = vi.hoisted(() => ({
+const { updateBoard, updateUserSettings, fetchSettingsOptions, fetchIdentities, applyLocale } = vi.hoisted(() => ({
+  updateBoard: vi.fn(),
   updateUserSettings: vi.fn(),
   fetchSettingsOptions: vi.fn(),
   fetchIdentities: vi.fn(),
@@ -12,7 +14,7 @@ const { updateUserSettings, fetchSettingsOptions, fetchIdentities, applyLocale }
 
 vi.mock('../api', async () => {
   const actual = await vi.importActual<typeof import('../api')>('../api');
-  return { ...actual, updateUserSettings, fetchSettingsOptions };
+  return { ...actual, updateBoard, updateUserSettings, fetchSettingsOptions };
 });
 vi.mock('../auth/authApi', async () => {
   const actual = await vi.importActual<typeof import('../auth/authApi')>('../auth/authApi');
@@ -41,6 +43,8 @@ function renderModal(section: SettingsSection | null, onSave = vi.fn(), onNaviga
       onClose={vi.fn()}
       onSave={onSave}
       onAccountDeleted={vi.fn()}
+      boards={[]}
+      onBoardChanged={vi.fn()}
     />,
   );
   return { onSave, onNavigate };
@@ -120,6 +124,8 @@ describe('SettingsModal', () => {
         onClose={vi.fn()}
         onSave={vi.fn()}
         onAccountDeleted={vi.fn()}
+      boards={[]}
+      onBoardChanged={vi.fn()}
       />,
     );
 
@@ -143,6 +149,8 @@ describe('SettingsModal', () => {
         onClose={vi.fn()}
         onSave={vi.fn()}
         onAccountDeleted={vi.fn()}
+      boards={[]}
+      onBoardChanged={vi.fn()}
       />,
     );
 
@@ -215,5 +223,34 @@ describe('SettingsModal', () => {
       fireEvent.click(screen.getByRole('button', { name: /Settings/ }));
       expect(onNavigate).toHaveBeenCalledWith(null);
     });
+  });
+});
+
+describe('SettingsModal: turning AI off for owned boards', () => {
+  const board = (id: string, over: Partial<Board> = {}): Board => ({
+    id, name: id, role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 2, mascot: 'pineapple',
+    isDefault: false, aiEnabled: true, externalAiEnabled: true, aiNotice: false, ...over,
+  });
+
+  it('offers it for shared boards the user owns that still allow it, once their own setting is off', async () => {
+    const boards = [
+      board('Team'), board('Family'), board('Private', { memberCount: 1 }), board('Club', { role: 'MEMBER' }),
+      board('Closed', { externalAiEnabled: false }),
+    ];
+    const onBoardChanged = vi.fn();
+    updateBoard.mockImplementation(async (id: string, patch: Partial<Board>) => board(id, patch));
+    render(
+      <SettingsModal
+        settings={settings} open section="ai" onNavigate={vi.fn()} onClose={vi.fn()} onSave={vi.fn()}
+        onAccountDeleted={vi.fn()} boards={boards} onBoardChanged={onBoardChanged}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Turn it off there too' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Allow connected assistants to use my account' }));
+    expect(screen.getByText(/on boards you own: Team and Family\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Turn it off there too' }));
+    await waitFor(() => expect(onBoardChanged).toHaveBeenCalledTimes(2));
+    expect(updateBoard.mock.calls).toEqual([['Team', { externalAiEnabled: false }], ['Family', { externalAiEnabled: false }]]);
   });
 });

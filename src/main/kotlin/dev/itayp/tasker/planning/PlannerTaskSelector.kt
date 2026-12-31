@@ -52,7 +52,7 @@ class PlannerTaskSelector(
         staleSlots: Int = DEFAULT_STALE_SLOTS,
     ): PlannerTaskSelection {
         // Candidates span every board the user belongs to *that AI is allowed to read*. A board
-        // with a member who opted out of AI is dropped here so its tasks never reach the model;
+        // whose owners turned AI off is dropped here so its tasks never reach the model;
         // each remaining task carries its boardId, and boardNames lets the prompt label them.
         val allowedBoardIds = aiAccessService.aiAllowedBoardIds(userId)
         val boards = boardService.listBoardsForUser(userId)

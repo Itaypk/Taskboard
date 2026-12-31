@@ -3,6 +3,7 @@ package dev.itayp.tasker.controller
 import dev.itayp.tasker.config.SecurityConfiguration
 import dev.itayp.tasker.model.BoardRole
 import dev.itayp.tasker.model.BoardSummary
+import dev.itayp.tasker.model.request.UpdateBoardRequest
 import dev.itayp.tasker.security.TaskerPrincipal
 import dev.itayp.tasker.service.BoardMembershipService
 import dev.itayp.tasker.service.BoardOwnerRequiredException
@@ -12,7 +13,6 @@ import dev.itayp.tasker.service.BoardService
 import dev.itayp.tasker.service.LastBoardException
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
-import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.eq
@@ -144,23 +144,40 @@ class BoardControllerTest(@Autowired val mockMvc: MockMvc) {
 
     @Test
     fun `PATCH boards updates the name and mascot`() {
-        whenever(boardService.updateBoard(eq(userId), eq(boardId), eq("Renamed"), eq("mr_roboto")))
-            .thenReturn(BoardSummary(boardId, "Renamed", BoardRole.OWNER, Instant.parse("2026-01-01T00:00:00Z"), mascot = "mr_roboto"))
+        whenever(boardService.updateBoard(userId, boardId, UpdateBoardRequest("Renamed", "mr_roboto", aiEnabled = false)))
+            .thenReturn(BoardSummary(boardId, "Renamed", BoardRole.OWNER, Instant.parse("2026-01-01T00:00:00Z"), mascot = "mr_roboto", aiEnabled = false))
 
         mockMvc.perform(
             patch("/api/v1/boards/$boardId")
                 .with(authentication(auth)).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"name":"Renamed","mascot":"mr_roboto"}""")
+                .content("""{"name":"Renamed","mascot":"mr_roboto","aiEnabled":false}""")
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.name").value("Renamed"))
             .andExpect(jsonPath("$.mascot").value("mr_roboto"))
+            .andExpect(jsonPath("$.aiEnabled").value(false))
+            .andExpect(jsonPath("$.externalAiEnabled").value(true))
+    }
+
+    @Test
+    fun `PATCH boards may leave the name out, but not blank`() {
+        whenever(boardService.updateBoard(userId, boardId, UpdateBoardRequest(externalAiEnabled = false)))
+            .thenReturn(BoardSummary(boardId, "Team", BoardRole.OWNER, Instant.parse("2026-01-01T00:00:00Z"), externalAiEnabled = false))
+
+        fun patchWith(body: String) = mockMvc.perform(
+            patch("/api/v1/boards/$boardId")
+                .with(authentication(auth)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+        )
+        patchWith("""{"externalAiEnabled":false}""").andExpect(status().isOk).andExpect(jsonPath("$.name").value("Team"))
+        patchWith("""{"name":"  "}""").andExpect(status().isBadRequest)
     }
 
     @Test
     fun `PATCH boards by a non-owner returns 403`() {
-        doThrow(BoardOwnerRequiredException()).whenever(boardService).updateBoard(any(), any(), any(), anyOrNull())
+        doThrow(BoardOwnerRequiredException()).whenever(boardService).updateBoard(any(), any(), any())
 
         mockMvc.perform(
             patch("/api/v1/boards/$boardId")

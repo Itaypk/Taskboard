@@ -4,6 +4,7 @@ import dev.itayp.tasker.config.DEV_USER_ID
 import dev.itayp.tasker.jpa.ApiTokenScope
 import dev.itayp.tasker.mcp.McpVersion
 import dev.itayp.tasker.model.request.CreateBacklogTaskRequest
+import dev.itayp.tasker.model.request.UpdateBoardRequest
 import dev.itayp.tasker.service.ApiTokenService
 import dev.itayp.tasker.service.BacklogTaskCategoryService
 import dev.itayp.tasker.service.BacklogTaskService
@@ -419,7 +420,7 @@ class McpEndpointIntegrationTest(
     }
 
     @Test
-    fun `a board where another member turned AI access off is never shown, but can be added to`() {
+    fun `a board whose owner turned connected assistants off is never shown, but can be added to`() {
         val token = mintToken(ApiTokenScope.WRITE)
         val board = boardService.createBoard(DEV_USER_ID, "Shared secret board").id
         val partner = userAuthService.createUnclaimedUser().id!!
@@ -434,7 +435,10 @@ class McpEndpointIntegrationTest(
         val taskId = "taskId" to task.id.toString()
         assertThat(call(token, "get_task", taskId)["structuredContent"]["title"].asString()).isEqualTo("Partner's task")
 
+        // Another member's own setting is theirs alone; the board's switch is what counts.
         setAiAccess(partner, false)
+        assertThat(call(token, "get_task", taskId)["structuredContent"]["title"].asString()).isEqualTo("Partner's task")
+        boardService.updateBoard(DEV_USER_ID, board, UpdateBoardRequest(externalAiEnabled = false))
 
         assertThat(call(token, "search_tasks", "status" to listOf("all"), "includeHidden" to true).toString()).doesNotContain("Partner's")
         listOf("list_boards", "list_categories", "list_tags").forEach { tool ->
@@ -450,14 +454,14 @@ class McpEndpointIntegrationTest(
             call(token, "archive_task", taskId),
         ).forEach {
             assertThat(it["isError"].asBoolean()).describedAs(it.toString()).isTrue()
-            assertThat(it["content"][0]["text"].asString()).contains("turned off AI access").doesNotContain("Partner's", "secret")
+            assertThat(it["content"][0]["text"].asString()).contains("owner has turned off connected assistants").doesNotContain("Partner's", "secret")
         }
         assertThat(backlogTaskService.findTask(partner, task.id)!!.version).isEqualTo(task.version)
 
         val added = call(token, "create_task", "title" to "Buy milk", "boardId" to board.toString())["structuredContent"]
         assertThat(added["title"].asString()).isEqualTo("Buy milk")
         assertThat(added["boardName"].asString() + added["categoryLabel"].asString()).isEmpty()
-        // A board the user isn't on answers as before, not with the AI access explanation.
+        // A board the user isn't on answers as before, not with the explanation about assistants.
         assertThat(call(token, "search_tasks", "board" to UUID.randomUUID().toString())["content"][0]["text"].asString())
             .contains("isn't a member")
     }

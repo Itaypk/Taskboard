@@ -242,6 +242,12 @@ export interface Board {
     mascot: string;
     /** Where the user's tasks land when they don't name a board (Telegram, email, assistants). */
     isDefault: boolean;
+    /** Whether the app's own AI may read the board, for every member. Set by its owners. */
+    aiEnabled: boolean;
+    /** The same for assistants that members connect over MCP. */
+    externalAiEnabled: boolean;
+    /** An owner turned AI on, and the user hasn't dismissed the notice yet. */
+    aiNotice: boolean;
     /** Tasks the "To do" filter would show. Only `fetchBoards` fills it in. */
     openTaskCount?: number | null;
 }
@@ -257,9 +263,16 @@ export const createBoard = (name: string): Promise<Board> =>
 export const duplicateBoard = (boardId: string, name: string, resetTaskStatus: boolean): Promise<Board> =>
     apiRequest(`/boards/${boardId}/duplicate`, { method: 'POST', ...jsonBody({ name, resetTaskStatus }) });
 
-/** Updates a board's name and/or mascot (owner only). Omitting `mascot` leaves it unchanged. */
-export const updateBoard = (boardId: string, payload: { name: string; mascot?: string }): Promise<Board> =>
+/** Updates a board (owner only). Fields left out stay as they are. */
+export const updateBoard = (
+    boardId: string,
+    payload: Partial<Pick<Board, 'name' | 'mascot' | 'aiEnabled' | 'externalAiEnabled'>>,
+): Promise<Board> =>
     apiRequest(`/boards/${boardId}`, { method: 'PATCH', ...jsonBody(payload) });
+
+/** The user has seen that an owner turned AI on. Background: a failure only shows the notice again. */
+export const dismissBoardAiNotice = (boardId: string): Promise<void> =>
+    apiRequest(`/boards/${boardId}/ai-notice`, { method: 'DELETE' }, { emitErrors: false });
 
 /** Makes this the current user's default board; other members of a shared board keep their own. */
 export const setDefaultBoard = (boardId: string): Promise<void> =>
@@ -287,6 +300,8 @@ export interface InvitationPreview {
     boardName: string;
     inviterName: string;
     expiresAt: string;
+    aiEnabled: boolean;
+    externalAiEnabled: boolean;
 }
 
 export interface AcceptedInvitation {
@@ -594,7 +609,7 @@ export interface PlanningEntry {
     revisableSessionId: string | null;
     thisWeek: WeekOption;
     nextWeek: WeekOption;
-    /** False when AI is opted out (by the user or by a co-member on every board) — disable planning controls. */
+    /** False when AI is off (for the user, or for every board they're on) — disable planning controls. */
     aiAvailable: boolean;
     /** Backlog tasks the planner could actually schedule. 0 = starting a session would plan nothing. */
     plannableTaskCount: number;

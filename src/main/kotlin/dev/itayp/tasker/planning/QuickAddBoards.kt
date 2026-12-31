@@ -11,8 +11,8 @@ import java.util.UUID
  * own board (the one open in the web UI, else the user's default board) unless the user names
  * another one for an item ("add milk to Home"), which the model reports as that item's `board_id`.
  *
- * Only [routable] boards are offered to the model: like the planner's `create_task`, a board where a
- * member opted out of AI is never shown to it, so it can't be named either.
+ * Only [routable] boards are offered to the model: like the planner's `create_task`, a board with
+ * AI turned off is never shown to it, so it can't be named either.
  */
 class QuickAddBoards(
     /** Every board the user belongs to, default first. */

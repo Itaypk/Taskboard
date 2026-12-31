@@ -37,4 +37,8 @@ class BoardMembershipEntity {
     /** The user chose this board as their default. At most one per user; none means the oldest membership. */
     @Column(name = "is_default", nullable = false)
     var chosenAsDefault: Boolean = false
+
+    /** An owner turned AI on for the board, and this member hasn't dismissed the notice yet. */
+    @Column(name = "ai_notice", nullable = false)
+    var aiNotice: Boolean = false
 }

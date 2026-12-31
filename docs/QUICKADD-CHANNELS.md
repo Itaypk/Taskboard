@@ -61,8 +61,8 @@ Telegram-shaped AI flow to signed-in web users.
   rather than defaulting silently.
   *Since then:* every channel can also save to a board the user names ("add milk to Home"). The
   open board (web) or the default board (chat apps) is only where an item goes when no board is
-  named. The model sees the user's other boards with their categories and tags, except boards where
-  a member opted out of AI, and reports a per-item `board_id`. `QuickAddFlow` keeps a `board_id`
+  named. The model sees the user's other boards with their categories and tags, except boards with
+  AI turned off, and reports a per-item `board_id`. `QuickAddFlow` keeps a `board_id`
   only if it names one of those boards. A user with more than one board sees each item's board on
   the confirmation card and in "Added to …". Inbound email is left out on purpose (see
   `docs/INBOUND-EMAIL.md`).

@@ -153,7 +153,7 @@ class DirectPlanServiceTest {
         val plan = argumentCaptor<AgreedPlan>()
         verify(planFinalizationService).revisePlan(eq(userId), eq(sessionId), plan.capture())
         assertThat(plan.firstValue.tasks.single().slots.single()).isEqualTo(slot)
-        assertThat((listed as DirectPlanResult.Rejected).detail).contains("AI access").doesNotContain("passport")
+        assertThat((listed as DirectPlanResult.Rejected).detail).contains("turned off connected assistants").doesNotContain("passport")
     }
 
     @Test

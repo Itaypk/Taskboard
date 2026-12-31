@@ -463,7 +463,7 @@ the user sees it echoed back, so it must be faithful, not a summary of your reas
 
     /**
      * The categories and tags the model drafts with: those of the board the capture saves to. When
-     * a member of that board has opted out of AI, the model gets neither, and the save falls back to
+     * AI is off for that board, the model gets neither, and the save falls back to
      * the board's first category (see `QuickAddFlow.validateItems`). Writing an AI-drafted task to
      * such a board is fine; reading its labels into the prompt is not.
      */

@@ -70,7 +70,7 @@ class BoardController(
         @Valid @RequestBody request: UpdateBoardRequest,
     ): ResponseEntity<BoardResponse> {
         return try {
-            ResponseEntity.ok(boardService.updateBoard(principal.userId, boardId, request.name, request.mascot).toResponse())
+            ResponseEntity.ok(boardService.updateBoard(principal.userId, boardId, request).toResponse())
         } catch (_: NoSuchElementException) {
             ResponseEntity.notFound().build()
         }
@@ -83,6 +83,16 @@ class BoardController(
         @PathVariable boardId: UUID,
     ): ResponseEntity<Void> {
         boardMembershipService.setDefaultBoard(principal.userId, boardId)
+        return ResponseEntity.noContent().build()
+    }
+
+    /** The caller has seen that an owner turned AI on for the board. */
+    @DeleteMapping("/{boardId}/ai-notice")
+    fun dismissAiNotice(
+        @AuthenticationPrincipal principal: TaskerPrincipal,
+        @PathVariable boardId: UUID,
+    ): ResponseEntity<Void> {
+        boardService.dismissAiNotice(principal.userId, boardId)
         return ResponseEntity.noContent().build()
     }
 

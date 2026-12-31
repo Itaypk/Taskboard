@@ -222,7 +222,7 @@ class PlanningSessionService(
             ?: return BacklogTaskChangeService.EMPTY_SUMMARY
         val since = previous.endedAt ?: previous.startedAt
         // The change feed is board-keyed; aggregate across the user's boards — but only those AI is
-        // allowed to read. A board with a member who opted out of AI is dropped here for the same
+        // allowed to read. A board with AI turned off is dropped here for the same
         // reason PlannerTaskSelector drops it: this summary goes straight into the LLM prompt.
         return backlogTaskChangeService.summarizeSince(aiAccessService.aiAllowedBoardIds(userId), since)
     }

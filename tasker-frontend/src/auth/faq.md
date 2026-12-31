@@ -42,6 +42,9 @@ You can still use the application as your todo list, without the weekly planning
 Assistants you connect yourself, such as Claude or ChatGPT, have their own switch in the same place, so you can
 use one without the other.
 
+These switches cover your own use. On each board, its owners also choose whether AI can read it at all, for
+everyone on it (Board settings → AI access). A shared board shows whether AI is on, and you see it before you join.
+
 ## Does it connect to my calendar?
 
 Yes, both ways (Settings → Calendar).
@@ -100,7 +103,7 @@ for. For assistants that can run commands but don't use MCP, there's a ready-mad
 The [assistant guide](/assistants) has the steps, and what to ask once it's connected.
 
 An assistant only reaches your own boards, and one connected over MCP sees nothing at all while
-the AI features are turned off in your settings.
+connected assistants are turned off in your settings, or on boards whose owner turned them off.
 
 ## Can I run it myself?
 

@@ -19,6 +19,9 @@ data class InvitationPreview(
     val boardName: String,
     val inviterName: String,
     val expiresAt: Instant,
+    /** Whether the app's own AI, and assistants members connect, may read the board. */
+    val aiEnabled: Boolean,
+    val externalAiEnabled: Boolean,
 )
 
 /** Result of accepting an invitation: the board the acceptor just joined. */

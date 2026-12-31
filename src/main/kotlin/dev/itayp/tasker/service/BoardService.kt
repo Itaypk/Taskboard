@@ -12,12 +12,14 @@ import dev.itayp.tasker.model.BoardMascot
 import dev.itayp.tasker.model.BoardRole
 import dev.itayp.tasker.model.BoardSummary
 import dev.itayp.tasker.model.TaskStatus
+import dev.itayp.tasker.model.request.UpdateBoardRequest
 import dev.itayp.tasker.planning.BacklogTaskChangeService
 import dev.itayp.tasker.repository.BacklogTaskCategoryRepository
 import dev.itayp.tasker.repository.BacklogTaskRepository
 import dev.itayp.tasker.repository.BacklogTaskTagRepository
 import dev.itayp.tasker.repository.BoardMembershipRepository
 import dev.itayp.tasker.repository.BoardRepository
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
@@ -41,6 +43,7 @@ class BoardService(
     private val jdbcTemplate: JdbcTemplate,
     private val clock: Clock,
 ) {
+    private val log = LoggerFactory.getLogger(BoardService::class.java)
 
     /**
      * Creates a board owned by [userId]: the board row, its DEK, an OWNER membership, and the
@@ -143,6 +146,11 @@ class BoardService(
         usageLimitService.requireRoomOnAccount(userId, openCopies)
 
         val newBoardId = createBareBoard(userId, normalized, BoardMascot.normalize(sourceBoard.mascot))
+        val newBoard = boardRepository.findById(newBoardId).orElseThrow()
+        // The copy holds the same tasks, so AI stays off it too until its owner decides otherwise.
+        newBoard.aiEnabled = sourceBoard.aiEnabled
+        newBoard.externalAiEnabled = sourceBoard.externalAiEnabled
+        boardRepository.save(newBoard)
 
         val categoryIdMap = categoryRepository.findAllByBoardId(sourceBoardId).associate { source ->
             source.id to categoryRepository.save(BacklogTaskCategoryEntity().apply {
@@ -190,33 +198,52 @@ class BoardService(
         // counted as "tasks created" in stats), and a big board would flood both. The planner already
         // lists every open task, copies included. The watermark row was seeded by createBareBoard.
 
-        val board = boardRepository.findById(newBoardId).orElseThrow()
         return BoardSummary(
-            newBoardId, normalized, BoardRole.OWNER, board.createdAt!!,
-            memberCount = 1, mascot = BoardMascot.normalize(board.mascot),
+            newBoardId, normalized, BoardRole.OWNER, newBoard.createdAt!!,
+            memberCount = 1, mascot = BoardMascot.normalize(newBoard.mascot),
+            aiEnabled = newBoard.aiEnabled, externalAiEnabled = newBoard.externalAiEnabled,
         )
     }
 
     /**
-     * Updates a board the user **owns**: re-encrypts `board.name` under the board DEK and, when
-     * [mascot] is non-null, sets the (cosmetic, plaintext) mascot. A null [mascot] leaves it as-is.
+     * Updates a board the user **owns**; a null field in [request] is left as it is. The name is
+     * re-encrypted under the board DEK, the mascot is cosmetic, and the two AI switches decide what
+     * may read the board for every member ([dev.itayp.tasker.ai.access.AiAccessService]). Turning
+     * either one on queues a notice for the other members, whose tasks it opens to AI.
      */
     @Transactional
-    fun updateBoard(userId: UUID, boardId: UUID, name: String, mascot: String?): BoardSummary {
+    fun updateBoard(userId: UUID, boardId: UUID, request: UpdateBoardRequest): BoardSummary {
         val role = boardMembershipService.requireMember(userId, boardId)
         requireOwner(role)
-        val normalized = normalizeName(name)
         val board = boardRepository.findById(boardId)
             .orElseThrow { NoSuchElementException("Board $boardId not found") }
-        board.name = boardCrypto.encrypt(boardId, normalized)
-        if (mascot != null) board.mascot = BoardMascot.normalize(mascot)
+        if (request.name != null) board.name = boardCrypto.encrypt(boardId, normalizeName(request.name))
+        if (request.mascot != null) board.mascot = BoardMascot.normalize(request.mascot)
+        val aiEnabled = request.aiEnabled ?: board.aiEnabled
+        val externalAiEnabled = request.externalAiEnabled ?: board.externalAiEnabled
+        val turnedOn = (aiEnabled && !board.aiEnabled) || (externalAiEnabled && !board.externalAiEnabled)
+        if (aiEnabled != board.aiEnabled || externalAiEnabled != board.externalAiEnabled) {
+            log.info("Board {} AI access set to built-in={}, connected assistants={}", boardId, aiEnabled, externalAiEnabled)
+        }
+        board.aiEnabled = aiEnabled
+        board.externalAiEnabled = externalAiEnabled
         boardRepository.save(board)
+        if (turnedOn) boardMembershipRepository.raiseAiNotice(boardId, exceptUserId = userId)
         return BoardSummary(
-            boardId, normalized, role, board.createdAt!!,
+            boardId, boardCrypto.decrypt(boardId, board.name) ?: "", role, board.createdAt!!,
             memberCount = boardMembershipRepository.countByBoardId(boardId).toInt(),
             mascot = BoardMascot.normalize(board.mascot),
             isDefault = boardMembershipService.resolveDefaultBoard(userId) == boardId,
+            aiEnabled = aiEnabled,
+            externalAiEnabled = externalAiEnabled,
         )
+    }
+
+    /** [userId] has seen that an owner turned AI on for [boardId]. */
+    @Transactional
+    fun dismissAiNotice(userId: UUID, boardId: UUID) {
+        boardMembershipService.requireMember(userId, boardId)
+        boardMembershipRepository.dismissAiNotice(boardId, userId)
     }
 
     /**
@@ -272,6 +299,9 @@ class BoardService(
                 memberCount = boardMembershipRepository.countByBoardId(board.id!!).toInt(),
                 mascot = BoardMascot.normalize(board.mascot),
                 isDefault = board.id == defaultBoardId,
+                aiEnabled = board.aiEnabled,
+                externalAiEnabled = board.externalAiEnabled,
+                aiNotice = membership.aiNotice && (board.aiEnabled || board.externalAiEnabled),
             )
         }
     }

@@ -38,6 +38,9 @@ data class BoardExport(
     val categories: List<@Valid CategoryExport>,
     val tags: List<@Valid TagExport>,
     val tasks: List<@Valid TaskExport>,
+    /** The board's own AI switches. Null in files from before they existed, which import as on. */
+    val aiEnabled: Boolean? = null,
+    val externalAiEnabled: Boolean? = null,
 )
 
 data class UserExport(

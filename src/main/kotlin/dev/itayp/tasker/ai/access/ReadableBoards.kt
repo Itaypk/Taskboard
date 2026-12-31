@@ -3,9 +3,9 @@ package dev.itayp.tasker.ai.access
 import java.util.UUID
 
 /**
- * Which of a user's boards a caller may be shown. For a connected
- * assistant that's [AiAccessService.externalAiAllowedBoardIds]: a board where any member turned
- * connected assistants off is left out, because its tasks are that member's data too. A plain script acting for the user sees [ALL].
+ * Which of a user's boards a caller may be shown. For a connected assistant that's
+ * [AiAccessService.externalAiAllowedBoardIds], which leaves out a board whose owners turned
+ * connected assistants off. A plain script acting for the user sees [ALL].
  *
  * It narrows reads only. Membership is still checked by the services, so this never grants anything.
  */

@@ -17,6 +17,8 @@ const api = vi.hoisted(() => ({
   fetchRecentlyDone: vi.fn(),
   fetchMembers: vi.fn(),
   setDefaultBoard: vi.fn(),
+  updateBoard: vi.fn(),
+  dismissBoardAiNotice: vi.fn(),
 }));
 
 vi.mock('./api', async () => {
@@ -40,7 +42,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   api.fetchBoards.mockResolvedValue([
-    { id: 'board-1', name: 'Home', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple', isDefault: false },
+    { id: 'board-1', name: 'Home', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple', isDefault: false, aiEnabled: true, externalAiEnabled: true },
   ]);
   api.fetchUserSettings.mockResolvedValue({});
   api.fetchCurrentPlan.mockResolvedValue(null);
@@ -97,15 +99,15 @@ describe('Board: archived tasks', () => {
 describe('Board: menu', () => {
   it('names shared and private boards, and refreshes the open-task counts when it opens', async () => {
     const boards = (homeCount: number) => [
-      { id: 'board-1', name: 'Home', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 3, mascot: 'pineapple', isDefault: true, openTaskCount: homeCount },
-      { id: 'board-2', name: 'Work', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple', isDefault: false, openTaskCount: 1 },
+      { id: 'board-1', name: 'Home', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 3, mascot: 'pineapple', isDefault: true, aiEnabled: false, externalAiEnabled: true, openTaskCount: homeCount },
+      { id: 'board-2', name: 'Work', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple', isDefault: false, aiEnabled: true, externalAiEnabled: true, openTaskCount: 1 },
     ];
     api.fetchMembers.mockResolvedValue([]);
     api.fetchBoards.mockResolvedValueOnce(boards(5)).mockResolvedValue(boards(4));
     render(<MemoryRouter><Board onSignOut={vi.fn()} /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: /Current board: Home/ }));
 
-    expect(await screen.findByRole('menuitemradio', { name: 'Home, Default board, 3 members, 4 open tasks' })).toBeChecked();
+    expect(await screen.findByRole('menuitemradio', { name: 'Home, Default board, 3 members, AI on, 4 open tasks' })).toBeChecked();
     expect(screen.getByRole('menuitemradio', { name: 'Work, Private, 1 open task' })).not.toBeChecked();
   });
 
@@ -119,7 +121,7 @@ describe('Board: menu', () => {
     api.fetchBoards.mockResolvedValue(boards('board-2'));
     render(<MemoryRouter><Board onSignOut={vi.fn()} /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: /Current board: Home/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Board settings…' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Board settings…/ }));
     api.fetchBoards.mockResolvedValue(boards('board-1'));
     fireEvent.click(screen.getByRole('button', { name: 'Make this my default board' }));
 
@@ -129,13 +131,51 @@ describe('Board: menu', () => {
   });
 });
 
+describe('Board: AI access', () => {
+  const shared = (over: object) => ({
+    id: 'board-1', name: 'Team', role: 'MEMBER', createdAt: '2026-01-01T00:00:00Z', memberCount: 3, mascot: 'pineapple',
+    isDefault: true, aiEnabled: true, externalAiEnabled: true, aiNotice: false, ...over,
+  });
+  const assistants = { name: 'Connected assistants (MCP) can read this board' };
+
+  beforeEach(() => {
+    api.fetchMembers.mockResolvedValue([]);
+    api.dismissBoardAiNotice.mockResolvedValue(undefined);
+  });
+
+  it('tells a member that an owner turned AI on, until dismissed, and shows switches they cannot change', async () => {
+    api.fetchBoards.mockResolvedValue([shared({ aiNotice: true })]);
+    render(<MemoryRouter><Board onSignOut={vi.fn()} /></MemoryRouter>);
+    expect(await screen.findByText(/An owner turned AI on for this board/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'See what can read it' }));
+    expect(screen.getByRole('checkbox', assistants)).toBeChecked();
+    expect(screen.getByRole('checkbox', assistants)).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(api.dismissBoardAiNotice).toHaveBeenCalledWith('board-1');
+    expect(screen.queryByText(/An owner turned AI on/)).not.toBeInTheDocument();
+  });
+
+  it('lets an owner turn it off, sending only what changed', async () => {
+    api.fetchBoards.mockResolvedValue([shared({ role: 'OWNER' })]);
+    api.updateBoard.mockResolvedValue(shared({ role: 'OWNER', externalAiEnabled: false }));
+    render(<MemoryRouter><Board onSignOut={vi.fn()} /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: /Current board: Team/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Board settings/ }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Board settings' }));
+    fireEvent.click(dialog.getByRole('checkbox', assistants));
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.updateBoard).toHaveBeenCalledWith('board-1', { externalAiEnabled: false }));
+  });
+});
+
 describe('Board: search', () => {
   const found = task('far-1', 'File the tax return', { status: 'done', description: 'Folder in the attic' });
 
   beforeEach(() => {
     api.fetchBoards.mockResolvedValue([
-      { id: 'board-1', name: 'Home', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple', isDefault: false },
-      { id: 'board-2', name: 'Work', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple', isDefault: false },
+      { id: 'board-1', name: 'Home', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple', isDefault: false, aiEnabled: true, externalAiEnabled: true },
+      { id: 'board-2', name: 'Work', role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple', isDefault: false, aiEnabled: true, externalAiEnabled: true },
     ]);
     api.searchTasks.mockResolvedValue({ hits: [{ boardId: 'board-2', task: found }], truncated: false });
   });

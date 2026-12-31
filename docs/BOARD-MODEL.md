@@ -72,7 +72,7 @@ delete, invite, manage members) additionally assert `role == OWNER`; `BoardOwner
 Deliberately minimal — `OWNER` and `MEMBER`, no viewer/commenter tier:
 
 - **MEMBER**: full CRUD on the board's tasks/categories/tags.
-- **OWNER**: everything a member can do, plus rename/delete the board and manage members
+- **OWNER**: everything a member can do, plus rename/delete the board, set its AI access, and manage members
   (invite, remove, change role). Multi-owner is allowed — the invariant is "≥ 1 OWNER", not
   "exactly 1".
 - A user must always belong to at least one board: deleting your last board, or leaving your last
@@ -80,6 +80,25 @@ Deliberately minimal — `OWNER` and `MEMBER`, no viewer/commenter tier:
   Leaving as the last OWNER while other members remain auto-promotes the longest-tenured member
   (`min(joined_at)`, tie-break by user id) first — the same rule applies when that owner's account
   is deleted instead of leaving explicitly.
+
+## AI access
+
+Each board has two switches that its owners set for everyone on it (`PATCH /api/v1/boards/{boardId}`):
+`board.ai_enabled` for the app's own AI and `board.external_ai_enabled` for assistants that members
+connect over MCP. `AiAccessService` combines them with the acting user's own two settings: AI reads
+a board for someone only when both allow it, and no other member's setting matters. (Until changeset
+036 any member's setting kept AI off the whole board; shared boards where that was the case started
+switched off.)
+
+- The switches restrict what AI **reads**. Adding an AI-drafted task to a board that's off is fine.
+- They are always explicit: they don't follow the owner's own settings, so nothing changes when
+  ownership does. Settings offers an owner who turns AI off for themselves to do the same on the
+  shared boards they own.
+- Every member sees the state (board menu, board settings, and the invitation page before joining).
+  Turning a switch on sets `board_membership.ai_notice` for the other members, and the board shows
+  them a notice until they dismiss it (`DELETE /api/v1/boards/{boardId}/ai-notice`).
+- A duplicated or imported board keeps the switches of the original.
+- API tokens on the REST API aren't covered (`docs/EXTERNAL-API.md`).
 
 ## Default board
 
