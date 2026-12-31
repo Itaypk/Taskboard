@@ -30,7 +30,7 @@ data class McpToolOutcome(val structured: Any?, val text: String, val isError: B
  * correct itself.
  *
  * The user's setting for connected assistants governs this, not the one for the app's own AI: with it
- * off no tool runs, and a board where another member turned it off is never shown ([ReadableBoards]). The
+ * off no tool runs, and a board whose owners turned them off is never shown ([ReadableBoards]). The
  * AI tier doesn't apply, since the assistant brings its own model.
  *
  * Counts each call as `tasker.mcp.calls{tool, outcome, client}`: whether assistants use this at all,

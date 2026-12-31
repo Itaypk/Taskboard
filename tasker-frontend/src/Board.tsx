@@ -47,7 +47,7 @@ import { SaveAccountModal } from './components/SaveAccountModal';
 import { QuickAddModal } from './components/QuickAddModal';
 import { BoardSettingsModal } from './components/BoardSettingsModal';
 import { DEFAULT_SETTINGS } from './data';
-import { fetchBoards, createBoard, duplicateBoard, fetchTasks, fetchCategories, fetchUserSettings, fetchTags, updateTag, fetchCurrentPlan, fetchSync, createTask, deleteTask, duplicateTask, moveTaskToBoard, reorderTask, removeTaskFromPlan, clearTutorialTasks, addTaskToPlan, changeTaskSlot, notifyError, fetchMembers, setTaskAssignee, type TaskStatusFilter, type Board, type BoardMember, type TaskSearchHit } from './api';
+import { fetchBoards, createBoard, duplicateBoard, dismissBoardAiNotice, fetchTasks, fetchCategories, fetchUserSettings, fetchTags, updateTag, fetchCurrentPlan, fetchSync, createTask, deleteTask, duplicateTask, moveTaskToBoard, reorderTask, removeTaskFromPlan, clearTutorialTasks, addTaskToPlan, changeTaskSlot, notifyError, fetchMembers, setTaskAssignee, type TaskStatusFilter, type Board, type BoardMember, type TaskSearchHit } from './api';
 import { payloadOf, saveTaskEdit, TaskEditConflictError } from './taskConflict';
 import { notifyToast } from './toast';
 import { formatDate } from './i18n/format';
@@ -70,6 +70,7 @@ import { useAuth } from './auth/AuthContext';
 import { mascotFor } from './mascots';
 import BalloonCelebration from './components/BalloonCelebration';
 import i18n from './i18n';
+import { boardAiAccess } from './boardAi';
 import { isContentPageShown, useBranding, usePublicConfig } from './publicConfig';
 
 
@@ -162,8 +163,17 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [saveAccountOpen, setSaveAccountOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
-  // The user's own AI switch and the instance's; quick-add and the drawer's AI actions need both.
-  const aiAvailable = settings.aiEnabled && instanceAi;
+  const activeBoard = boards.find(b => b.id === activeBoardId) ?? null;
+  const activeBoardAi = activeBoard ? boardAiAccess(activeBoard, instanceAi) : 'none';
+  // Quick-add needs the instance to have AI, and both the user's own switch and the board's to be on.
+  const quickAddAvailable = settings.aiEnabled && (activeBoardAi === 'both' || activeBoardAi === 'builtIn');
+  // Whether any AI can read this board's tasks. On a shared board that includes other members' AI,
+  // which the user's own switches don't cover.
+  const assistantsCanRead = activeBoardAi !== 'none' && (
+    (activeBoard !== null && activeBoard.memberCount > 1)
+    || quickAddAvailable
+    || (settings.externalAiEnabled && activeBoardAi !== 'builtIn')
+  );
   // Keyed to its board so a stale fetch from a previous board is ignored without a synchronous reset.
   const [memberData, setMemberData]   = useState<{ boardId: string; members: BoardMember[] } | null>(null);
   const [leavingId, setLeavingId]     = useState<string | null>(null);
@@ -595,13 +605,13 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
           case 'open-planner': openPlanDrawer(); break;
           // Quick-add needs the assistant; without it, fall back to the plain new-task drawer,
           // which is what this card taught before it opened quick-add.
-          case 'quick-add': if (aiAvailable) setQuickAddOpen(true); else setIsCreating(true); break;
+          case 'quick-add': if (quickAddAvailable) setQuickAddOpen(true); else setIsCreating(true); break;
           // Once claimed there's nothing left to save; the card then points at connected accounts.
           case 'save-account': if (claimed) navigate('/settings/general'); else setSaveAccountOpen(true); break;
         }
         break;
     }
-  }, [navigate, handleClearTutorial, openPlanDrawer, claimed, aiAvailable]);
+  }, [navigate, handleClearTutorial, openPlanDrawer, claimed, quickAddAvailable]);
 
   // `latest` comes from a drawer that just saved edits: `tasks` in this closure predates that save,
   // and the PUT is a full replace, so building on the stale copy would undo the edits.
@@ -888,7 +898,6 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
 
   const handleDragCancel = () => setDraggingId(null);
 
-  const activeBoard = boards.find(b => b.id === activeBoardId) ?? null;
   const activeMascot = mascotFor(activeBoard?.mascot);
 
   const switchBoard = useCallback((boardId: string) => {
@@ -939,6 +948,11 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
   // Name/mascot edits are persisted by the settings modal; here we only sync the local list.
   const handleBoardChanged = useCallback((updated: Board) => {
     setBoards(prev => prev.map(b => b.id === updated.id ? updated : b));
+  }, []);
+
+  const dismissAiNotice = useCallback((boardId: string) => {
+    setBoards(prev => prev.map(b => b.id === boardId ? { ...b, aiNotice: false } : b));
+    dismissBoardAiNotice(boardId).catch(e => console.error('Failed to dismiss the AI notice', e));
   }, []);
 
   // The settings modal performs the delete; we drop it locally and switch to another board.
@@ -1056,6 +1070,22 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
         </div>
       </header>
 
+      {activeBoard?.aiNotice && activeBoardAi !== 'none' && (
+        <div className="board-notice" role="status">
+          <span>{t('app.aiNotice.text')}</span>
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => { setBoardSettingsTab('general'); setBoardSettingsOpen(true); }}
+          >
+            {t('app.aiNotice.details')}
+          </button>
+          <button type="button" className="link-btn" onClick={() => dismissAiNotice(activeBoard.id)}>
+            {t('app.aiNotice.dismiss')}
+          </button>
+        </div>
+      )}
+
       <main className="board-wrap">
         {visibleTasks.length === 0 ? (
           <div className="board board--empty">{emptyMessageFor(filter)}</div>
@@ -1129,7 +1159,7 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
         defaultCategoryId={defaultCategoryId}
         members={members}
         currentUserId={currentUserId}
-        assistantsCanRead={aiAvailable || settings.externalAiEnabled}
+        assistantsCanRead={assistantsCanRead}
         onClose={closeDrawer}
         onSave={handleSave}
         onDelete={requestDelete}
@@ -1177,6 +1207,8 @@ export default function Board({ onSignOut }: { onSignOut: () => Promise<void> })
         onClose={closeSettings}
         onSave={applySettingsChange}
         onAccountDeleted={() => { void onSignOut(); }}
+        boards={boards}
+        onBoardChanged={handleBoardChanged}
       />
 
       <StatsModal open={statsOpen} onClose={() => setStatsOpen(false)} />

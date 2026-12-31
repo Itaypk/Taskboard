@@ -186,7 +186,7 @@ classes, so rules and error wording stay shared.
   request thread; handlers never read `SecurityContextHolder`.
 - **AI access** has its own setting for assistants connected here
   (`user_settings.external_ai_enabled`, `AiAccessService`), separate from the built-in AI's. While the user has it off, every tool answers
-  that it's off. A board where *another* member has it off is left out of every read
+  that it's off. A board whose owners turned connected assistants off (`board.external_ai_enabled`) is left out of every read
   (`ReadableBoards`, set per call by `McpToolExecutor`): it isn't listed, its tasks can't be read,
   changed or named in a plan, and its planned tasks are only counted (`plan.restrictedTasksOmitted`)
   and survive a submit. Adding a task to it still works, as with the built-in assistant, since that

@@ -7,7 +7,8 @@ import { acceptInvitation, fetchInvitationPreview, type InvitationPreview } from
 import layout from './LoginPage.module.css';
 import styles from './EmailLoginConfirmPage.module.css';
 import { Arrow } from '../components/Arrow';
-import { useBranding } from '../publicConfig';
+import { useBranding, usePublicConfig } from '../publicConfig';
+import { boardAiAccess } from '../boardAi';
 
 const ACTIVE_BOARD_KEY = 'backlog.activeBoardId';
 
@@ -25,6 +26,7 @@ type PreviewState =
 export function InvitePage() {
     const { t } = useTranslation();
     const { name: appName } = useBranding();
+    const { ai: instanceAi } = usePublicConfig();
     const { state: auth } = useAuth();
     const token = new URLSearchParams(window.location.search).get('token');
 
@@ -106,6 +108,9 @@ export function InvitePage() {
                                 values={{ inviterName: preview.preview.inviterName, signedInAs }}
                                 components={{ strong: <strong /> }}
                             />
+                        </p>
+                        <p className={styles.cardBody}>
+                            {t(`invitePage.ready.ai.${boardAiAccess(preview.preview, instanceAi)}`)}
                         </p>
 
                         <button

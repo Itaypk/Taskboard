@@ -262,9 +262,9 @@ instead of `ChannelMessage.Text`. Four options, for **every** notified user rega
   export-import / frontend, surfaced in settings **inside the AI fieldset** so it's only meaningful and
   visible when `aiEnabled` is on.
 - **Gate.** `ReminderDeliveryResolver` returns `aiEnhanced = aiEnabled && aiEnhancedReminders` on the
-  `ReminderContext`. The dispatcher additionally applies the **per-board** AI veto
-  (`AiAccessService.isAiEnabledForBoard(task.boardId)`) before calling the model, so a shared-board
-  co-member's opt-out is respected.
+  `ReminderContext`. The dispatcher additionally applies the **per-board** AI switch
+  (`AiAccessService.isAiEnabledForBoard(task.boardId)`), set by the board's owners, before calling
+  the model.
 - **Generation.** `ReminderMessageAgent` — a single, stateless `AiClient.chat` (modelled on
   `TaskSuggestionAgent`; prompts in `prompts/slot-reminder/`) that writes a short warm nudge in the
   user's language. It runs under the same `AiCallGate` as everything else (user toggle + rolling-window

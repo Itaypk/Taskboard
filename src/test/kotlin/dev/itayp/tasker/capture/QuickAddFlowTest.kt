@@ -1010,7 +1010,7 @@ class QuickAddFlowTest {
         assertTrue("/add" !in reply.text)
     }
 
-    /** A user with a default "Work" board, a "Home" board, and a "Team" board where a member opted out of AI. */
+    /** A user with a default "Work" board, a "Home" board, and a "Team" board with AI turned off. */
     private fun stubThreeBoards(): Triple<UUID, UUID, UUID> {
         val homeId = UUID.randomUUID()
         val homeCategoryId = UUID.randomUUID()

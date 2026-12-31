@@ -1,8 +1,10 @@
 package dev.itayp.tasker
 
+import dev.itayp.tasker.ai.access.AiAccessService
 import dev.itayp.tasker.model.BoardRole
 import dev.itayp.tasker.model.TaskStatus
 import dev.itayp.tasker.model.request.CreateBacklogTaskRequest
+import dev.itayp.tasker.model.request.UpdateBoardRequest
 import dev.itayp.tasker.repository.BacklogTaskCategoryRepository
 import dev.itayp.tasker.repository.BacklogTaskRepository
 import dev.itayp.tasker.repository.BoardInvitationRepository
@@ -13,6 +15,7 @@ import dev.itayp.tasker.service.AccountService
 import dev.itayp.tasker.service.BacklogTaskService
 import dev.itayp.tasker.service.BoardInvitationService
 import dev.itayp.tasker.service.BoardMembershipService
+import dev.itayp.tasker.service.BoardService
 import dev.itayp.tasker.util.CapabilityTokens
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -32,6 +35,8 @@ import java.util.UUID
 @ContextConfiguration(initializers = [AbstractIntegrationTest.Initializer::class])
 class BoardSharingIntegrationTest(
     @Autowired val userAuthService: dev.itayp.tasker.service.UserAuthService,
+    @Autowired val boardService: BoardService,
+    @Autowired val aiAccessService: AiAccessService,
     @Autowired val invitationService: BoardInvitationService,
     @Autowired val invitationRepository: BoardInvitationRepository,
     @Autowired val membershipService: BoardMembershipService,
@@ -92,6 +97,28 @@ class BoardSharingIntegrationTest(
         assertThat(membershipService.requireMember(invitee, boardId)).isEqualTo(BoardRole.MEMBER)
         // The invitee now reads the owner's task through board membership.
         assertThat(backlogTaskService.getTasks(invitee, boardId, null).map { it.id }).contains(taskId)
+    }
+
+    @Test
+    fun `an owner's AI switches show for every member, and turning one on notifies the others once`() {
+        val owner = register("owner-${UUID.randomUUID()}@example.com")
+        val member = register("member-${UUID.randomUUID()}@example.com")
+        val boardId = boardOf(owner)
+        boardService.updateBoard(owner, boardId, UpdateBoardRequest(aiEnabled = false, externalAiEnabled = false))
+        val token = inviteAndGetToken(owner, boardId, "x@example.com")
+        assertThat(invitationService.preview(token).aiEnabled).isFalse()
+        invitationService.accept(token, member)
+        fun seenBy(userId: UUID) = boardService.listBoardsForUser(userId).single { it.id == boardId }
+        assertThat(seenBy(member).aiNotice).isFalse()
+
+        boardService.updateBoard(owner, boardId, UpdateBoardRequest(externalAiEnabled = true))
+
+        assertThat(aiAccessService.externalAiAllowedBoardIds(member)).contains(boardId)
+        assertThat(aiAccessService.aiAllowedBoardIds(member)).doesNotContain(boardId)
+        assertThat(seenBy(member).aiNotice).isTrue()
+        assertThat(seenBy(owner).aiNotice).isFalse()
+        boardService.dismissAiNotice(member, boardId)
+        assertThat(seenBy(member).aiNotice).isFalse()
     }
 
     @Test

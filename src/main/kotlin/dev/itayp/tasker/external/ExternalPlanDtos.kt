@@ -30,7 +30,7 @@ data class ExternalPlanResponse(
      */
     val hiddenTasksOmitted: Int,
     /**
-     * Planned tasks left out because a member of their board turned AI access off. A submit keeps
+     * Planned tasks left out because their board's owner turned connected assistants off. A submit keeps
      * them too. Only for assistants; absent where the caller sees every board.
      */
     @get:JsonInclude(JsonInclude.Include.NON_NULL)

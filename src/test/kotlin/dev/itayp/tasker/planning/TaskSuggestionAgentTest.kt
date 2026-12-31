@@ -144,7 +144,7 @@ class TaskSuggestionAgentTest {
 
     private fun board(id: UUID, name: String) = BoardSummary(id, name, BoardRole.OWNER, Instant.EPOCH)
 
-    /** A user with a default board, a "Home" board, and a "Team" board where a member opted out of AI. */
+    /** A user with a default board, a "Home" board, and a "Team" board with AI turned off. */
     private fun stubThreeBoards(): Pair<UUID, UUID> {
         val homeId = UUID.randomUUID()
         val teamId = UUID.randomUUID()
@@ -179,7 +179,7 @@ class TaskSuggestionAgentTest {
         assertTrue(prompt.contains("Board \"Home\" (board_id: $homeId):\n- ["))
         assertTrue(prompt.contains("Errands"))
         assertTrue(prompt.contains("names another board"))
-        // A board where a member opted out of AI is never shown, not even by name.
+        // A board with AI turned off is never shown, not even by name.
         assertFalse(prompt.contains("Team"))
         assertFalse(prompt.contains(teamId.toString()))
         val task = assertIs<CapturedItem.Task>(assertIs<SuggestionOutcome.Draft>(outcome).items.single())

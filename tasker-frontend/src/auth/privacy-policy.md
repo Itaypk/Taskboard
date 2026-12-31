@@ -1,4 +1,4 @@
-Last updated: December 30, 2026
+Last updated: December 31, 2026
 
 ## TL;DR
 
@@ -110,7 +110,13 @@ You can connect an outside assistant, such as Claude or ChatGPT, to your account
 
 What it reads is sent to the company that runs it, and is handled under that company's terms and privacy policy, not this one. That includes how long it is kept and whether it is used to train models, so check its settings.
 
-Nothing is sent unless you connect an assistant. You can disconnect it at any time under **Settings → Connections**, which stops its access right away but doesn't delete what it already received. Records of a disconnected app are deleted after about a week. Turning off connected assistants in your settings (Settings → AI assistant) blocks every assistant connected this way, and keeps shared boards you belong to out of other members' assistants too.
+Nothing is sent unless you connect an assistant. You can disconnect it at any time under **Settings → Connections**, which stops its access right away but doesn't delete what it already received. Records of a disconnected app are deleted after about a week. Turning off connected assistants in your settings (Settings → AI assistant) blocks every assistant connected to your account this way.
+
+### AI on shared boards
+
+On a shared board, its owners decide whether the built-in AI and connected assistants can read it. While either is on, it can read every task on the board, including the ones you wrote, when another member uses it. Turning AI off in your own settings stops your own use, not theirs.
+
+You can see whether AI is on in the board menu and under **Board settings → AI access**, and before you accept an invitation. If an owner turns it on later, the board shows you a notice. These switches don't cover API tokens that members use in their own scripts.
 
 ## 8. Logs and Monitoring
 

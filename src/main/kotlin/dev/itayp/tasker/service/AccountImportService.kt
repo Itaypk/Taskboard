@@ -19,6 +19,7 @@ import dev.itayp.tasker.model.TaskPriority
 import dev.itayp.tasker.model.TaskStatus
 import dev.itayp.tasker.model.request.toRule
 import dev.itayp.tasker.model.request.validationError
+import dev.itayp.tasker.model.request.UpdateBoardRequest
 import dev.itayp.tasker.model.response.AccountExportResponse
 import dev.itayp.tasker.model.response.BoardExport
 import dev.itayp.tasker.repository.BacklogTaskCategoryRepository
@@ -85,10 +86,12 @@ class AccountImportService(
         // user DEK.
         val defaultBoardId = boardMembershipService.resolveDefaultBoard(userId)
         var totals = importBoardContent(defaultBoardId, payload.boards.first())
+        importAiAccess(userId, defaultBoardId, payload.boards.first())
         for (board in payload.boards.drop(1)) {
             val name = board.name.ifBlank { BoardService.DEFAULT_BOARD_NAME }
             val newBoardId = boardService.createBoard(userId, name).id
             totals += importBoardContent(newBoardId, board)
+            importAiAccess(userId, newBoardId, board)
         }
 
         // Step 5: user-level fields (firstName, email, emailHash). emailVerifiedAt
@@ -204,6 +207,15 @@ class AccountImportService(
             openOnAccount += open
         }
         usageLimitService.requireWithin(UsageLimit.OPEN_TASKS_PER_ACCOUNT, openOnAccount)
+    }
+
+    /** The board's AI switches, for a file that has them: a board AI was kept off stays that way. */
+    private fun importAiAccess(userId: UUID, boardId: UUID, board: BoardExport) {
+        if (board.aiEnabled == null && board.externalAiEnabled == null) return
+        boardService.updateBoard(
+            userId, boardId,
+            UpdateBoardRequest(aiEnabled = board.aiEnabled, externalAiEnabled = board.externalAiEnabled),
+        )
     }
 
     private fun importBoardContent(boardId: UUID, board: BoardExport): ImportSummary {

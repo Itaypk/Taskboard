@@ -29,7 +29,7 @@ class StaleTaskVersionException(val taskId: UUID, val currentVersion: Long?) :
 
 /** What a caller hears about a board left out of its [dev.itayp.tasker.ai.access.ReadableBoards]. */
 internal const val AI_OFF_ON_BOARD =
-    "a board where a member has turned off AI access, so assistants can't see its contents. Tell the user."
+    "a board whose owner has turned off connected assistants, so assistants can't see its contents. Tell the user."
 
 internal fun badRequest(detail: String): Nothing = throw ExternalApiProblem(HttpStatus.BAD_REQUEST, detail)
 

@@ -15,7 +15,7 @@ vi.mock('../api', async () => {
 });
 
 const board = (id: string, name: string): Board => ({
-  id, name, role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple', isDefault: false,
+  id, name, role: 'OWNER', createdAt: '2026-01-01T00:00:00Z', memberCount: 1, mascot: 'pineapple', isDefault: false, aiEnabled: true, externalAiEnabled: true, aiNotice: false,
 });
 
 const boards = [board('board-0', 'My tasks'), board('board-1', 'Household')];

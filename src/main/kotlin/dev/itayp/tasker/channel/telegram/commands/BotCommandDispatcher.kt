@@ -32,8 +32,8 @@ class BotCommandDispatcher(
         val commandName = parts[0].substringBefore("@").lowercase()
         val args = if (parts.size > 1) parts[1].trim() else ""
         val handler = handlerMap[commandName] ?: return false
-        // isAiAvailableForUser also rejects users whose only boards are restricted by an opted-out
-        // co-member — the planner / quick-add would otherwise run with no usable boards.
+        // isAiAvailableForUser also rejects users whose boards all have AI turned off
+        // — the planner / quick-add would otherwise run with no usable boards.
         if (handler.requiresAi && !aiAccessService.isAiAvailableForUser(context.userId)) {
             val locale = userSettingsService.getLocale(context.userId)
             context.channel.send(ChannelMessage.Text(

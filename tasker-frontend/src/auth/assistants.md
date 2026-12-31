@@ -64,7 +64,7 @@ An assistant can't permanently delete tasks, change your settings, or delete you
 ## What it doesn't see
 
 * Tasks you hid from assistants, unless you ask for them.
-* Shared boards where another member has turned connected assistants off.
+* Boards whose owner has turned connected assistants off, under "Board settings".
 * Events from the calendars you connected to {{APP_NAME}}.
 
 What an assistant reads goes to the company that runs it. The [Privacy Policy](/privacy) has the
@@ -80,8 +80,8 @@ right away.
 * **"Connected assistants are turned off":** turn them on under Settings → AI assistant, then try again.
 * **It can read but not change anything:** you chose a lower access level. Disconnect it, connect
   again and pick another.
-* **It can't find a task:** the task may be hidden from assistants, archived, or on a board where a
-  member has connected assistants off.
+* **It can't find a task:** the task may be hidden from assistants, archived, or on a board whose
+  owner has connected assistants off.
 * **It asks you to sign in again:** its access expired or was disconnected. Connect it again.
 
 Still stuck, or found a security problem? Write to

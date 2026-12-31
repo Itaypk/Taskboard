@@ -756,6 +756,27 @@ input[type="number"] { -moz-appearance: textfield; }
   cursor: pointer;
 }
 
+/* A message about the open board, above its notes. */
+.board-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  max-width: 720px;
+  margin: 16px auto 0;
+  padding: 10px 16px;
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+  color: var(--ink);
+  background: var(--paper-surface);
+  border: 1px solid var(--paper-border);
+  border-radius: var(--r);
+}
+
+@media (max-width: 760px) {
+  .board-notice { margin-inline: 16px; }
+}
+
 /* Wraps the editable fields so `disabled` (tutorial tasks) cascades natively; `display: contents`
    keeps the children in the body's flex flow so the field spacing is unchanged. */
 .drawer__fieldset {

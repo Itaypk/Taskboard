@@ -641,7 +641,7 @@ components:
         restrictedTasksOmitted:
           type: integer
           description: |
-            Planned tasks left out because a member of their board turned AI access off; their time
+            Planned tasks left out because their board's owner turned connected assistants off; their time
             is taken too. A submit keeps them. Absent when no board is restricted for this caller.
 
     PlanTask:

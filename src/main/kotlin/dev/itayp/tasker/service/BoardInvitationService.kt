@@ -151,6 +151,8 @@ class BoardInvitationService(
             boardName = boardCrypto.decrypt(boardId, board.name) ?: "",
             inviterName = inviterName,
             expiresAt = invitation.expiresAt!!,
+            aiEnabled = board.aiEnabled,
+            externalAiEnabled = board.externalAiEnabled,
         )
     }
 

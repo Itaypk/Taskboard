@@ -18,6 +18,7 @@ import dev.itayp.tasker.repository.BacklogTaskCategoryRepository
 import dev.itayp.tasker.repository.BacklogTaskRepository
 import dev.itayp.tasker.repository.BacklogTaskTagRepository
 import dev.itayp.tasker.repository.BoardMembershipRepository
+import dev.itayp.tasker.model.request.UpdateBoardRequest
 import dev.itayp.tasker.repository.BoardRepository
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -117,7 +118,7 @@ class BoardServiceTest {
     fun `duplicateBoard copies categories, tags, and tasks into a new board owned by the caller`() {
         val sourceBoardId = UUID.fromString("00000000-0000-0000-0000-0000000000c0")
         whenever(boardMembershipService.requireMember(userId, sourceBoardId)).thenReturn(BoardRole.MEMBER)
-        val sourceBoard = boardEntity(name = "Original").apply { id = sourceBoardId; mascot = "mr_roboto" }
+        val sourceBoard = boardEntity(name = "Original").apply { id = sourceBoardId; mascot = "mr_roboto"; externalAiEnabled = false }
         whenever(boardRepository.save(any<BoardEntity>())).thenAnswer { it.arguments[0] as BoardEntity }
         whenever(boardRepository.findById(any())).thenAnswer { inv ->
             val id = inv.arguments[0] as UUID
@@ -157,6 +158,8 @@ class BoardServiceTest {
         assertEquals(BoardRole.OWNER, summary.role)
         assertEquals(1, summary.memberCount)
         assertNotEquals(sourceBoardId, summary.id)
+        // AI kept off the source stays off its copy.
+        assertEquals(true to false, summary.aiEnabled to summary.externalAiEnabled)
         verify(taskChangeService).bumpWatermark(summary.id)
 
         val savedTask = org.mockito.kotlin.argumentCaptor<BacklogTaskEntity>()
@@ -279,7 +282,7 @@ class BoardServiceTest {
         whenever(boardRepository.findById(boardId)).thenReturn(Optional.of(board))
         whenever(boardRepository.save(any<BoardEntity>())).thenAnswer { it.arguments[0] as BoardEntity }
 
-        val summary = service.updateBoard(userId, boardId, "New name", "mr_roboto")
+        val summary = service.updateBoard(userId, boardId, UpdateBoardRequest("New name", "mr_roboto"))
 
         assertEquals("New name", summary.name)
         assertEquals("New name", board.name?.toString(Charsets.UTF_8))
@@ -295,16 +298,33 @@ class BoardServiceTest {
         whenever(boardRepository.save(any<BoardEntity>())).thenAnswer { it.arguments[0] as BoardEntity }
 
         // null mascot leaves it as-is …
-        assertEquals("stationery", service.updateBoard(userId, boardId, "New name", null).mascot)
+        assertEquals("stationery", service.updateBoard(userId, boardId, UpdateBoardRequest("New name")).mascot)
         // … and an unknown id falls back to the default.
-        assertEquals("pineapple", service.updateBoard(userId, boardId, "New name", "nope").mascot)
+        assertEquals("pineapple", service.updateBoard(userId, boardId, UpdateBoardRequest("New name", "nope")).mascot)
+    }
+
+    @Test
+    fun `turning an AI switch on notifies the other members, and turning one off doesn't`() {
+        whenever(boardMembershipService.requireMember(userId, boardId)).thenReturn(BoardRole.OWNER)
+        val board = boardEntity(name = "Team").apply { id = boardId; externalAiEnabled = false }
+        whenever(boardRepository.findById(boardId)).thenReturn(Optional.of(board))
+
+        val off = service.updateBoard(userId, boardId, UpdateBoardRequest(aiEnabled = false))
+        assertEquals(listOf("Team", false, false), listOf(off.name, off.aiEnabled, off.externalAiEnabled))
+        // Same state again: nothing opened up.
+        service.updateBoard(userId, boardId, UpdateBoardRequest(name = "Team", externalAiEnabled = false))
+        verify(boardMembershipRepository, never()).raiseAiNotice(any(), any())
+
+        val on = service.updateBoard(userId, boardId, UpdateBoardRequest(externalAiEnabled = true))
+        assertEquals(listOf(false, true), listOf(on.aiEnabled, on.externalAiEnabled))
+        verify(boardMembershipRepository).raiseAiNotice(boardId, userId)
     }
 
     @Test
     fun `updateBoard refuses a non-owner`() {
         whenever(boardMembershipService.requireMember(userId, boardId)).thenReturn(BoardRole.MEMBER)
 
-        assertFailsWith<BoardOwnerRequiredException> { service.updateBoard(userId, boardId, "New", null) }
+        assertFailsWith<BoardOwnerRequiredException> { service.updateBoard(userId, boardId, UpdateBoardRequest(aiEnabled = true)) }
         verify(boardRepository, never()).save(any())
     }
 

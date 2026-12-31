@@ -48,12 +48,14 @@ class InvitationSecurityControllerTest(@Autowired val mockMvc: MockMvc) {
     @Test
     fun `invitation preview is reachable without authentication`() {
         whenever(invitationService.preview("tok"))
-            .thenReturn(InvitationPreview("Home", "Alice", Instant.parse("2026-06-20T00:00:00Z")))
+            .thenReturn(InvitationPreview("Home", "Alice", Instant.parse("2026-06-20T00:00:00Z"), aiEnabled = true, externalAiEnabled = false))
 
         mockMvc.perform(get("/api/v1/invitations/tok"))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.boardName").value("Home"))
             .andExpect(jsonPath("$.inviterName").value("Alice"))
+            .andExpect(jsonPath("$.aiEnabled").value(true))
+            .andExpect(jsonPath("$.externalAiEnabled").value(false))
     }
 
     @Test

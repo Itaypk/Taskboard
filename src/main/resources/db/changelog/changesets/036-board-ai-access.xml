@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        AI access per board, set by its owners: ai_enabled for the app's own AI, external_ai_enabled
+        for assistants members connect over MCP. Until now any member's personal setting kept AI off
+        a shared board, so every shared board where that was the case starts switched off.
+        A board with one member stays on: that member's own setting already covers it.
+    -->
+    <changeSet id="036-1-board-ai-access" author="tasker">
+        <addColumn tableName="board">
+            <column name="ai_enabled" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="external_ai_enabled" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <update tableName="board">
+            <column name="ai_enabled" valueBoolean="false"/>
+            <where>id IN (SELECT m.board_id FROM board_membership m JOIN user_settings s ON s.user_id = m.user_id WHERE s.ai_enabled = false)
+                AND id IN (SELECT m.board_id FROM board_membership m GROUP BY m.board_id HAVING COUNT(*) &gt; 1)</where>
+        </update>
+        <update tableName="board">
+            <column name="external_ai_enabled" valueBoolean="false"/>
+            <where>id IN (SELECT m.board_id FROM board_membership m JOIN user_settings s ON s.user_id = m.user_id WHERE s.external_ai_enabled = false)
+                AND id IN (SELECT m.board_id FROM board_membership m GROUP BY m.board_id HAVING COUNT(*) &gt; 1)</where>
+        </update>
+    </changeSet>
+
+    <!-- An owner turned AI on for the board, and this member hasn't dismissed the notice yet. -->
+    <changeSet id="036-2-board-ai-notice" author="tasker">
+        <addColumn tableName="board_membership">
+            <column name="ai_notice" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

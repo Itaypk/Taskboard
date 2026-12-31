@@ -2,9 +2,11 @@ package dev.itayp.tasker.ai.access
 
 import dev.itayp.tasker.ai.AiProperties
 import dev.itayp.tasker.ai.usage.AiUsageEventRepository
+import dev.itayp.tasker.jpa.BoardEntity
 import dev.itayp.tasker.jpa.BoardMembershipEntity
 import dev.itayp.tasker.jpa.UserSettingsEntity
 import dev.itayp.tasker.repository.BoardMembershipRepository
+import dev.itayp.tasker.repository.BoardRepository
 import dev.itayp.tasker.repository.UserSettingsRepository
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -28,6 +30,7 @@ class AiAccessServiceTest {
 
     @Mock lateinit var userSettingsRepository: UserSettingsRepository
     @Mock lateinit var boardMembershipRepository: BoardMembershipRepository
+    @Mock lateinit var boardRepository: BoardRepository
     @Mock lateinit var usageRepository: AiUsageEventRepository
 
     private val aiProperties = AiProperties(apiKey = "test-key")
@@ -38,6 +41,7 @@ class AiAccessServiceTest {
         AiAccessService(
             userSettingsRepository,
             boardMembershipRepository,
+            boardRepository,
             usageRepository,
             aiProperties,
             clock,
@@ -45,7 +49,6 @@ class AiAccessServiceTest {
     }
 
     private val userId = UUID.randomUUID()
-    private val coMemberId = UUID.randomUUID()
     private val boardId = UUID.randomUUID()
 
     private fun settings(uid: UUID, enabled: Boolean = true, tier: String = "standard") =
@@ -54,6 +57,12 @@ class AiAccessServiceTest {
             aiEnabled = enabled
             aiTier = tier
         }
+
+    private fun board(bid: UUID, ai: Boolean = true, external: Boolean = true) = BoardEntity().apply {
+        id = bid
+        aiEnabled = ai
+        externalAiEnabled = external
+    }
 
     private fun membership(uid: UUID, bid: UUID) = BoardMembershipEntity().apply {
         id = UUID.randomUUID()
@@ -69,36 +78,21 @@ class AiAccessServiceTest {
     }
 
     @Test
-    fun `requireAiEnabledForUser passes when the user is opted in, regardless of co-member opt-outs`() {
-        // The per-user gate must not block on what other people did — they only block AI on the
-        // shared board (requireAiEnabledForBoard). The opted-in user keeps AI on their own boards.
+    fun `requireAiEnabledForUser passes when the user is opted in, whatever other members chose`() {
+        // The per-user gate knows nothing about boards: whether AI may read one is its owners' switch
+        // (requireAiEnabledForBoard), and other members' settings play no part.
         whenever(userSettingsRepository.findById(userId)).thenReturn(Optional.of(settings(userId, enabled = true)))
 
         service.requireAiEnabledForUser(userId)
     }
 
     @Test
-    fun `requireAiEnabledForBoard throws when any member of the board opted out`() {
-        whenever(boardMembershipRepository.findAllByBoardId(boardId)).thenReturn(
-            listOf(membership(userId, boardId), membership(coMemberId, boardId))
-        )
-        whenever(userSettingsRepository.findAllById(eq(listOf(userId, coMemberId)))).thenReturn(
-            listOf(settings(userId, enabled = true), settings(coMemberId, enabled = false))
-        )
-
-        assertFailsWith<AiDisabledException> { service.requireAiEnabledForBoard(boardId) }
-    }
-
-    @Test
-    fun `requireAiEnabledForBoard passes when every member is opted in`() {
-        whenever(boardMembershipRepository.findAllByBoardId(boardId)).thenReturn(
-            listOf(membership(userId, boardId))
-        )
-        whenever(userSettingsRepository.findAllById(eq(listOf(userId)))).thenReturn(
-            listOf(settings(userId, enabled = true))
-        )
-
+    fun `requireAiEnabledForBoard follows the board's switch`() {
+        whenever(boardRepository.findById(boardId)).thenReturn(Optional.of(board(boardId)))
         service.requireAiEnabledForBoard(boardId)
+
+        whenever(boardRepository.findById(boardId)).thenReturn(Optional.of(board(boardId, ai = false)))
+        assertFailsWith<AiDisabledException> { service.requireAiEnabledForBoard(boardId) }
     }
 
     @Test
@@ -115,18 +109,6 @@ class AiAccessServiceTest {
         whenever(userSettingsRepository.findById(userId)).thenReturn(Optional.of(settings(userId, tier = "unlimited")))
 
         service.requireWithinTierLimit(userId)
-    }
-
-    @Test
-    fun `isAiEnabledForBoard is false when any member opts out`() {
-        whenever(boardMembershipRepository.findAllByBoardId(boardId)).thenReturn(
-            listOf(membership(userId, boardId), membership(coMemberId, boardId))
-        )
-        whenever(userSettingsRepository.findAllById(eq(listOf(userId, coMemberId)))).thenReturn(
-            listOf(settings(userId, enabled = true), settings(coMemberId, enabled = false))
-        )
-
-        assertFalse(service.isAiEnabledForBoard(boardId))
     }
 
     @Test
@@ -164,22 +146,27 @@ class AiAccessServiceTest {
     @Test
     fun `isAiAvailableForUser is false when the instance has no AI provider`() {
         val noAi = AiAccessService(
-            userSettingsRepository, boardMembershipRepository, usageRepository, AiProperties(apiKey = ""), clock,
+            userSettingsRepository, boardMembershipRepository, boardRepository, usageRepository, AiProperties(apiKey = ""), clock,
         )
 
         assertFalse(noAi.isAiAvailableForUser(userId))
     }
 
     @Test
-    fun `the built-in AI and connected assistants are allowed per board independently`() {
-        whenever(boardMembershipRepository.findAllByUserId(userId)).thenReturn(listOf(membership(userId, boardId)))
-        whenever(boardMembershipRepository.findAllByBoardId(boardId))
-            .thenReturn(listOf(membership(userId, boardId), membership(coMemberId, boardId)))
-        whenever(userSettingsRepository.findAllById(listOf(userId, coMemberId))).thenReturn(
-            listOf(settings(userId), settings(coMemberId, enabled = false).apply { externalAiEnabled = true }),
-        )
+    fun `AI may read a board when both the user and the board's owners allow it, per kind`() {
+        val noBuiltIn = UUID.randomUUID()
+        val noAssistants = UUID.randomUUID()
+        whenever(boardMembershipRepository.findAllByUserId(userId))
+            .thenReturn(listOf(membership(userId, noBuiltIn), membership(userId, noAssistants)))
+        whenever(boardRepository.findAllById(listOf(noBuiltIn, noAssistants)))
+            .thenReturn(listOf(board(noBuiltIn, ai = false), board(noAssistants, external = false)))
+        whenever(userSettingsRepository.findById(userId)).thenReturn(Optional.of(settings(userId)))
 
+        assertEquals(setOf(noAssistants), service.aiAllowedBoardIds(userId))
+        assertEquals(setOf(noBuiltIn), service.externalAiAllowedBoardIds(userId))
+
+        whenever(userSettingsRepository.findById(userId)).thenReturn(Optional.of(settings(userId, enabled = false)))
         assertEquals(emptySet(), service.aiAllowedBoardIds(userId))
-        assertEquals(setOf(boardId), service.externalAiAllowedBoardIds(userId))
+        assertEquals(setOf(noBuiltIn), service.externalAiAllowedBoardIds(userId))
     }
 }

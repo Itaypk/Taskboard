@@ -220,7 +220,7 @@ data class PlanningEntryResponse(
     val nextWeek: WeekOption,
     /**
      * False when AI features are unavailable to the caller — either they themselves have opted
-     * out, or every board they belong to has a co-member who opted out. The SPA disables Start /
+     * out, or AI is turned off for every board they belong to. The SPA disables Start /
      * Resume / Revise buttons in that state.
      */
     val aiAvailable: Boolean,
