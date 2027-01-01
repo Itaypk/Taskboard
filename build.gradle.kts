@@ -68,7 +68,7 @@ dependencies {
     // and an HTTP client whose DNS hook can refuse private addresses (SSRF guard). OkHttp is already
     // here through the Telegram client; Apache HttpClient would do too, but Spring would then pick
     // it over the JDK client for every RestTemplate/RestClient in the app.
-    implementation("org.mnode.ical4j:ical4j:4.5.1")
+    implementation("org.mnode.ical4j:ical4j:4.5.2")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("org.telegram:telegrambots-springboot-longpolling-starter:10.4.0")
     implementation("org.telegram:telegrambots-client:10.4.0")
