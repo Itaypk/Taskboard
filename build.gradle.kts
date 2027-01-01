@@ -34,13 +34,20 @@ java {
 repositories {
     mavenCentral()
     // Nescioquid — our own extracted libraries (envelope-crypto, openrouter-client), built on demand.
-    maven { url = uri("https://jitpack.io") }
+    // JitPack will serve any GitHub repo as a package, so it may supply only this group, and only it
+    // may. Checksums are pinned in gradle/verification-metadata.xml.
+    exclusiveContent {
+        forRepository { maven { url = uri("https://jitpack.io") } }
+        filter { includeGroup("com.github.Itaypk.Nescioquid") }
+    }
 }
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-h2console")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     // Extracted libraries (JitPack). Multi-module repo github.com/Itaypk/Nescioquid; JVM 25.
+    // A version bump needs new checksums, or the build fails: run
+    // `./gradlew --write-verification-metadata sha256 dependencies`, then delete the old version's entries.
     implementation("com.github.Itaypk.Nescioquid:envelope-crypto:0.16.0")
     implementation("com.github.Itaypk.Nescioquid:openrouter-client:0.18.0")
     implementation("com.github.Itaypk.Nescioquid:telegram-oidc-login:0.16.0")
